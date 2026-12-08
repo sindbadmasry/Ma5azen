@@ -14,9 +14,9 @@
 > نظام Google Sheets / Apps Script القديم **تم إلغاؤه نهائياً** (من الإصدار 5.9.0). لو عندك شركة عليه: خذ منها نسخة احتياطية بإصدار قديم، ثم أنشئ شركة أوفلاين أو أونلاين واسترجع النسخة فيها.
 
 ## تحميل التطبيق
-- **أندرويد:** آخر نسخة دائماً من: https://github.com/sindbadmasry/ma5azen/releases/latest/download/khorda.apk
+- **أندرويد:** آخر نسخة دائماً من: https://github.com/sindbadmasry/Ma5azen/releases/latest/download/khorda.apk
   (التطبيق ينبّهك تلقائياً عند وجود تحديث).
-- **ويب:** https://sindbadmasry.github.io/ma5azen/
+- **ويب:** https://sindbadmasry.github.io/Ma5azen/
 
 ## الشركات
 - **شركة أوفلاين:** من شاشة البداية ← "شركة أوفلاين على هذا الجهاز" ← اسم الشركة واسم مستخدم وكلمة مرور المدير.

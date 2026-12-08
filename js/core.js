@@ -1,5 +1,5 @@
 const COMPANIES_KEY = 'khorda_companies', CURRENT_KEY = 'khorda_current';
-const APP_URL = 'https://sindbadmasry.github.io/ma5azen/';
+const APP_URL = 'https://sindbadmasry.github.io/Ma5azen/';
 const APP_VERSION = '6.0.0';
 const SESSION_KEY = 'scrap_session';
 const XLSX_URL = 'vendor/xlsx.full.min.js';

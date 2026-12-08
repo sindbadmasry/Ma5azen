@@ -234,7 +234,7 @@ window.KhordaParts.push(() => ({
         if (v && v.version && newer(v.version, APP_VERSION)) this.updateInfo = v;
       } catch (e) {}
     },
-    openUpdate() { window.open(this.updateInfo && this.updateInfo.apk || 'https://github.com/sindbadmasry/ma5azen/releases/latest/download/khorda.apk', '_system'); },
+    openUpdate() { window.open(this.updateInfo && this.updateInfo.apk || 'https://github.com/sindbadmasry/Ma5azen/releases/latest/download/khorda.apk', '_system'); },
 
     /* ---------- ملفات الجهاز (داخل تطبيق الأندرويد) ---------- */
     get fsPlugin() { return window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.Filesystem; },
