@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#1f2d3d">
+<meta name="description" content="نظام إدارة مخزن الخردة">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="مخزن الخردة">
+<title>مخزن الخردة</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="vendor/cairo/cairo.css">
+<link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
+<link rel="stylesheet" href="css/style.css">
+<script src="config.js"></script>
+<script src="engine.js"></script>
+<script src="vendor/firebase/firebase-app-compat.js"></script>
+<script src="vendor/firebase/firebase-auth-compat.js"></script>
+<script src="vendor/firebase/firebase-firestore-compat.js"></script>
+<script src="firebase.js"></script>
+</head>
+<body x-data="scrapApp()" x-init="init()" class="text-slate-900 min-h-screen">
+
+<!-- شاشة التحميل -->
+<div x-show="loading" x-cloak class="fixed inset-0 z-[5000] bg-black/60 backdrop-blur-md flex flex-col items-center justify-center text-white">
+  <div class="animate-spin rounded-full h-16 w-16 border-4 border-amber-500 border-t-transparent mb-4"></div>
+  <p class="font-black animate-pulse" x-text="loadingText || 'جاري المعالجة...'"></p>
+</div>
+
+<!-- رسائل التنبيه -->
+<div x-show="toast.show" x-cloak x-transition class="fixed top-4 inset-x-4 z-[6000] flex justify-center pointer-events-none">
+  <div class="px-5 py-3 rounded-2xl shadow-2xl font-black text-sm text-white max-w-md text-center" :class="toast.type === 'error' ? 'bg-rose-600' : 'bg-emerald-600'" x-text="toast.message"></div>
+</div>
+
+<div data-include="screens/start.html"></div>
+
+<template x-if="isLoggedIn">
+<div class="app-shell">
+  <!-- القائمة الجانبية -->
+  <div x-show="sideOpen" x-cloak @click="sideOpen = false" class="side-backdrop"></div>
+  <aside class="side" :class="sideOpen ? 'open' : ''">
+    <div class="side-brand">
+      <img src="icon-192.png" alt="">
+      <div class="min-w-0">
+        <p class="side-co" x-text="shopName"></p>
+        <p class="side-sub" x-text="isOffline ? 'أوفلاين — على هذا الجهاز' : 'أونلاين — تحديث لحظي'"></p>
+      </div>
+    </div>
+    <nav class="side-nav custom-scrollbar">
+      <p class="side-group">القائمة الرئيسية</p>
+      <template x-for="t in menuTabs" :key="t.id">
+        <button @click="go(t.id)" class="side-item" :class="currentTab === t.id ? 'active' : ''">
+          <i :class="t.icon"></i><span x-text="t.name"></span>
+        </button>
+      </template>
+      <p class="side-group">عمليات سريعة</p>
+      <template x-for="q in quickActions" :key="q.label">
+        <button @click="sideOpen = false; q.run()" class="side-item side-quick"><i :class="q.icon"></i><span x-text="q.label"></span></button>
+      </template>
+    </nav>
+    <div class="side-user">
+      <div class="side-avatar" x-text="(user.username || '?').slice(0, 1)"></div>
+      <div class="min-w-0 flex-1">
+        <p class="truncate" x-text="user.username"></p>
+        <p class="side-sub" x-text="(isAdmin ? 'مدير' : 'موظف') + (defaultWh ? ' — ' + whName(defaultWh) : '')"></p>
+      </div>
+      <button @click="logout()" title="خروج" class="side-out"><i class="fa-solid fa-power-off"></i></button>
+    </div>
+  </aside>
+
+  <div class="app-main">
+    <!-- الشريط العلوي -->
+    <header class="topbar">
+      <button @click="sideOpen = true" class="tb-btn lg:hidden" title="القائمة"><i class="fa-solid fa-bars"></i></button>
+      <div class="min-w-0 flex-1">
+        <p class="tb-crumb" x-show="currentTab !== 'home'"><span @click="go('home')" class="cursor-pointer hover:text-amber-600">الرئيسية</span> / <span x-text="pageTitle"></span></p>
+        <p class="tb-crumb" x-show="currentTab === 'home'" x-text="'مرحباً ' + user.username"></p>
+        <h1 class="tb-title" x-text="pageTitle"></h1>
+      </div>
+      <div class="relative" @click.outside="newMenu = false">
+        <button @click="newMenu = !newMenu" class="btn-add"><i class="fa-solid fa-plus"></i><span class="hidden sm:inline">جديد</span></button>
+        <div x-show="newMenu" x-cloak class="dd-menu">
+          <template x-for="q in quickActions" :key="q.label">
+            <button @click="newMenu = false; q.run()"><i :class="q.icon"></i><span x-text="q.label"></span></button>
+          </template>
+        </div>
+      </div>
+      <button @click="fetchData()" class="tb-btn" title="تحديث"><i class="fa-solid fa-rotate" :class="loading ? 'animate-spin' : ''"></i></button>
+      <button @click="go('settings')" :class="currentTab === 'settings' ? 'on' : ''" class="tb-btn" title="الإعدادات"><i class="fa-solid fa-gear"></i></button>
+      <button @click="logout()" class="tb-btn hidden lg:inline-flex" title="خروج"><i class="fa-solid fa-arrow-right-from-bracket"></i></button>
+    </header>
+
+    <div class="alerts">
+      <div x-show="updateInfo" x-cloak class="alert alert-info">
+        <span><i class="fa-solid fa-circle-arrow-up ml-1"></i><span x-text="'تحديث جديد للتطبيق متاح: ' + (updateInfo ? updateInfo.version : '')"></span></span>
+        <button @click="openUpdate()" class="mini bg-white">تنزيل التحديث</button>
+      </div>
+      <div x-show="isAdmin && backupReminder" x-cloak class="alert alert-warn">
+        <span><i class="fa-solid fa-shield-halved ml-1"></i><span x-text="backupReminder"></span></span>
+        <button @click="reminderAction()" class="mini bg-white whitespace-nowrap" x-text="driveReady && !gdrive.email ? 'ربط Drive' : 'نسخة الآن'"></button>
+      </div>
+      <div x-show="!isOffline && (!online || queue.length || failedQueue.length)" x-cloak class="alert" :class="failedQueue.length ? 'alert-err' : 'alert-warn'">
+        <span><i class="fa-solid ml-1" :class="online ? 'fa-cloud-arrow-up' : 'fa-wifi'"></i><span x-text="queueBannerText"></span></span>
+        <span class="flex gap-2">
+          <button x-show="online && queue.length" @click="flushQueue()" class="mini bg-white">إرسال الآن</button>
+          <button x-show="queue.length || failedQueue.length" @click="queueModal = true" class="mini bg-white">عرض</button>
+        </span>
+      </div>
+    </div>
+
+    <main class="content">
+      <div data-include="screens/home.html"></div>
+      <div data-include="screens/moves.html"></div>
+      <div data-include="screens/stock.html"></div>
+      <div data-include="screens/cash.html"></div>
+      <div data-include="screens/exp.html"></div>
+      <div data-include="screens/parties.html"></div>
+      <div data-include="screens/reports.html"></div>
+      <div data-include="screens/settings.html"></div>
+    </main>
+  </div>
+
+  <!-- شريط التنقل (موبايل) -->
+  <nav class="bottombar">
+    <template x-for="t in tabs" :key="t.id">
+      <button @click="go(t.id)" :class="currentTab === t.id ? 'active' : ''">
+        <i :class="t.icon"></i>
+        <span x-text="t.name"></span>
+      </button>
+    </template>
+  </nav>
+</div>
+</template>
+
+<!-- قوائم مشتركة -->
+<datalist id="partiesList"><template x-for="p in data.Parties" :key="p.ID"><option :value="p.Name"></option></template></datalist>
+<datalist id="holdersList"><template x-for="h in holderSuggestions" :key="h"><option :value="h"></option></template></datalist>
+<datalist id="expCatList"><template x-for="c in expCategories" :key="c"><option :value="c"></option></template></datalist>
+<datalist id="matCatList"><template x-for="c in matCategories" :key="c"><option :value="c"></option></template></datalist>
+
+
+<div data-include="modals/invoice.html"></div>
+<div data-include="modals/items.html"></div>
+<div data-include="modals/cash.html"></div>
+<div data-include="modals/workers.html"></div>
+<div data-include="modals/parties.html"></div>
+<div data-include="modals/periods.html"></div>
+<div data-include="modals/prices.html"></div>
+<div data-include="modals/admin.html"></div>
+<div data-include="modals/company.html"></div>
+<div data-include="modals/sorting.html"></div>
+<div data-include="modals/partners.html"></div>
+
+<script src="js/core.js"></script>
+<script src="js/companies.js"></script>
+<script src="js/data.js"></script>
+<script src="js/forms.js"></script>
+<script src="js/reports.js"></script>
+<script src="js/backup.js"></script>
+<script src="js/print.js"></script>
+<script src="js/sorting.js"></script>
+<script src="js/partners.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/sw-register.js"></script>
+<script src="js/loader.js"></script>
+</body>
+</html>
