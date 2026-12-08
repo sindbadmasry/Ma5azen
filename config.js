@@ -8,6 +8,8 @@ window.KHORDA_CONFIG = Object.assign({
   // مزامنة النسخ مع Google Drive (مخفية حالياً، والنسخ الاحتياطي على الجهاز فقط)
   enableDriveSync: false,
   googleClientId: '',
+  // رابط التطبيق على الويب (اتركه فارغاً ليُستخدم الموقع المفتوح منه التطبيق). مثال: 'https://my-project.web.app/'
+  appUrl: '',
   // إعدادات Firebase (firebaseConfig من Firebase Console). لو تركتها null يطلبها التطبيق عند إنشاء أول شركة أونلاين
   firebase: null
 }, window.KHORDA_CONFIG || {});

@@ -40,6 +40,20 @@
 
 **كيف تُحفظ البيانات:** `companies/{شركة}/store/` — كل جدول في مستند (والجداول ذات التاريخ مقسمة كل نصف شهر)، ومعها عدّاد `_meta` يمنع أن يمسح جهاز تعديلات جهاز آخر (لو حصل تعارض يعيد التطبيق تنفيذ العملية على أحدث بيانات تلقائياً). المستخدمون حسابات Firebase Authentication حقيقية (لا تُحفظ كلمات المرور في قاعدة البيانات).
 
+## استضافة الويب على Firebase Hosting (اختياري — مجاني على خطة Spark)
+
+الملف `firebase.json` جاهز: يبني مجلد `www` تلقائياً ثم يرفعه.
+
+```bash
+npm install -g firebase-tools
+firebase login
+git clone https://github.com/sindbadmasry/Ma5azen.git && cd Ma5azen
+firebase use --add            # اختر مشروعك
+firebase deploy --only hosting
+```
+
+الرابط يكون `https://<project-id>.web.app`. روابط دعوة الموظفين تُبنى تلقائياً من الموقع المفتوح منه التطبيق، ولو عايزها ثابتة اكتب الرابط في `appUrl` داخل `config.js`. نطاقا `web.app` و`firebaseapp.com` مسموحان تلقائياً في Authentication.
+
 ## الصلاحيات
 
 | | مدير | موظف |

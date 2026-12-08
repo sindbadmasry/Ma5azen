@@ -1,5 +1,13 @@
 {
   "firestore": { "rules": "firestore.rules" },
+  "hosting": {
+    "public": "www",
+    "predeploy": ["node tools/build-www.js"],
+    "ignore": ["firebase.json", "**/.*"],
+    "headers": [
+      { "source": "**/@(sw.js|version.json|index.html|config.js)", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
+    ]
+  },
   "emulators": {
     "firestore": { "host": "127.0.0.1", "port": 8085 },
     "auth": { "host": "127.0.0.1", "port": 9099 },
