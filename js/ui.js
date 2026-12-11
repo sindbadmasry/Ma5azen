@@ -20,6 +20,7 @@ window.KhordaParts.push(() => ({
         { label: 'سند قبض', icon: 'fa-solid fa-arrow-down', run: () => this.openPaymentModal('قبض') },
         { label: 'سند صرف', icon: 'fa-solid fa-arrow-up', run: () => this.openPaymentModal('صرف') },
         { label: 'مصروف', icon: 'fa-solid fa-receipt', run: () => this.openExpenseModal() },
+        { label: 'استخلاص من الفرز', icon: 'fa-solid fa-filter', run: () => this.openExtractModal() },
         { label: 'نقل بين المخازن', icon: 'fa-solid fa-dolly', run: () => this.openMoveModal('نقل') },
         { label: 'هالك', icon: 'fa-solid fa-dumpster-fire', run: () => this.openMoveModal('هالك') },
         { label: 'تحويل نقدية', icon: 'fa-solid fa-money-bill-transfer', run: () => this.openCashTransferModal() },

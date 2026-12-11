@@ -117,6 +117,41 @@ window.KhordaParts.push(() => ({
       if (!sheets.length) return this.notify('لا توجد بيانات للتصدير', 'error');
       return this.exportExcel('moves', sheets, 'الحركات' + (this.filter.from ? ' من ' + this.fmtDate(this.filter.from) : '') + (this.filter.to ? ' إلى ' + this.fmtDate(this.filter.to) : ''));
     },
+    /** ملخص الحركات المعروضة (نفس الفلتر والبحث) كرسالة واتساب */
+    waMoves() {
+      const f = this.txFilter, money = this.seeAll, L = [], d = v => this.fmtDate(v);
+      const range = (this.filter.from ? 'من ' + d(this.filter.from) + ' ' : '') + (this.filter.to ? 'إلى ' + d(this.filter.to) : '');
+      L.push('*' + this.shopName + ' — الحركات*');
+      if (range.trim()) L.push(range.trim());
+      if (this.filter.wh) L.push('المخزن: ' + this.whName(this.filter.wh));
+      const items = [], tot = {};
+      const add = (k, v) => { tot[k] = (tot[k] || 0) + v; };
+      if (f === 'all' || f === 'شراء' || f === 'بيع') this.filteredInvoices.forEach(i => {
+        items.push({ d: i.Date, t: (i.Type === 'شراء' ? '🟢 شراء' : '🟠 بيع') + ' — ' + i.Party + ': ' + this.invSummary(i) + ' = ' + this.fmt(i.Total) + ' ج' + (i.Total - i.Paid ? ' (باقي ' + this.fmt(i.Total - i.Paid) + ')' : '') });
+        add(i.Type, i.Total);
+      });
+      if (f === 'all' || f === 'sort') this.filteredExtracts.forEach(b => {
+        items.push({ d: b.Date, t: '🔵 استخلاص من ' + b.Source_Name + ': ' + b.lines.map(l => l.Material_Name + ' ' + this.fmt(l.Qty) + ' ' + this.unitOf(l.Material_ID)).join('، ') + (money ? ' = ' + this.fmt(b.value) + ' ج' : '') });
+        if (money) add('استخلاص', b.value);
+      });
+      if (f === 'all' || f === 'stock') this.filteredMoves.forEach(m => {
+        items.push({ d: m.Date, t: '⚪ ' + m.Type + ' ' + m.Material_Name + ' ' + this.fmt(m.Qty_Sent || m.Waste_Qty) + ' ' + this.unitOf(m.Material_ID) + (m.Type === 'نقل' ? ' من ' + this.whName(m.From_Warehouse) + ' إلى ' + this.whName(m.To_Warehouse) : '') });
+      });
+      if (f === 'pay') this.filteredPayments.forEach(p => {
+        items.push({ d: p.Date, t: (p.Type === 'قبض' ? '⬇️ قبض من ' : '⬆️ صرف إلى ') + p.Party + ': ' + this.fmt(p.Amount) + ' ج' });
+        add(p.Type, this.num(p.Amount));
+      });
+      if (!items.length) return this.notify('لا توجد حركات لإرسالها', 'error');
+      items.sort((a, b) => new Date(b.d) - new Date(a.d));
+      const MAX = 60;
+      L.push('');
+      let day = '';
+      items.slice(0, MAX).forEach(it => { const k = d(it.d); if (k !== day) { day = k; L.push('📅 ' + k); } L.push(it.t); });
+      if (items.length > MAX) L.push('… و ' + (items.length - MAX) + ' حركة أخرى');
+      const sums = Object.keys(tot).map(k => k + ': ' + this.fmt(tot[k]) + ' ج');
+      if (sums.length) { L.push(''); L.push('*الإجمالي* (' + items.length + ' حركة)'); sums.forEach(x => L.push(x)); }
+      this.waOpen('', L.join('\n'));
+    },
     settleHead() { return ['التاريخ', 'الخلطة', 'المخزن', 'اتفرز', 'الوحدة', 'مستخلص', 'نسبة الاستخراج %', 'هالك', 'نسبة الهالك %', 'التكلفة', 'قيمة المستخلص', 'مكسب مبكر', 'مكسب / خسارة التصفية', 'ملاحظات', 'المستخدم']; },
     settleRow(s) {
       const q = this.num(s.Qty), o = this.num(s.Out_Qty), pct = this.stPct(s);

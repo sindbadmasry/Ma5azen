@@ -10,7 +10,7 @@ await app(async x=>{x.openWizard('offline');Object.assign(x.wizard,{name:'خرد
 await p.waitForTimeout(500);
 const ids=await app(async x=>{const r=[];for(const [n,c,pk] of [['نحاس أحمر','معادن',[]],['حديد خردة','معادن',[]],['ألومنيوم','معادن',[]],['كرتون','ورق',[{Name:'بالة',Factor:50,Buy_Price:'',Sell_Price:''}]]]){const s=await x.callApi('saveMaterial',{Name:n,Unit:'كجم',Buy_Price:10,Sell_Price:12,Category:c,Packages:pk});r.push(s.id);}await x.fetchData();return r;});
 // picker
-await p.click('nav.bottombar >> text=الحركات');await p.click('button:text-is("+ شراء")');await p.waitForTimeout(300);
+await p.click('button.shortcut:has-text("شراء / توريد")');await p.waitForTimeout(300);
 await p.click('button:has-text("عدة أصناف")');await p.waitForTimeout(200);
 const pw=p.locator('div[x-show="pickW.show"]');
 eq('picker lists all',await pw.locator('input[type=number]').count(),4);

@@ -41,7 +41,7 @@ eq('quick action listed',await app(x=>x.quickActions.some(q=>q.label==='تحوي
 const readX=async(click)=>{const [d]=await Promise.all([p.waitForEvent('download'),click()]);const path=await d.path();const b64=fs.readFileSync(path).toString('base64');
   return {name:d.suggestedFilename(),book:await p.evaluate(b=>{const wb=XLSX.read(b,{type:'base64'});const o={};wb.SheetNames.forEach(n=>o[n]=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:''}));return {o,rtl:!!(wb.Workbook&&wb.Workbook.Views&&wb.Workbook.Views[0]&&wb.Workbook.Views[0].RTL)}},b64)};};
 await p.keyboard.press('Escape');await app(x=>{x.ledger.show=false;x.go('moves');});await p.waitForTimeout(250);
-let r=await readX(()=>p.locator('main .toolbar:visible button:has-text("Excel")').click());
+let r=await readX(()=>p.locator('main button:visible:has-text("Excel")').first().click());
 eq('moves file name '+r.name,/^ma5azen-moves_\d{4}-\d{2}-\d{2}\.xlsx$/.test(r.name),true);
 eq('moves sheets',Object.keys(r.book.o),['الفواتير','أصناف الفواتير','النقل والهالك والجرد','السندات','تحويلات بين الحسابات']);
 eq('rtl',r.book.rtl,true);
@@ -50,13 +50,13 @@ eq('invoice header',inv[3].slice(0,8),['التاريخ','النوع','العمي
 eq('invoice rows',inv.slice(4).map(x=>[x[1],x[2],x[5],x[7]]).sort(),[['بيع','مصنع',1200,1200],['شراء','سيد',2000,2000]]);
 eq('transfer sheet',r.book.o['تحويلات بين الحسابات'].slice(4).map(x=>[x[1],x[2],x[3]]),[['مصنع','سيد',700]]);
 await app(x=>{x.txFilter='شراء'});await p.waitForTimeout(150);
-r=await readX(()=>p.locator('main .toolbar:visible button:has-text("Excel")').click());
+r=await readX(()=>p.locator('main button:visible:has-text("Excel")').first().click());
 eq('filter respected',[Object.keys(r.book.o),r.book.o['الفواتير'].length-4],[['الفواتير','أصناف الفواتير'],1]);
 await app(x=>x.go('stock'));await p.waitForTimeout(200);
-r=await readX(()=>p.locator('main .toolbar:visible button:has-text("Excel")').click());
+r=await readX(()=>p.locator('main button:visible:has-text("Excel")').first().click());
 eq('stock',r.book.o['المخزون'].slice(3).map(x=>[x[0],x[2],x[8]]),[['الصنف','الرصيد','القيمة'],['نحاس',10,1000]]);
 await app(x=>x.go('parties'));await p.waitForTimeout(200);
-r=await readX(()=>p.locator('main .toolbar:visible button:has-text("Excel")').click());
+r=await readX(()=>p.locator('main button:visible:has-text("Excel")').first().click());
 eq('parties',r.book.o['أرصدة الحسابات'].slice(4).map(x=>[x[0],x[3],x[4],x[5]]).sort(),[['سيد',0,1300,'له'],['مصنع',500,0,'عليه']]);
 await app(x=>x.openLedger('party','مصنع'));await p.waitForTimeout(200);
 r=await readX(()=>p.locator('button[title="تصدير Excel"]:visible').click());
@@ -69,12 +69,17 @@ eq('no password hashes',JSON.stringify(r.book.o).includes('Password_Hash'),false
 // حذف التحويل (مدير)
 await app(async x=>{await x.run('deletePartyTransfer',{id:x.data.PartyTransfers[0].ID});});await p.waitForTimeout(400);
 eq('deleted → balances back',await app(x=>[x.partyBalance('مصنع'),x.partyBalance('سيد')]),[1200,-2000]);
+// واتساب: ملخص الحركات المعروضة
+await app(x=>{x.go('moves');x.txFilter='all';window.__wa=[];window.open=u=>{window.__wa.push(u);return null;};});await p.waitForTimeout(150);
+await p.locator('main button:visible:has-text("واتساب")').first().click();
+const wa=decodeURIComponent((await p.evaluate(()=>window.__wa[0]||'')).split('text=')[1]||'');
+eq('whatsapp moves summary',[/^https:\/\/wa\.me\/\?text=/.test(await p.evaluate(()=>window.__wa[0])),wa.includes('الحركات'),wa.includes('🟢 شراء — سيد'),wa.includes('🟠 بيع — مصنع'),wa.includes('*الإجمالي* (2 حركة)')],[true,true,true,true,true]);
 // الفرز: شيت الاستخلاص والتصفيات في Excel + كشف الفرز
 await app(async x=>{const mx=(await x.callApi('saveMaterial',{Name:'خلطة',Unit:'طن',Buy_Price:1000,Sell_Price:0,For_Sorting:true})).id,fe=(await x.callApi('saveMaterial',{Name:'حديد',Unit:'كجم',Buy_Price:0,Sell_Price:0,Extract_Price:15})).id;
   await x.callApi('saveInvoice',{Type:'شراء',Party:'سيد',Paid:0,lines:[{Material_ID:mx,Qty:10,Unit_Price:1000}]});
   await x.callApi('saveExtract',{Source_ID:mx,outputs:[{Material_ID:fe,Qty:400}]});await x.callApi('saveSettlement',{Source_ID:mx,Qty:5});await x.fetchData();});
 await app(x=>{x.go('moves');x.txFilter='sort'});await p.waitForTimeout(150);
-r=await readX(()=>p.locator('main .toolbar:visible button:has-text("Excel")').click());
+r=await readX(()=>p.locator('main button:visible:has-text("Excel")').first().click());
 eq('sort sheets',Object.keys(r.book.o),['الاستخلاص','التصفيات']);
 eq('extract row',r.book.o['الاستخلاص'].slice(4).map(x=>[x[2],x[3],x[4],x[6],x[7],x[9]]),[['خلطة','حديد',400,15,6000,'اتصفى']]);
 eq('settlement row',r.book.o['التصفيات'].slice(4).map(x=>[x[1],x[3],x[5],x[6],x[7],x[8],x[9],x[10],x[12]]),[['خلطة',5,0.4,8,4.6,92,5000,6000,1000]]);

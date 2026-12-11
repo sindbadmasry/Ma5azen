@@ -1,14 +1,5 @@
     <!-- ===================== الحركات ===================== -->
     <div x-show="currentTab === 'moves'" class="space-y-4">
-      <div class="toolbar">
-        <button x-show="canWrite" @click="openTxModal('شراء')" class="tbtn tbtn-ok">+ شراء</button>
-        <button x-show="canWrite" @click="openTxModal('بيع')" class="tbtn tbtn-pri">+ بيع</button>
-        <button x-show="canWrite" @click="openExtractModal()" class="tbtn"><i class="fa-solid fa-filter text-teal-600"></i>+ استخلاص</button>
-        <button x-show="seeAll && sortSources.length" @click="openSortReport()" class="tbtn"><i class="fa-solid fa-scale-unbalanced text-teal-600"></i> كشف الفرز</button>
-        <button x-show="canWrite" @click="openMoveModal('نقل')" class="tbtn"><i class="fa-solid fa-dolly text-violet-600"></i>+ نقل</button>
-        <button x-show="canWrite" @click="openMoveModal('هالك')" class="tbtn"><i class="fa-solid fa-dumpster-fire text-rose-600"></i>+ هالك</button>
-        <button @click="exportMoves()" class="tbtn" title="تصدير الحركات المعروضة"><i class="fa-solid fa-file-excel text-emerald-700"></i> Excel</button>
-      </div>
       <div class="panel p-3 space-y-2">
         <input type="text" x-model="txSearch" placeholder="بحث بالاسم أو الصنف أو الملاحظات..." class="inp text-sm">
         <div class="flex gap-2 overflow-x-auto custom-scrollbar pb-1">
@@ -23,6 +14,11 @@
             <option value="">كل المخازن</option>
             <template x-for="w in warehouses" :key="w.ID"><option :value="w.ID" x-text="w.Name"></option></template>
           </select>
+        </div>
+        <div class="flex gap-2 flex-wrap">
+          <button @click="exportMoves()" class="mini bg-emerald-50 text-emerald-700" title="تصدير الحركات المعروضة"><i class="fa-solid fa-file-excel ml-1"></i> Excel</button>
+          <button @click="waMoves()" class="mini bg-green-50 text-green-700" title="إرسال الحركات المعروضة على واتساب"><i class="fa-brands fa-whatsapp ml-1"></i> واتساب</button>
+          <button x-show="seeAll && sortSources.length" @click="openSortReport()" class="mini bg-teal-50 text-teal-700"><i class="fa-solid fa-scale-unbalanced ml-1"></i> كشف الفرز</button>
         </div>
       </div>
 
