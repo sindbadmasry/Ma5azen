@@ -12,7 +12,7 @@ const fe=c('saveMaterial',{Name:'حديد',Unit:'كجم',Buy_Price:15,Sell_Price
  await ctx.addInitScript(()=>{window.__opened=[];window.open=(u)=>{const w={document:{_h:'',write(h){this._h+=h},close(){}},_url:u};window.__opened.push(w);return w;};});
  await require('./helpers/nodeco')(ctx,B);const p=await ctx.newPage();const errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error'||m.type()==='warning')errors.push('console: '+m.text())});
  await p.route('**/*',async r=>{const u=r.request().url();
-  if(u.startsWith('http://app/')){const f=path.join(R,decodeURIComponent(u.slice(11).split('?')[0])||'index.html');return fs.existsSync(f)?r.fulfill({path:f}):r.fulfill({status:404});}
+  if(u.startsWith('http://app/')){const f=path.join(R,decodeURIComponent(u.slice(11).split('?')[0])||'index.html');return fs.existsSync(f)?r.fulfill(require('./helpers/server').file(f)):r.fulfill({status:404});}
   return r.abort();});
  await p.goto('http://app/index.html');await p.waitForTimeout(800);
  await p.fill('input[placeholder="اسم المستخدم"] >> visible=true','admin');await p.fill('input[placeholder="كلمة المرور"] >> visible=true','admin');await p.click('button:text-is("دخول")');await p.waitForTimeout(700);

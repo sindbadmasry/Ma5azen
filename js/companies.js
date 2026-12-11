@@ -20,7 +20,6 @@ window.KhordaParts.push(() => ({
     selectCompany(c) {
       this.company = c;
       this.storageSet(CURRENT_KEY, c.id);
-      this.ownerList = null;
       this.hookCloud(c);
       this.isLoggedIn = false; this.token = ''; this.user = { username: '', role: '' };
       this.data = EMPTY_DATA(); this.localPhotos = {}; this.offlineSnaps = []; this.backupReminder = '';
@@ -38,21 +37,48 @@ window.KhordaParts.push(() => ({
         } catch (e) { this.storageRemove(this.ck(SESSION_KEY)); }
       }
     },
-    switchCompany(c) { if (!this.company || this.company.id !== c.id) this.selectCompany(c); this.coScreen = false; },
-    async removeCompany(c) {
-      if (c.mode === 'offline' && window.KhordaLocal) await KhordaLocal.wipe(c.id);
-      [SESSION_KEY, QUEUE_KEY, FAILED_KEY, CACHE_KEY, 'scrap_default_wh', 'khorda_lastauto', 'khorda_lastext', 'khorda_gdrive'].forEach(k => this.storageRemove(k + ':' + c.id));
-      this.companies = this.companies.filter(x => x.id !== c.id);
-      this.saveCompanies();
-      if (this.company && this.company.id === c.id) {
-        this.company = null; this.isLoggedIn = false; this.data = EMPTY_DATA();
-        if (this.companies[0]) this.selectCompany(this.companies[0]);
+    /* ---------- شركة واحدة لكل مشروع ---------- */
+    /* boot: 'loading' جاري معرفة الشركة، 'setup' أول مرة (إنشاء الشركة)، 'error' تعذر الاتصال، '' جاهز */
+    async initCompany() {
+      if (!this.cloudReady) {
+        // وضع تجريبي (بدون إعدادات Firebase): شركة واحدة على الجهاز
+        const local = this.companies.find(c => c.mode === 'offline');
+        if (local) this.selectCompany(local); else this.boot = 'setup';
+        return;
       }
-      this.coScreen = true;
-      this.notify('تمت إزالة الشركة من هذا الجهاز');
+      const saved = this.companies.find(c => c.mode === 'cloud' && c.id === this.storageGet(CURRENT_KEY)) || this.companies.find(c => c.mode === 'cloud');
+      if (saved) this.selectCompany(saved); else this.boot = 'loading';
+      let m;
+      try { m = await KhordaCloud.mainCompany(); }
+      catch (e) { if (!saved) this.boot = 'error'; return; }
+      if (m && m.cid) {
+        this.claimPending = false;
+        if (!saved || saved.id !== m.cid) this.useMain(m);
+        this.boot = '';
+      } else if (saved) {
+        this.claimPending = true; this.boot = '';
+      } else {
+        this.boot = 'setup';
+        this.openWizard('cloud');
+      }
     },
-    openWizard(mode) { this.wizard = { show: true, mode, name: '', adminUser: 'admin', pass: '', pass2: '', url: '', status: '', ok: false, cfg: '', cid: '' }; },
-    /* ---------- شركة أونلاين على Firebase ---------- */
+    useMain(m) {
+      const c = { id: m.cid, name: m.name || 'الشركة', mode: 'cloud' };
+      this.companies = [c]; this.saveCompanies();
+      this.selectCompany(c);
+    },
+    retryBoot() { this.boot = 'loading'; this.initCompany(); },
+    /* شركة أُنشئت قبل نظام الشركة الواحدة: أول دخول للمدير يسجّلها كشركة المشروع */
+    async claimIfNeeded() {
+      if (!this.claimPending || !this.isCloud || !this.isAdmin) return;
+      try {
+        const m = await KhordaCloud.claimMain(this.company.id, this.shopName);
+        this.claimPending = false;
+        if (m && m.cid !== this.company.id) this.notify('تنبيه: المشروع مسجّل عليه شركة أخرى (' + (m.name || '') + ')', 'error');
+      } catch (e) { /* نحاول في الدخول القادم */ }
+    },
+    openWizard(mode) { this.wizard = { show: true, mode, name: '', adminUser: 'admin', pass: '', pass2: '', status: '', ok: false, cfg: '' }; },
+    /* ---------- إنشاء الشركة على Firebase (أول مرة فقط) ---------- */
     saveCloudConfig(text) {
       try { KhordaCloud.saveConfig(text); this.notify('تم حفظ إعدادات Firebase'); return true; }
       catch (e) { this.notify(e.message, 'error'); return false; }
@@ -70,32 +96,18 @@ window.KhordaParts.push(() => ({
       catch (e) {
         this.loading = false; this.loadingText = '';
         const code = e && e.code;
+        if (code === 'company-exists') { this.wizard.show = false; this.useMain(e.main); this.boot = ''; return this.notify(e.message + '. سجّل الدخول بحسابك', 'error'); }
         return this.notify(code === 'auth/operation-not-allowed' ? 'فعّل Email/Password من Firebase Console ← Authentication' : code === 'permission-denied' ? 'قواعد الأمان (firestore.rules) غير منشورة على Firebase' : 'تعذر إنشاء الشركة: ' + (e.message || e), 'error');
       }
       this.loading = false; this.loadingText = '';
       const c = { id: r.cid, name: w.name.trim(), mode: 'cloud' };
-      this.companies.push(c); this.saveCompanies();
-      this.wizard.show = false; this.coScreen = false;
+      this.companies = [c]; this.saveCompanies();
+      this.wizard.show = false; this.boot = '';
       this.selectCompany(c);
       this.user = r.user; this.token = 'firebase'; this.isLoggedIn = true; this.currentTab = 'home';
       this.storageSet(this.ck(SESSION_KEY), JSON.stringify({ user: r.user, token: 'firebase' }));
       await this.fetchData();
       this.afterLogin();
-    },
-    saveCloudJoin() {
-      const w = this.wizard;
-      let c = this.companies.find(x => x.mode === 'cloud' && x.id === w.cid);
-      if (!c) { c = { id: w.cid, name: w.name.trim() || 'شركة', mode: 'cloud' }; this.companies.push(c); this.saveCompanies(); }
-      this.wizard.show = false; this.coScreen = false;
-      this.selectCompany(c);
-    },
-    async loadOwner() {
-      if (!this.isCloud || !this.seeAll) return;
-      try { this.ownerList = await KhordaCloud.ownerCompanies(this.company.id); } catch (e) { this.ownerList = null; }
-    },
-    async toggleBlocked(co) {
-      try { await KhordaCloud.setBlocked(this.company.id, co.id, !co.blocked); co.blocked = !co.blocked; this.notify(co.blocked ? 'تم إيقاف الشركة' : 'تم تفعيل الشركة'); }
-      catch (e) { this.notify('تعذر التعديل: ' + (e.message || e), 'error'); }
     },
     async createOffline() {
       const w = this.wizard;
@@ -123,48 +135,15 @@ window.KhordaParts.push(() => ({
       }
       this.loading = false; this.loadingText = '';
       const c = { id, name, mode: 'offline' };
-      this.companies.push(c); this.saveCompanies();
-      this.wizard.show = false; this.coScreen = false;
+      this.companies = this.companies.filter(x => x.mode !== 'offline').concat([c]); this.saveCompanies();
+      this.wizard.show = false; this.boot = '';
       this.selectCompany(c);
       this.loginForm = { username: u, password: w.pass };
       await this.login();
       this.loginForm.password = '';
     },
-    /** يقبل رابط دعوة الشركة (#fb=...) */
-    parseJoin(text) {
-      text = String(text || '').trim();
-      const f = /[#&?]fb=([^&\s]+)/.exec(text);
-      if (f) {
-        const g = k => { const x = new RegExp('[#&?]' + k + '=([^&\\s]*)').exec(text); return x ? decodeURIComponent(x[1]) : ''; };
-        const cfg = g('cfg');
-        return { cloud: true, cid: decodeURIComponent(f[1]), name: g('name'), cfg: cfg ? (() => { try { return JSON.parse(decodeURIComponent(escape(atob(cfg)))); } catch (e) { return null; } })() : null };
-      }
-      return null;
-    },
-    async useJoinText(text) {
-      const j = this.parseJoin(text);
-      if (!j) { this.wizard.ok = false; this.wizard.status = 'الرابط غير صحيح. يجب أن يكون رابط دعوة من مدير الشركة'; return; }
-      const cur = KhordaCloud.config();
-      if (j.cfg && !(cur && cur.projectId === j.cfg.projectId)) { try { KhordaCloud.saveConfig(j.cfg); } catch (e) { /* */ } }
-      if (!this.cloudReady) { this.wizard.ok = false; this.wizard.status = 'إعدادات Firebase غير موجودة في الرابط. اطلب رابط دعوة جديد من المدير'; return; }
-      this.wizard.cid = j.cid; this.wizard.url = '';
-      if (j.name) this.wizard.name = j.name;
-      this.wizard.ok = true; this.wizard.status = 'رابط صحيح ✓' + (j.name ? ' — ' + j.name : '');
-    },
-    handleJoinHash() {
-      if (!/#fb=/.test(location.hash)) return;
-      const text = location.hash;
-      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
-      this.openWizard('join');
-      this.wizard.url = text;
-      this.useJoinText(text);
-    },
-    get joinLink() {
-      if (!this.isCloud) return '';
-      let l = APP_URL + '#fb=' + encodeURIComponent(this.company.id) + '&name=' + encodeURIComponent(this.shopName);
-      if (!KhordaCloud.builtIn()) { const c = Object.assign({}, KhordaCloud.config()); delete c.emulator; l += '&cfg=' + encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(c))))); }
-      return l;
-    },
+    /* رابط التطبيق للموظفين: يفتحوه ويسجّلوا دخول باسم المستخدم وكلمة المرور */
+    get joinLink() { return APP_URL; },
     loadScript(src) {
       return new Promise((resolve, reject) => {
         if (document.querySelector('script[data-src="' + src + '"]')) return resolve();
@@ -183,47 +162,6 @@ window.KhordaParts.push(() => ({
       catch (e) { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch (x) {} t.remove(); }
       this.notify(msg || 'تم النسخ');
     },
-    async openScanner() {
-      this.scanW = { show: true, error: '' };
-      try { await this.loadScript('vendor/jsQR.js'); } catch (e) { this.scanW.error = e.message; return; }
-      try {
-        this.scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-      } catch (e) { this.scanW.error = 'تعذر فتح الكاميرا. اسمح للتطبيق باستخدام الكاميرا، أو اختر صورة الـ QR'; return; }
-      const video = document.getElementById('qrVideo');
-      video.srcObject = this.scanStream;
-      await video.play().catch(() => {});
-      const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d', { willReadFrequently: true });
-      const tick = () => {
-        if (!this.scanW.show) return;
-        if (video.readyState >= 2 && video.videoWidth) {
-          canvas.width = video.videoWidth; canvas.height = video.videoHeight;
-          ctx.drawImage(video, 0, 0);
-          const code = jsQR(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height);
-          if (code && code.data) { this.stopScanner(); this.useJoinText(code.data); return; }
-        }
-        requestAnimationFrame(tick);
-      };
-      requestAnimationFrame(tick);
-    },
-    stopScanner() {
-      this.scanW.show = false;
-      if (this.scanStream) { this.scanStream.getTracks().forEach(t => t.stop()); this.scanStream = null; }
-    },
-    async scanImage(ev) {
-      const file = ev.target.files[0]; ev.target.value = '';
-      if (!file) return;
-      try {
-        await this.loadScript('vendor/jsQR.js');
-        const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); });
-        const k = Math.min(1, 1600 / Math.max(img.width, img.height));
-        const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-        const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0, c.width, c.height);
-        const code = jsQR(ctx.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
-        if (!code) { this.wizard.ok = false; this.wizard.status = 'لم يتم العثور على QR في الصورة'; return; }
-        this.useJoinText(code.data);
-      } catch (e) { this.notify('تعذر قراءة الصورة', 'error'); }
-    },
-
     /* ---------- تحديثات التطبيق (APK) ---------- */
     async checkUpdate() {
       if (!this.isNative) return;
@@ -258,7 +196,7 @@ window.KhordaParts.push(() => ({
     async afterLogin() {
       this.updateReminder();
       this.autoGoogleUpload();
-      if (this.isCloud) this.loadOwner();
+      this.claimIfNeeded();
       if (!this.isOffline) return;
       await this.autoLocalBackup();
       this.refreshSnaps();

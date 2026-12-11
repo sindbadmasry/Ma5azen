@@ -101,7 +101,7 @@ window.KhordaParts.push(() => ({
 
     /* ---------- الدخول ---------- */
     async login() {
-      if (!this.company) { this.coScreen = true; return; }
+      if (!this.company) return;
       if (!this.isOffline && !this.isCloud) return this.notify('نظام Google Sheets القديم تم إلغاؤه. احذف هذه الشركة من الجهاز وأنشئ شركة جديدة واسترجع فيها نسخة احتياطية', 'error');
       if (!this.loginForm.username || !this.loginForm.password) return this.notify('أدخل اسم المستخدم وكلمة المرور', 'error');
       this.loading = true;
@@ -120,7 +120,6 @@ window.KhordaParts.push(() => ({
     },
     logout() {
       if (this.isCloud && this.cloudReady) { try { this.cloudEngine().logout(); } catch (e) {} }
-      this.ownerList = null;
       this.storageRemove(this.ck(SESSION_KEY));
       this.isLoggedIn = false; this.token = ''; this.user = { username: '', role: '' };
       this.data = EMPTY_DATA();

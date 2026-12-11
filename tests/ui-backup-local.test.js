@@ -2,7 +2,7 @@ const fs=require('fs'),path=require('path');const {chromium}=require('playwright
 const {makeBackend}=require('./helpers/mock');const B=makeBackend(R+'/backend.js');
 let ok=0,fail=0;const eq=(n,a,b)=>{const p=JSON.stringify(a)===JSON.stringify(b);p?ok++:fail++;console.log((p?'✓ ':'✗ ')+n+(p?'':'  got='+JSON.stringify(a)+' want='+JSON.stringify(b)));};
 const route=async r=>{const u=r.request().url();
-  if(u.startsWith('http://app/')){const f=path.join(R,decodeURIComponent(u.slice(11).split(/[?#]/)[0])||'index.html');return fs.existsSync(f)&&fs.statSync(f).isFile()?r.fulfill({path:f}):r.fulfill({status:404});}
+  if(u.startsWith('http://app/')){const f=path.join(R,decodeURIComponent(u.slice(11).split(/[?#]/)[0])||'index.html');return fs.existsSync(f)&&fs.statSync(f).isFile()?r.fulfill(require('./helpers/server').file(f)):r.fulfill({status:404});}
   return r.abort();};
 (async()=>{const b=await chromium.launch();const errors=[];
  const ctx=await b.newContext({viewport:{width:400,height:850},acceptDownloads:true});

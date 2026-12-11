@@ -23,7 +23,7 @@ c('saveAttendance',{Day:'2026-11-30',items:[{Worker_ID:w,Status:'حاضر'}]});
 (async()=>{
  const b=await chromium.launch();const p=await b.newPage({viewport:{width:400,height:850}});await require('./helpers/nodeco')(p,B);const errors=[];p.on('pageerror',e=>errors.push(e.message+' '+(e.stack||'').split('\n').slice(1,4).join(' | ')));
  await p.route('**/*',async r=>{const u=r.request().url();
-  if(u.startsWith('http://app/')){const f=path.join(R,u.slice(11)||'index.html');return fs.existsSync(f)?r.fulfill({path:f}):r.fulfill({status:404});}
+  if(u.startsWith('http://app/')){const f=path.join(R,u.slice(11)||'index.html');return fs.existsSync(f)?r.fulfill(require('./helpers/server').file(f)):r.fulfill({status:404});}
   return r.abort();});
  await p.goto('http://app/index.html');await p.waitForTimeout(500);
  await p.fill('input[placeholder="اسم المستخدم"] >> visible=true','admin');await p.fill('input[placeholder="كلمة المرور"] >> visible=true','admin');await p.click('button:text-is("دخول")');await p.waitForTimeout(600);

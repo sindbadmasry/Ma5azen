@@ -1,7 +1,7 @@
 // Service Worker - مخزن الخردة
 // الشبكة أولاً للصفحة (حتى تظهر التحديثات فوراً) مع الرجوع للكاش عند انقطاع الإنترنت.
 // طلبات الخدمات الخارجية (Firebase / جوجل) لا تُخزن أبداً.
-const CACHE_NAME = 'scrap-v16';
+const CACHE_NAME = 'scrap-v17';
 const PRECACHE = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png', './favicon.png',
   './app.css', './config.js', './engine.js', './firebase.js', './vendor/firebase/firebase-app-compat.js', './vendor/firebase/firebase-auth-compat.js', './vendor/firebase/firebase-firestore-compat.js', './backend.js', './vendor/alpine.min.js', './vendor/html2pdf/html2pdf.bundle.min.js', './vendor/cairo/cairo.css', './vendor/fontawesome/css/all.min.css',
   './vendor/fontawesome/webfonts/fa-solid-900.woff2', './vendor/fontawesome/webfonts/fa-brands-400.woff2',

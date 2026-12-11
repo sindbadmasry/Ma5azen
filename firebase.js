@@ -61,6 +61,31 @@
     }
     return (apps[cid] = app);
   }
+  /* تطبيق Firebase عام (بدون تسجيل دخول) لقراءة مؤشر الشركة الوحيدة config/main */
+  let mainApp = null;
+  function mainDb() {
+    if (!mainApp) {
+      const cfg = config();
+      if (!cfg) throw new Error('لم يتم ضبط إعدادات Firebase بعد');
+      if (!window.firebase) throw new Error('مكتبة Firebase غير محمّلة');
+      mainApp = firebase.initializeApp(cfg, 'main');
+      if (cfg.emulator) { const [h, p] = cfg.emulator.firestore.split(':'); mainApp.firestore().useEmulator(h, Number(p)); }
+    }
+    return mainApp.firestore();
+  }
+  /** الشركة الوحيدة في هذا المشروع: { cid, name } أو null لو لسه ما اتعملتش */
+  async function mainCompany() {
+    const s = await mainDb().collection('config').doc('main').get({ source: 'server' });
+    return s.exists ? s.data() : null;
+  }
+  /** شركة قديمة (قبل نظام الشركة الواحدة): مديرها يسجّلها كشركة المشروع لو المؤشر مش موجود */
+  async function claimMain(cid, name) {
+    const db = appFor(cid).firestore(), ref = db.collection('config').doc('main');
+    const s = await ref.get({ source: 'server' });
+    if (s.exists) return s.data();
+    await ref.set({ cid, name: clean(name), createdAt: new Date().toISOString() });
+    return { cid, name: clean(name) };
+  }
   const newEmail = () => 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10) + EMAIL_DOMAIN;
   const nameKey = (cid, u) => cid + '__' + String(u).replace(/\//g, '_');
   const clean = v => String(v === undefined || v === null ? '' : v).trim();
@@ -475,31 +500,27 @@
     const co = db.collection('companies').doc(cid);
     const b = db.batch();
     b.set(co, { name, createdBy: uid, createdAt: new Date().toISOString(), blocked: false });
+    // شركة واحدة لكل مشروع: القواعد ترفض الإنشاء لو المؤشر موجود
+    b.set(db.collection('config').doc('main'), { cid, name, createdAt: new Date().toISOString() });
     b.set(co.collection('store').doc('_meta'), { counter: 0, by: username, at: new Date().toISOString() });
     b.set(co.collection('members').doc(username), { Role: 'admin', Warehouse_ID: '', Active: 'نعم', Created_At: new Date().toISOString(), uid });
     b.set(db.collection('names').doc(nameKey(cid, username)), { email });
     b.set(db.collection('logins').doc(uid), { cid, username, role: 'admin', warehouse: '', active: true });
-    await b.commit();
+    try { await b.commit(); }
+    catch (err) {
+      try { await cred.user.delete(); } catch (x) { /* */ }
+      if (err && err.code === 'permission-denied') {
+        const m = await mainCompany().catch(() => null);
+        if (m) { const x = new Error('توجد شركة بالفعل على هذا المشروع (' + (m.name || '') + ')'); x.code = 'company-exists'; x.main = m; throw x; }
+      }
+      throw err;
+    }
     const e = engine(cid);
     await e.ready;
     await e.start();
     const r = await e.request({ action: 'saveSetting', data: { key: 'Shop_Name', value: name } });
     if (!r.success) throw new Error(r.error);
     return { cid, user: Object.assign({}, e.me) };
-  }
-
-  /* ---------- لوحة صاحب التطبيق ---------- */
-  async function ownerCompanies(cid) {
-    const db = appFor(cid).firestore(), auth = appFor(cid).auth();
-    const u = auth.currentUser;
-    if (!u) return null;
-    const o = await db.collection('owners').doc(u.uid).get().catch(() => null);
-    if (!o || !o.exists) return null;
-    const s = await db.collection('companies').get();
-    return s.docs.map(d => ({ id: d.id, name: d.data().name, createdAt: d.data().createdAt, blocked: !!d.data().blocked }));
-  }
-  async function setBlocked(cid, target, blocked) {
-    await appFor(cid).firestore().collection('companies').doc(target).update({ blocked: !!blocked });
   }
 
   const engines = {};
@@ -516,7 +537,7 @@
   };
 
   window.KhordaCloud = {
-    config, builtIn, engine, createCompany, ownerCompanies, setBlocked,
+    config, builtIn, engine, createCompany, mainCompany, claimMain,
     get available() { return !!config() && !!window.firebase; },
     saveConfig(text) {
       let c = text;

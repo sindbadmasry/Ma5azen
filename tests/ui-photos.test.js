@@ -1,7 +1,7 @@
 const fs=require('fs'),path=require('path');const {chromium}=require('playwright');const R=require('path').join(__dirname,'..');
 let ok=0,fail=0;const eq=(n,a,b)=>{const q=JSON.stringify(a)===JSON.stringify(b);q?ok++:fail++;console.log((q?'✓ ':'✗ ')+n+(q?'':'  got='+JSON.stringify(a)+' want='+JSON.stringify(b)));};
 (async()=>{const b=await chromium.launch();const p=await b.newPage();const errors=[];p.on('pageerror',e=>errors.push(e.message));
- await p.route('**/*',r=>{const u=r.request().url();if(u.startsWith('http://app/')){const f=path.join(R,decodeURIComponent(u.slice(11).split(/[?#]/)[0])||'index.html');return fs.existsSync(f)&&fs.statSync(f).isFile()?r.fulfill({path:f}):r.fulfill({status:404});}return r.abort();});
+ await p.route('**/*',r=>{const u=r.request().url();if(u.startsWith('http://app/')){const f=path.join(R,decodeURIComponent(u.slice(11).split(/[?#]/)[0])||'index.html');return fs.existsSync(f)&&fs.statSync(f).isFile()?r.fulfill(require('./helpers/server').file(f)):r.fulfill({status:404});}return r.abort();});
  const app=(fn,...a)=>p.evaluate(([f,a])=>{const x=document.body._x_dataStack[0];return new Function('x','a','return ('+f+')(x,...a)')(x,a)},[fn.toString(),a]);
  await p.goto('http://app/index.html');await p.waitForTimeout(500);
  await app(async x=>{x.openWizard('offline');x.wizard.name='ص';x.wizard.pass='1234';x.wizard.pass2='1234';await x.createOffline();});await p.waitForTimeout(800);

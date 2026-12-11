@@ -2,7 +2,7 @@ const COMPANIES_KEY = 'khorda_companies', CURRENT_KEY = 'khorda_current';
 // رابط التطبيق على الويب (للدعوات وفحص التحديثات): من الإعدادات، أو الموقع المفتوح منه الآن، أو GitHub Pages
 const APP_URL = (window.KHORDA_CONFIG && KHORDA_CONFIG.appUrl) ||
   (location.protocol === 'https:' && !/^(localhost|127\.)/.test(location.hostname) ? location.origin + location.pathname.replace(/[^/]*$/, '') : 'https://sindbadmasry.github.io/Ma5azen/');
-const APP_VERSION = '6.4.0';
+const APP_VERSION = '6.5.0';
 const SESSION_KEY = 'scrap_session';
 const XLSX_URL = 'vendor/xlsx.full.min.js';
 const SHEET_LABELS = {
@@ -107,12 +107,11 @@ function scrapApp() {
     attW: { show: false, day: '', rows: [] }, auditW: { show: false, rows: [], filter: '' },
     userModal: { show: false }, queueModal: false, queue: [], failedQueue: [], online: true, flushing: false,
     hover: { daily: null, price: null }, showDailyTable: false,
-    companies: [], company: null, coScreen: false, isNative: false, updateInfo: null,
-    wizard: { show: false, mode: '', name: '', adminUser: 'admin', pass: '', pass2: '', url: '', status: '', ok: false, cfg: '', cid: '' },
-    ownerList: null,
+    companies: [], company: null, boot: 'loading', claimPending: false, isNative: false, updateInfo: null,
+    wizard: { show: false, mode: '', name: '', adminUser: 'admin', pass: '', pass2: '', status: '', ok: false, cfg: '' },
     pdfW: { show: false, url: '', name: '', title: '', file: null, canShare: false },
     pickW: { show: false, q: '', rows: [] },
-    qrW: { show: false, svg: '', link: '' }, scanW: { show: false, error: '' }, scanStream: null,
+    qrW: { show: false, svg: '', link: '' },
     localPhotos: {}, offlineSnaps: [], backupReminder: '', gdrive: { email: '', folderId: '', last: '', token: '', exp: 0 },
     moveModal: { show: false }, moveForm: { Pack_Name: '', T: { on: false, Mode: 'fixed', Rate: '', Amount: '', Party: '', Pay: 'now', In_Cost: false, Source: '' } },
     sortModal: { show: false }, sortForm: { outputs: [] },
@@ -150,9 +149,8 @@ function scrapApp() {
       window.addEventListener('online', () => { this.online = true; this.flushQueue(); });
       window.addEventListener('offline', () => { this.online = false; });
       setInterval(() => { if (this.isLoggedIn && this.queue.length) this.flushQueue(); }, 30000);
-      const cur = this.companies.find(c => c.id === this.storageGet(CURRENT_KEY)) || this.companies[0];
-      if (cur) this.selectCompany(cur);
-      this.handleJoinHash();
+      // شركة واحدة: لو فيه بقايا شركات قديمة على الجهاز (أوفلاين أو أكثر من شركة) نتجاهلها ونعتمد على شركة المشروع
+      this.initCompany();
       this.checkUpdate();
     },
   };

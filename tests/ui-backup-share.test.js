@@ -2,7 +2,7 @@ const fs=require('fs'),path=require('path');const {chromium}=require('playwright
 const {makeBackend}=require('./helpers/mock');const R=require('path').join(__dirname,'..');const B=makeBackend(R+'/backend.js');
 let ok=0,fail=0;const eq=(n,a,b)=>{const p=JSON.stringify(a)===JSON.stringify(b);p?ok++:fail++;console.log((p?'✓ ':'✗ ')+n+(p?'':'  got='+JSON.stringify(a)+' want='+JSON.stringify(b)));};
 const route=async r=>{const u=r.request().url();
-  if(u.startsWith('http://app/')){const f=path.join(R,decodeURIComponent(u.slice(11).split(/[?#]/)[0])||'index.html');return fs.existsSync(f)&&fs.statSync(f).isFile()?r.fulfill({path:f}):r.fulfill({status:404});}
+  if(u.startsWith('http://app/')){const f=path.join(R,decodeURIComponent(u.slice(11).split(/[?#]/)[0])||'index.html');return fs.existsSync(f)&&fs.statSync(f).isFile()?r.fulfill(require('./helpers/server').file(f)):r.fulfill({status:404});}
   return r.abort();};
 (async()=>{const b=await chromium.launch();const errors=[];
  // phone-like browser with Web Share
@@ -30,7 +30,7 @@ const route=async r=>{const u=r.request().url();
  await require('./helpers/nodeco')(ctx2,B);const q=await ctx2.newPage();q.on('pageerror',e=>errors.push(e.message));await q.route('**/*',route);
  await q.goto('http://app/index.html');await q.waitForTimeout(400);
  await app(q,async x=>{x.loginForm={username:'admin',password:'admin'};await x.login();});await q.waitForTimeout(800);
- eq('second company admin also reminded',(await app(q,x=>x.backupReminder)).startsWith('لم تأخذ'),true);
+ eq('desktop admin also reminded',(await app(q,x=>x.backupReminder)).startsWith('لم تأخذ'),true);
  const dls=[];q.on('download',d=>dls.push(d.suggestedFilename()));
  await q.click('button:has-text("نسخة الآن")');await q.waitForTimeout(1500);
  eq('desktop: 2 files downloaded',dls.filter(n=>/khorda-backup-.*\.(xlsx|json)$/.test(n)).length,2);

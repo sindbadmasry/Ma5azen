@@ -15,12 +15,12 @@ async function device(b,name){
   p.api=(action,data)=>p.app((x,a,d)=>x.callApi(a,d||{}),action,data);
   return p;
 }
-const wait=async(fn,ms=6000)=>{const t=Date.now();while(Date.now()-t<ms){if(await fn())return true;await sleep(200);}return false;};
+const wait=async(fn,ms=6000)=>{const t=Date.now();while(Date.now()-t<ms){if(await fn().catch(()=>false))return true;await sleep(200);}return false;};
 (async()=>{const srv=await require('./helpers/server')(5199);
  const b=await chromium.launch();
  const A=await device(b,'A');
  await A.goto('http://127.0.0.1:5199/index.html');await A.waitForTimeout(800);
- await A.click('button:has-text("شركة أونلاين") >> nth=0');
+ eq('first open → setup wizard',await wait(()=>A.app(x=>x.boot==='setup'&&x.wizard.show&&x.wizard.mode==='cloud')),true);
  const W=A.locator('div[x-show="wizard.show"]');
  await W.locator('input[x-model="wizard.name"]').fill('خردة السلام');
  await W.locator('input[x-model="wizard.pass"]').fill('secret1');await W.locator('input[x-model="wizard.pass2"]').fill('secret1');
@@ -33,14 +33,12 @@ const wait=async(fn,ms=6000)=>{const t=Date.now();while(Date.now()-t<ms){if(awai
  const r1=await A.app((x,m)=>x.run('saveInvoice',{Type:'شراء',Party:'مورد',lines:[{Material_ID:m,Qty:100,Unit_Price:300}]},'ok'),cu);
  eq('invoice via run',r1,true);
  eq('stock A',await A.app((x,m)=>x.stockIn(m,'WH-MAIN'),cu),100);
- const link=await A.app(x=>x.joinLink);
- eq('join link',/#fb=k/.test(link)&&!/cfg=/.test(link)===false,true);
- // second device joins
+ eq('app link (no company id)',await A.app(x=>x.joinLink.includes('#')),false);
+ // second device just opens the app → login screen of the same company
  const Bp=await device(b,'B');
- await Bp.goto('http://127.0.0.1:5199/index.html'+link.slice(link.indexOf('#')));await Bp.waitForTimeout(1000);
- const WB=Bp.locator('div[x-show="wizard.show"]');
- eq('B wizard ok',await Bp.app(x=>[x.wizard.ok,x.wizard.name]),[true,'خردة السلام']);
- await WB.locator('button:text-is("انضمام")').click();await Bp.waitForTimeout(300);
+ await Bp.goto('http://127.0.0.1:5199/index.html');
+ eq('B sees login of main company',await wait(()=>Bp.app(x=>!!x.company&&x.company.name==='خردة السلام'&&x.boot===''&&!x.wizard.show)),true);
+ eq('B no company switch button',await Bp.locator('button:has-text("تغيير الشركة")').count(),0);
  await Bp.fill('input[placeholder="اسم المستخدم"] >> visible=true','admin');await Bp.fill('input[placeholder="كلمة المرور"] >> visible=true','wrong12');await Bp.click('button:text-is("دخول")');
  await Bp.waitForTimeout(1500);eq('wrong pass rejected',await Bp.app(x=>x.isLoggedIn),false);
  await Bp.fill('input[placeholder="كلمة المرور"] >> visible=true','secret1');await Bp.click('button:text-is("دخول")');
@@ -92,14 +90,14 @@ console.log('CC',JSON.stringify(x2)); eq('concurrent both ok',[x1.success,x2.suc
  eq('change pw',(await A.api('changePassword',{oldPassword:'secret1',newPassword:'secret2'})).success,true);
  // session survives reload
  await A.reload();await A.waitForTimeout(1500);console.log('RS',await A.app(x=>[x.isLoggedIn,x.data.Materials.length,x.toast.message,x.loading]));eq('A session restored',await wait(()=>A.app(x=>x.isLoggedIn&&x.data.Materials.length===3)),true);
- // owner panel: make admin uid an owner via emulator admin
- const uid=await A.evaluate(()=>Object.values(firebase.apps).find(a=>a.name.startsWith('co-')).auth().currentUser.uid);
- await fetch(`${FS}/v1/projects/${P}/databases/(default)/documents/owners/${uid}`,{method:'PATCH',headers:{Authorization:'Bearer owner','Content-Type':'application/json'},body:JSON.stringify({fields:{x:{booleanValue:true}}})});
- // second company created on A for blocking test
+ // a second company on the same project is refused
+ const C=await device(b,'C');await C.goto('http://127.0.0.1:5199/index.html');await C.waitForTimeout(1500);
+ const dup=await C.evaluate(async()=>{try{await KhordaCloud.createCompany('شركة تانية','admin','secret9');return 'created';}catch(e){return e.code||e.message;}});
+ eq('second company refused',dup,'company-exists');
+ eq('main still first company',await C.evaluate(async()=>(await KhordaCloud.mainCompany()).name),'خردة السلام');
+ // blocking: flag the company via emulator admin
  const cid=await A.app(x=>x.company.id);
- await A.app(x=>x.loadOwner());
- eq('owner list',await A.app(x=>(x.ownerList||[]).length),1);
- await A.app(x=>x.toggleBlocked(x.ownerList[0]));
+ await fetch(`${FS}/v1/projects/${P}/databases/(default)/documents/companies/${cid}?updateMask.fieldPaths=blocked`,{method:'PATCH',headers:{Authorization:'Bearer owner','Content-Type':'application/json'},body:JSON.stringify({fields:{blocked:{booleanValue:true}}})});
  const blk=await A.api('saveMaterial',{Name:'x'});
  eq('blocked write denied',blk.success,false);
  await A.app(x=>{x.logout()});await A.waitForTimeout(300);
