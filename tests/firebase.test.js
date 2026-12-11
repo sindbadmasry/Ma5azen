@@ -74,6 +74,20 @@ console.log('CC',JSON.stringify(x2)); eq('concurrent both ok',[x1.success,x2.suc
  eq('login new pw',await wait(()=>Bp.app(x=>x.isLoggedIn)),true);
  await A.api('updateUser',{username:'ali',role:'worker',warehouse:'WH-MAIN',active:false});
  eq('deactivated kicked',await wait(()=>Bp.app(x=>!x.isLoggedIn)),true);
+ // viewer (مراقب): يقرأ كل شيء، والقواعد نفسها ترفض أي كتابة منه حتى لو تخطّى التطبيق
+ eq('add viewer',(await A.api('addUser',{username:'mona',password:'mona12',role:'viewer',warehouse:'WH-MAIN'})).success,true);
+ eq('viewer member stored',await A.app(x=>x.callApi('getAllData').then(r=>r.Users.find(u=>u.Username==='mona')).then(u=>[u.Role,u.Warehouse_ID])),['viewer','']);
+ await Bp.fill('input[placeholder="اسم المستخدم"] >> visible=true','mona');await Bp.fill('input[placeholder="كلمة المرور"] >> visible=true','mona12');await Bp.click('button:text-is("دخول")');
+ eq('viewer login',await wait(()=>Bp.app(x=>x.isLoggedIn&&x.user.role==='viewer')),true);
+ eq('viewer sees costs',await Bp.app(x=>x.callApi('getAllData').then(r=>[!r.limited,'Avg_Cost' in r.Materials[0]])),[true,true]);
+ eq('viewer write refused by app',(await Bp.api('saveInvoice',{Type:'شراء',Party:'م',lines:[{Material_ID:cu,Qty:1,Unit_Price:1}]})).success,false);
+ const direct=await Bp.evaluate(async()=>{const app=Object.values(firebase.apps).find(a=>a.name.startsWith('co-'));const db=app.firestore();
+   const cid=document.body._x_dataStack[0].company.id;const st=db.collection('companies').doc(cid).collection('store');
+   const r={};for(const [k,fn] of [['set',()=>st.doc('hack').set({x:1})],['meta',()=>st.doc('_meta').update({counter:firebase.firestore.FieldValue.increment(1)})],['file',()=>db.collection('companies').doc(cid).collection('files').doc('f1').set({d:'x'})]]){
+     try{await fn();r[k]='ok'}catch(e){r[k]=e.code}}
+   r.read=await st.get().then(q=>q.size>0?'ok':'empty').catch(e=>e.code);return r;});
+ eq('rules: viewer direct writes denied, reads allowed',direct,{set:'permission-denied',meta:'permission-denied',file:'permission-denied',read:'ok'});
+ await Bp.app(x=>{x.logout();});await Bp.waitForTimeout(500);
  // change own password
  eq('change pw',(await A.api('changePassword',{oldPassword:'secret1',newPassword:'secret2'})).success,true);
  // session survives reload

@@ -13,7 +13,7 @@
       </div>
 
       <!-- استهلاك Firebase -->
-      <div x-show="isCloud && isAdmin && fbUse" class="panel">
+      <div x-show="isCloud && seeAll && fbUse" class="panel">
         <div class="panel-h"><span><i class="fa-solid fa-gauge-high ml-1 text-amber-600"></i> استهلاك Firebase (الخطة المجانية)</span>
           <button @click="refreshUsage()" class="mini bg-white"><i class="fa-solid fa-rotate"></i></button></div>
         <template x-if="fbUse">
@@ -42,6 +42,13 @@
             <button @click="toggleBlocked(co)" class="mini" :class="co.blocked ? 'bg-emerald-600 text-white' : 'bg-white text-rose-600'" x-text="co.blocked ? 'تفعيل' : 'إيقاف'"></button>
           </div>
         </template>
+      </div>
+
+      <!-- المراقب: سجل التعديلات للاطلاع فقط -->
+      <div x-show="isViewer" class="bg-white p-5 rounded-3xl shadow-sm space-y-3">
+        <p class="font-black"><i class="fa-solid fa-eye ml-1 text-amber-600"></i> حساب مراقب</p>
+        <p class="text-[11px] font-bold text-slate-500">ترى كل الحسابات والتقارير والأرباح في كل المخازن، بدون إضافة أو تعديل أو حذف.</p>
+        <button @click="openAudit()" class="w-full py-3 bg-slate-100 text-slate-700 rounded-2xl font-black text-sm"><i class="fa-solid fa-clock-rotate-left ml-1"></i> سجل التعديلات والحذف</button>
       </div>
 
       <!-- النسخ الاحتياطي -->
@@ -129,7 +136,7 @@
           <div class="flex justify-between items-center p-3 bg-slate-50 rounded-2xl">
             <div>
               <p class="font-black text-sm" x-text="u.Username"></p>
-              <p class="text-[10px] font-bold text-slate-400" x-text="u.Role === 'admin' ? 'مدير - كل الصلاحيات' : 'موظف - ' + (u.Warehouse_ID ? whName(u.Warehouse_ID) : 'كل المخازن')"></p>
+              <p class="text-[10px] font-bold text-slate-400" x-text="u.Role === 'admin' ? 'مدير - كل الصلاحيات' : (u.Role === 'viewer' ? 'مراقب - عرض فقط لكل البيانات' : 'موظف - ' + (u.Warehouse_ID ? whName(u.Warehouse_ID) : 'كل المخازن'))"></p>
               <p x-show="u.Active === 'لا'" class="text-[10px] font-black text-rose-600">موقوف</p>
             </div>
             <div class="flex gap-3">

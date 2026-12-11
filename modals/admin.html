@@ -31,8 +31,9 @@
     <h3 class="font-black text-xl" x-text="userForm.edit ? 'تعديل مستخدم: ' + userForm.username : 'إضافة مستخدم'"></h3>
     <div x-show="!userForm.edit"><label class="lbl">اسم المستخدم</label><input type="text" x-model="userForm.username" class="inp"></div>
     <div><label class="lbl" x-text="userForm.edit ? 'كلمة مرور جديدة (اتركها فارغة بدون تغيير)' : 'كلمة المرور'"></label><input type="text" x-model="userForm.password" class="inp"></div>
-    <div><label class="lbl">الصلاحية</label><select x-model="userForm.role" class="inp"><option value="worker">موظف</option><option value="admin">مدير</option></select></div>
-    <div x-show="userForm.role !== 'admin'">
+    <div><label class="lbl">الصلاحية</label><select x-model="userForm.role" class="inp"><option value="worker">موظف</option><option value="viewer">مراقب (عرض فقط)</option><option value="admin">مدير</option></select></div>
+    <p x-show="userForm.role === 'viewer'" class="text-[11px] font-bold text-slate-500">المراقب يرى كل الحسابات والتقارير والأرباح في كل المخازن، ولا يستطيع إضافة أو تعديل أو حذف أي بيانات.</p>
+    <div x-show="userForm.role === 'worker'">
       <label class="lbl">المخزن المسموح</label>
       <select x-model="userForm.warehouse" class="inp"><option value="">كل المخازن</option><template x-for="w in warehouses" :key="w.ID"><option :value="w.ID" x-text="w.Name"></option></template></select>
     </div>

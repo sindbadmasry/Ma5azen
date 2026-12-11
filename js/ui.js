@@ -4,7 +4,7 @@ window.KhordaParts.push(() => ({
     newMenu: false,
     get menuTabs() {
       const t = this.tabs.slice();
-      if (this.isAdmin) t.push({ id: 'reports', name: 'التقارير', icon: 'fa-solid fa-chart-column' });
+      if (this.seeAll) t.push({ id: 'reports', name: 'التقارير', icon: 'fa-solid fa-chart-column' });
       t.push({ id: 'settings', name: 'الإعدادات', icon: 'fa-solid fa-gear' });
       return t;
     },
@@ -13,6 +13,7 @@ window.KhordaParts.push(() => ({
       return t ? t.name : '';
     },
     get quickActions() {
+      if (!this.canWrite) return [];
       return [
         { label: 'فاتورة شراء', icon: 'fa-solid fa-truck-ramp-box', run: () => this.openTxModal('شراء') },
         { label: 'فاتورة بيع', icon: 'fa-solid fa-file-invoice-dollar', run: () => this.openTxModal('بيع') },

@@ -53,6 +53,22 @@ c('addUser',{username:'w',password:'1',role:'worker'});const W=B.call('login',{u
 eq('staff cannot use partner',B.call('saveExpense',{Category:'x',Amount:5,Partner_ID:a},W).error,'هذه العملية متاحة للمدير فقط');
 const sd=B.call('getAllData',{},W);eq('staff data: no partners, sorts without value',[sd.Partners.length,sd.PartnerTx.length,'Value' in sd.Sorts[0]],[0,0,false]);
 eq('staff can sort',B.call('saveSort',{Material_ID:mix,Qty:10,outputs:[{Material_ID:fe,Qty:10,Value:150}]},W).success,true);
+// viewer (مراقب): يرى كل شيء ولا يكتب
+eq('add viewer',c('addUser',{username:'v',password:'1',role:'viewer',warehouse:'WH-MAIN'}).success,true);
+const VL=B.call('login',{username:'v',password:'1'});const V=VL.token;
+eq('viewer login role, no warehouse',[VL.user.role,VL.user.warehouse],['viewer','']);
+eq('viewer stored without warehouse',rows('Users').find(u=>u.Username==='v').Warehouse_ID,'');
+const vd=B.call('getAllData',{},V);
+eq('viewer sees everything',[vd.limited,vd.Partners.length>0,'Avg_Cost' in vd.Materials[0],'Value' in vd.Sorts[0],'Cost_Total' in vd.Transactions[0],vd.Users.length],[undefined,true,true,true,true,3]);
+const RO='حساب المراقب للعرض فقط ولا يمكنه تعديل البيانات';
+eq('viewer cannot add invoice',B.call('saveInvoice',{Type:'شراء',Party:'x',lines:[{Material_ID:cu,Qty:1,Unit_Price:1}]},V).error,RO);
+eq('viewer cannot add party',B.call('saveParty',{Name:'y'},V).error,RO);
+eq('viewer cannot attend',B.call('saveAttendance',{},V).error,RO);
+eq('viewer cannot backup',B.call('exportAll',{},V).error,RO);
+eq('viewer cannot add user',B.call('addUser',{username:'q',password:'1'},V).error,RO);
+eq('viewer can read audit',B.call('getAudit',{limit:5},V).success,true);
+eq('worker cannot read audit',B.call('getAudit',{limit:5},W).success,false);
+eq('viewer can change own password',B.call('changePassword',{oldPassword:'1',newPassword:'2222'},V).success,true);
 // close period
 const code=c('requestCode',{purpose:'close'}).code;
 const tomorrow=new Date(Date.now()+864e5).toISOString();

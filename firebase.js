@@ -64,6 +64,7 @@
   const newEmail = () => 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10) + EMAIL_DOMAIN;
   const nameKey = (cid, u) => cid + '__' + String(u).replace(/\//g, '_');
   const clean = v => String(v === undefined || v === null ? '' : v).trim();
+  const normRole = r => (r === 'admin' || r === 'viewer' ? r : 'worker');
 
   function friendly(e) {
     const code = e && e.code;
@@ -121,7 +122,7 @@
       this.blocked = !!(co.exists && co.data().blocked);
       this.coName = co.exists ? co.data().name : '';
       if (d.active !== true || this.blocked) { this.me = null; return d; }
-      this.me = { username: d.username, role: d.role === 'admin' ? 'admin' : 'worker', warehouse: clean(d.warehouse) };
+      this.me = { username: d.username, role: normRole(d.role), warehouse: clean(d.warehouse) };
       let gotStore, gotMembers;
       this.synced = Promise.all([new Promise(r => { gotStore = r; }), new Promise(r => { gotMembers = r; })]);
       this.unsubs.push(this.store.onSnapshot(snap => {
@@ -143,7 +144,7 @@
       this.unsubs.push(this.db.collection('logins').doc(u.uid).onSnapshot(x => {
         const v = x.exists ? x.data() : null;
         if (!v || v.active !== true) { this.me = null; if (this.onAuthLost) this.onAuthLost(); }
-        else if (this.me) { this.me.role = v.role === 'admin' ? 'admin' : 'worker'; this.me.warehouse = clean(v.warehouse); }
+        else if (this.me) { this.me.role = normRole(v.role); this.me.warehouse = clean(v.warehouse); }
       }, () => {}));
       return d;
     }
@@ -178,7 +179,7 @@
       });
       by.Users = Object.keys(this.members).map(u => {
         const m = this.members[u];
-        return { Username: u, Password_Hash: '', Role: m.Role === 'admin' ? 'admin' : 'worker', Created_At: m.Created_At || '', Warehouse_ID: m.Warehouse_ID || '', Active: m.Active === 'لا' ? 'لا' : 'نعم', _o: 0 };
+        return { Username: u, Password_Hash: '', Role: normRole(m.Role), Created_At: m.Created_At || '', Warehouse_ID: m.Warehouse_ID || '', Active: m.Active === 'لا' ? 'لا' : 'نعم', _o: 0 };
       });
       const out = {};
       const names = Object.keys(this.SHEETS).concat(Object.keys(by).filter(n => !this.SHEETS[n]));
@@ -412,8 +413,8 @@
         if (/[\/]/.test(username) || username.length > 60) return { success: false, error: 'اسم المستخدم غير صالح' };
         if (password.length < 6) return { success: false, error: 'كلمة المرور قصيرة (6 أحرف على الأقل)' };
         if (this.members[username] || (await memRef.get()).exists) return { success: false, error: 'اسم المستخدم موجود بالفعل' };
-        const role = data.role === 'admin' ? 'admin' : 'worker';
-        const wh = role === 'admin' ? '' : clean(data.warehouse);
+        const role = normRole(data.role);
+        const wh = role !== 'worker' ? '' : clean(data.warehouse);
         const active = data.active === false ? 'لا' : 'نعم';
         const login = await createLogin(this.app, password);
         const b = this.db.batch();
@@ -436,10 +437,10 @@
         return res();
       }
       // updateUser
-      const role = data.role === 'admin' ? 'admin' : 'worker';
+      const role = normRole(data.role);
       if (username === this.me.username && role !== 'admin') return { success: false, error: 'لا يمكنك إلغاء صلاحية المدير عن حسابك الحالي' };
       if (username === this.me.username && data.active === false) return { success: false, error: 'لا يمكنك إيقاف حسابك الحالي' };
-      const wh = role === 'admin' ? '' : clean(data.warehouse);
+      const wh = role !== 'worker' ? '' : clean(data.warehouse);
       const active = data.active === false ? 'لا' : 'نعم';
       const password = String(data.password || '').trim();
       if (password && username === this.me.username) return { success: false, error: 'لتغيير كلمة مرورك استخدم «تغيير كلمة المرور»' };

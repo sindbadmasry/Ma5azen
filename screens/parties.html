@@ -1,7 +1,7 @@
     <!-- ===================== العملاء والموردين ===================== -->
     <div x-show="currentTab === 'parties'" class="space-y-4">
       <div class="toolbar">
-        <button @click="openPartyModal()" class="tbtn tbtn-ok"><i class="fa-solid fa-user-plus"></i> إضافة</button>
+        <button x-show="canWrite" @click="openPartyModal()" class="tbtn tbtn-ok"><i class="fa-solid fa-user-plus"></i> إضافة</button>
       </div>
       <div class="panel p-3 space-y-2">
       <input type="text" x-model="partySearch" placeholder="بحث بالاسم أو الهاتف..." class="inp text-sm">
@@ -44,8 +44,8 @@
                   <td><div class="acts">
                     <button x-show="!limited" @click="openLedger('party', p.Name)" class="ib" title="كشف حساب"><i class="fa-solid fa-file-lines"></i></button>
                     <button x-show="!limited" @click="waStatement(p.Name)" class="ib wa" title="إرسال الكشف واتساب"><i class="fa-brands fa-whatsapp"></i></button>
-                    <button @click="openPaymentModal(p.balance < 0 ? 'صرف' : 'قبض', p.Name, Math.abs(p.balance))" class="ib" title="سداد"><i class="fa-solid fa-money-bill-transfer"></i></button>
-                    <button x-show="p.ID" @click="openPartyModal(p)" class="ib" title="تعديل"><i class="fa-solid fa-pen"></i></button>
+                    <button x-show="canWrite" @click="openPaymentModal(p.balance < 0 ? 'صرف' : 'قبض', p.Name, Math.abs(p.balance))" class="ib" title="سداد"><i class="fa-solid fa-money-bill-transfer"></i></button>
+                    <button x-show="p.ID && canWrite" @click="openPartyModal(p)" class="ib" title="تعديل"><i class="fa-solid fa-pen"></i></button>
                     <button x-show="p.ID && isAdmin" @click="confirmDelete('deleteParty', p.ID, 'حذف ' + p.Name + ' من القائمة؟ (لن تُحذف حركاته)')" class="ib del" title="حذف"><i class="fa-solid fa-trash"></i></button>
                   </div></td>
                 </tr>
@@ -71,8 +71,8 @@
             <div class="flex gap-2 mt-3">
               <button x-show="!limited" @click="openLedger('party', p.Name)" class="flex-1 py-2 bg-slate-100 text-slate-700 rounded-xl text-[11px] font-black"><i class="fa-solid fa-file-lines ml-1"></i> كشف حساب</button>
               <button x-show="!limited" @click="waStatement(p.Name)" class="px-3 py-2 bg-emerald-50 text-emerald-700 rounded-xl text-[11px]" title="إرسال الكشف واتساب"><i class="fa-brands fa-whatsapp"></i></button>
-              <button @click="openPaymentModal(p.balance < 0 ? 'صرف' : 'قبض', p.Name, Math.abs(p.balance))" class="flex-1 py-2 bg-amber-50 text-amber-700 rounded-xl text-[11px] font-black"><i class="fa-solid fa-money-bill-transfer ml-1"></i> سداد</button>
-              <button x-show="p.ID" @click="openPartyModal(p)" class="px-3 py-2 bg-slate-100 text-slate-600 rounded-xl text-[11px]"><i class="fa-solid fa-pen"></i></button>
+              <button x-show="canWrite" @click="openPaymentModal(p.balance < 0 ? 'صرف' : 'قبض', p.Name, Math.abs(p.balance))" class="flex-1 py-2 bg-amber-50 text-amber-700 rounded-xl text-[11px] font-black"><i class="fa-solid fa-money-bill-transfer ml-1"></i> سداد</button>
+              <button x-show="p.ID && canWrite" @click="openPartyModal(p)" class="px-3 py-2 bg-slate-100 text-slate-600 rounded-xl text-[11px]"><i class="fa-solid fa-pen"></i></button>
               <button x-show="p.ID && isAdmin" @click="confirmDelete('deleteParty', p.ID, 'حذف ' + p.Name + ' من القائمة؟ (لن تُحذف حركاته)')" class="px-3 py-2 bg-rose-50 text-rose-600 rounded-xl text-[11px]"><i class="fa-solid fa-trash"></i></button>
             </div>
           </div>

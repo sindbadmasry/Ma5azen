@@ -7,7 +7,7 @@
 
       <!-- المصروفات -->
       <div x-show="expSub === 'list'" class="space-y-4">
-        <button @click="openExpenseModal()" class="w-full p-3 bg-amber-600 text-white rounded-2xl font-black text-sm"><i class="fa-solid fa-plus ml-1"></i> تسجيل مصروف</button>
+        <button x-show="canWrite" @click="openExpenseModal()" class="w-full p-3 bg-amber-600 text-white rounded-2xl font-black text-sm"><i class="fa-solid fa-plus ml-1"></i> تسجيل مصروف</button>
         <div class="bg-white p-3 rounded-2xl shadow-sm space-y-2">
           <input type="text" x-model="expFilter.q" placeholder="بحث في البيان والملاحظات..." class="inp text-sm">
           <div class="grid grid-cols-2 gap-2">
@@ -38,13 +38,13 @@
                   <td class="p-3 text-left tabular-nums" x-text="fmt(r.total)"></td>
                 </tr>
               </template>
-              <tr x-show="isAdmin && stats.salaries" class="border-b font-bold text-sky-700">
+              <tr x-show="seeAll && stats.salaries" class="border-b font-bold text-sky-700">
                 <td class="p-3">الرواتب والأجور <span class="text-slate-400">(من قسم العمال)</span></td>
                 <td class="p-3 text-left tabular-nums" x-text="fmt(stats.salaries)"></td>
               </tr>
               <tr class="bg-slate-100 text-slate-900 font-black border-t-2 border-slate-300">
                 <td class="p-3">الإجمالي</td>
-                <td class="p-3 text-left tabular-nums" x-text="fmt(expensesTotal + (isAdmin ? stats.salaries : 0))"></td>
+                <td class="p-3 text-left tabular-nums" x-text="fmt(expensesTotal + (seeAll ? stats.salaries : 0))"></td>
               </tr>
             </tbody>
           </table>
@@ -70,7 +70,7 @@
 
       <!-- العمال والرواتب -->
       <div x-show="expSub === 'workers'" class="space-y-4">
-        <button @click="openAttendance()" class="w-full p-3 bg-sky-600 text-white rounded-2xl font-black text-sm"><i class="fa-solid fa-calendar-check ml-1"></i> تسجيل الحضور</button>
+        <button x-show="canWrite" @click="openAttendance()" class="w-full p-3 bg-sky-600 text-white rounded-2xl font-black text-sm"><i class="fa-solid fa-calendar-check ml-1"></i> تسجيل الحضور</button>
         <div class="grid grid-cols-2 gap-2" x-show="isAdmin">
           <button @click="openWorkerModal()" class="p-3 bg-amber-600 text-white rounded-2xl font-black text-sm"><i class="fa-solid fa-user-plus ml-1"></i> إضافة عامل</button>
           <button @click="openPayroll()" class="p-3 bg-slate-800 text-white rounded-2xl font-black text-sm"><i class="fa-solid fa-money-check-dollar ml-1"></i> كشف الرواتب</button>
@@ -104,7 +104,7 @@
               </div>
             </div>
             <div class="flex gap-2 mt-3 flex-wrap">
-              <button @click="openWtxModal(w, 'سلفة')" class="flex-1 py-2 bg-rose-50 text-rose-700 rounded-xl text-[11px] font-black">سلفة</button>
+              <button x-show="canWrite" @click="openWtxModal(w, 'سلفة')" class="flex-1 py-2 bg-rose-50 text-rose-700 rounded-xl text-[11px] font-black">سلفة</button>
               <button x-show="isAdmin" @click="openWtxModal(w, 'حافز')" class="flex-1 py-2 bg-emerald-50 text-emerald-700 rounded-xl text-[11px] font-black">حافز / خصم</button>
               <button x-show="isAdmin" @click="openSalaryModal(w)" class="flex-1 py-2 bg-sky-50 text-sky-700 rounded-xl text-[11px] font-black">صرف راتب</button>
               <button x-show="!limited" @click="openLedger('worker', w.ID)" class="flex-1 py-2 bg-slate-100 text-slate-700 rounded-xl text-[11px] font-black">كشف</button>

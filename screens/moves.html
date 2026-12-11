@@ -1,6 +1,6 @@
     <!-- ===================== الحركات ===================== -->
     <div x-show="currentTab === 'moves'" class="space-y-4">
-      <div class="toolbar">
+      <div x-show="canWrite" class="toolbar">
         <button @click="openTxModal('شراء')" class="tbtn tbtn-ok">+ شراء</button>
         <button @click="openTxModal('بيع')" class="tbtn tbtn-pri">+ بيع</button>
         <button @click="openSortModal()" class="tbtn"><i class="fa-solid fa-filter text-teal-600"></i>+ فرز</button>
@@ -143,14 +143,14 @@
                   <p class="font-black"><span class="text-[10px] px-2 py-0.5 rounded-full ml-1 bg-teal-100 text-teal-700">فرز</span><span x-text="b.raw.Material_Name + ' ' + fmt(b.raw.Qty) + ' ' + unitOf(b.raw.Material_ID)"></span> <span x-show="b.Edited_By" class="edited">معدّل</span></p>
                   <p class="text-[10px] font-bold text-slate-400" x-text="fmtDate(b.Date, true) + ' - ' + whName(b.Warehouse_ID) + ' - ' + b.User + (b.Notes ? ' - ' + b.Notes : '')"></p>
                 </div>
-                <div x-show="isAdmin" class="text-left text-[11px] font-bold">
+                <div x-show="seeAll" class="text-left text-[11px] font-bold">
                   <p x-text="'التكلفة: ' + fmt(b.inputCost)"></p>
                   <p class="font-black" :class="b.gain >= 0 ? 'text-emerald-600' : 'text-rose-600'" x-text="(b.gain >= 0 ? 'ربح: ' : 'خسارة: ') + fmt(Math.abs(b.gain))"></p>
                 </div>
               </div>
               <div class="mt-2 space-y-1">
                 <template x-for="o in b.outputs" :key="o.ID">
-                  <div class="px-3 py-1.5 bg-slate-50 rounded-xl flex justify-between text-xs font-bold"><span x-text="o.Material_Name + ' ' + fmt(o.Qty) + ' ' + unitOf(o.Material_ID)"></span><span x-show="isAdmin" class="tabular-nums" x-text="fmt(o.Value) + ' ج'"></span></div>
+                  <div class="px-3 py-1.5 bg-slate-50 rounded-xl flex justify-between text-xs font-bold"><span x-text="o.Material_Name + ' ' + fmt(o.Qty) + ' ' + unitOf(o.Material_ID)"></span><span x-show="seeAll" class="tabular-nums" x-text="fmt(o.Value) + ' ج'"></span></div>
                 </template>
                 <div class="px-3 py-1.5 bg-rose-50 rounded-xl flex justify-between text-xs font-bold text-rose-700"><span x-text="'هالك / أتربة ' + fmt(b.wasteQty) + ' ' + unitOf(b.raw.Material_ID)"></span><span x-text="'استخلاص ' + sortYield(b) + '%'"></span></div>
               </div>
@@ -175,7 +175,7 @@
               <th>المخزن</th>
               <th class="s n" @click="sortBy('mv','qty')">الكمية<i class="fa-solid" :class="sortIc('mv','qty')"></i></th>
               <th class="s n" @click="sortBy('mv','waste')">هالك / فرق<i class="fa-solid" :class="sortIc('mv','waste')"></i></th>
-              <th x-show="isAdmin" class="s n" @click="sortBy('mv','value')">القيمة<i class="fa-solid" :class="sortIc('mv','value')"></i></th>
+              <th x-show="seeAll" class="s n" @click="sortBy('mv','value')">القيمة<i class="fa-solid" :class="sortIc('mv','value')"></i></th>
               <th class="s" @click="sortBy('mv','user')">المستخدم<i class="fa-solid" :class="sortIc('mv','user')"></i></th>
               <th></th>
             </tr></thead>
@@ -188,7 +188,7 @@
                   <td class="text-xs" x-text="m.Type === 'نقل' ? whName(m.From_Warehouse) + ' ← ' + whName(m.To_Warehouse) : whName(m.From_Warehouse)"></td>
                   <td class="n text-xs" x-text="m.Type === 'نقل' ? moveQtyText(m, m.Qty_Sent) + ' ← ' + moveQtyText(m, m.Qty_Received) : (m.Type === 'جرد' ? fmt(m.Qty_Sent) + ' ← ' + fmt(m.Qty_Received) : moveQtyText(m, m.Waste_Qty))"></td>
                   <td class="n" :class="num(m.Waste_Qty) > 0 ? 'text-rose-600' : (num(m.Waste_Qty) < 0 ? 'text-emerald-600' : 'text-slate-400')" x-text="num(m.Waste_Qty) ? (num(m.Waste_Qty) > 0 ? '' : '+') + fmt(Math.abs(m.Waste_Qty)) : '—'"></td>
-                  <td x-show="isAdmin" class="n" x-text="num(m.Cost_Value) ? fmt(m.Cost_Value) : '—'"></td>
+                  <td x-show="seeAll" class="n" x-text="num(m.Cost_Value) ? fmt(m.Cost_Value) : '—'"></td>
                   <td class="text-xs text-slate-500" x-text="m.User"></td>
                   <td><div class="acts">
                     <button @click="printMove(m)" class="ib" title="طباعة"><i class="fa-solid fa-print"></i></button>
@@ -218,7 +218,7 @@
                   <template x-if="m.Type === 'نقل'"><div><p>مرسل: <b x-text="moveQtyText(m, m.Qty_Sent)"></b></p><p>مستلم: <b x-text="moveQtyText(m, m.Qty_Received)"></b></p></div></template>
                   <template x-if="m.Type === 'جرد'"><div><p>دفتري: <b x-text="fmt(m.Qty_Sent)"></b></p><p>فعلي: <b x-text="fmt(m.Qty_Received)"></b></p></div></template>
                   <p x-show="num(m.Waste_Qty) !== 0" class="font-black" :class="num(m.Waste_Qty) > 0 ? 'text-rose-600' : 'text-emerald-600'" x-text="(num(m.Waste_Qty) > 0 ? 'هالك/عجز: ' : 'زيادة: ') + moveQtyText(m, Math.abs(m.Waste_Qty))"></p>
-                  <p x-show="isAdmin && num(m.Cost_Value) !== 0" class="text-slate-400" x-text="'القيمة: ' + fmt(m.Cost_Value) + ' ج'"></p>
+                  <p x-show="seeAll && num(m.Cost_Value) !== 0" class="text-slate-400" x-text="'القيمة: ' + fmt(m.Cost_Value) + ' ج'"></p>
                 </div>
               </div>
               <p x-show="m.Notes" class="text-[11px] text-slate-500 mt-1" x-text="m.Notes"></p>

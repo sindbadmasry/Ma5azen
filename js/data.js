@@ -146,6 +146,11 @@ window.KhordaParts.push(() => ({
 
     /* ---------- مراجع ---------- */
     get isAdmin() { return this.user.role === 'admin'; },
+    // المراقب: يرى كل البيانات والتقارير والأرباح ولا يعدّل شيئاً
+    get isViewer() { return this.user.role === 'viewer'; },
+    get seeAll() { return this.isAdmin || this.isViewer; },
+    get canWrite() { return !this.isViewer; },
+    roleName(r) { return r === 'admin' ? 'مدير' : (r === 'viewer' ? 'مراقب' : 'موظف'); },
     get limited() { return !!this.data.limited; },
     get myWarehouses() { const w = this.user.warehouse; return w && !this.isAdmin ? this.warehouses.filter(x => x.ID === w) : this.warehouses; },
     /* الفواتير: تجميع سطور الأصناف حسب رقم الفاتورة */

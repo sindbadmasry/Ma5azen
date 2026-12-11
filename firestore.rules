@@ -14,6 +14,8 @@ service cloud.firestore {
         && get(coPath(cid)).data.blocked != true;
     }
     function admin(cid) { return member(cid) && me().role == 'admin'; }
+    // المراقب يقرأ كل شيء ولا يكتب أي بيانات
+    function writer(cid) { return member(cid) && me().role != 'viewer'; }
     // إنشاء شركة جديدة: كل المستندات في نفس الدفعة مع مستند الشركة الذي أنشأه نفس الحساب
     function setup(cid) {
       return signedIn() && !exists(coPath(cid))
@@ -34,16 +36,17 @@ service cloud.firestore {
       // بيانات الشركة: كل الجداول + store/_meta (عداد يزيد 1 مع كل حفظ)
       match /store/{doc} {
         allow read: if member(cid);
-        allow create: if member(cid) || (setup(cid) && doc == '_meta');
-        allow update: if member(cid) && (doc != '_meta' || request.resource.data.counter == resource.data.counter + 1);
-        allow delete: if member(cid) && doc != '_meta';
+        allow create: if writer(cid) || (setup(cid) && doc == '_meta');
+        allow update: if writer(cid) && (doc != '_meta' || request.resource.data.counter == resource.data.counter + 1);
+        allow delete: if writer(cid) && doc != '_meta';
       }
       match /members/{username} {
         allow read: if member(cid);
         allow write: if admin(cid) || setup(cid);
       }
       match /files/{id} {
-        allow read, create: if member(cid);
+        allow read: if member(cid);
+        allow create: if writer(cid);
         allow update, delete: if admin(cid);
       }
     }

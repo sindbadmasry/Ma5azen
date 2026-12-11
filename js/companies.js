@@ -90,7 +90,7 @@ window.KhordaParts.push(() => ({
       this.selectCompany(c);
     },
     async loadOwner() {
-      if (!this.isCloud || !this.isAdmin) return;
+      if (!this.isCloud || !this.seeAll) return;
       try { this.ownerList = await KhordaCloud.ownerCompanies(this.company.id); } catch (e) { this.ownerList = null; }
     },
     async toggleBlocked(co) {

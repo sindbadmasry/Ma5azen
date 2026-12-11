@@ -58,7 +58,7 @@
           <i :class="t.icon"></i><span x-text="t.name"></span>
         </button>
       </template>
-      <p class="side-group">عمليات سريعة</p>
+      <p x-show="canWrite" class="side-group">عمليات سريعة</p>
       <template x-for="q in quickActions" :key="q.label">
         <button @click="sideOpen = false; q.run()" class="side-item side-quick"><i :class="q.icon"></i><span x-text="q.label"></span></button>
       </template>
@@ -67,7 +67,7 @@
       <div class="side-avatar" x-text="(user.username || '?').slice(0, 1)"></div>
       <div class="min-w-0 flex-1">
         <p class="truncate" x-text="user.username"></p>
-        <p class="side-sub" x-text="(isAdmin ? 'مدير' : 'موظف') + (defaultWh ? ' — ' + whName(defaultWh) : '')"></p>
+        <p class="side-sub" x-text="roleName(user.role) + (defaultWh ? ' — ' + whName(defaultWh) : '')"></p>
       </div>
       <button @click="logout()" title="خروج" class="side-out"><i class="fa-solid fa-power-off"></i></button>
     </div>
@@ -98,7 +98,7 @@
       </div>
       <button @click="gMobile = !gMobile; gOpen = true; $nextTick(() => { const el = document.getElementById('gsm'); if (el) el.focus(); })" class="tb-btn md:hidden" title="بحث"><i class="fa-solid fa-magnifying-glass"></i></button>
       <div class="relative" @click.outside="newMenu = false">
-        <button @click="newMenu = !newMenu" class="btn-add"><i class="fa-solid fa-plus"></i><span class="hidden sm:inline">جديد</span></button>
+        <button x-show="canWrite" @click="newMenu = !newMenu" class="btn-add"><i class="fa-solid fa-plus"></i><span class="hidden sm:inline">جديد</span></button>
         <div x-show="newMenu" x-cloak class="dd-menu">
           <template x-for="q in quickActions" :key="q.label">
             <button @click="newMenu = false; q.run()"><i :class="q.icon"></i><span x-text="q.label"></span></button>

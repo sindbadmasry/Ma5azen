@@ -60,6 +60,10 @@ function handle(req) {
     if (!user) return ({ success: false, error: 'انتهت الجلسة، سجّل الدخول مرة أخرى', authError: true });
 
     const isWrite = READ_ACTIONS.indexOf(action) < 0;
+    // المراقب: يرى كل شيء ولا يعدّل أي بيانات (يغيّر كلمة مروره فقط)
+    if (user.role === 'viewer' && (isWrite || ['exportAll', 'requestCode'].indexOf(action) >= 0) && action !== 'changePassword') {
+      return ({ success: false, error: 'حساب المراقب للعرض فقط ولا يمكنه تعديل البيانات' });
+    }
     // منع تكرار نفس العملية (مثلاً عند إعادة الإرسال بعد انقطاع الإنترنت)
     const ref = clean_(req.ref);
     if (isWrite && ref && readSheet_('Requests').some(r => r.Ref === ref)) {
@@ -69,6 +73,7 @@ function handle(req) {
     }
 
     const admin = fn => () => { requireAdmin_(user); return fn(); };
+    const seeAll = fn => () => { if (user.role !== 'viewer') requireAdmin_(user); return fn(); };
     const addOrAdminEdit = fn => () => { if (data.ID) requireAdmin_(user); return fn(); };
 
     const handlers = {
@@ -123,7 +128,7 @@ function handle(req) {
       requestCode:        admin(() => requestCode_(data, user)),
       closePeriod:        admin(() => closePeriod_(data, user)),
       restoreAll:         admin(() => restoreAll_(data, user)),
-      getAudit:           admin(() => getAudit_(data)),
+      getAudit:           seeAll(() => getAudit_(data)),
       // الإعدادات والمستخدمين
       saveSetting:        admin(() => saveSetting_(data.key, data.value)),
       addUser:            admin(() => addUser_(data)),
@@ -403,7 +408,12 @@ function verifyToken_(token) {
   if (!data.e || data.e < Date.now()) return null;
   const u = findById_('Users', data.u, 'Username');
   if (!u || u.Active === 'لا') return null;
-  return { username: String(u.Username), role: u.Role, warehouse: clean_(u.Warehouse_ID) };
+  return { username: String(u.Username), role: normRole_(u.Role), warehouse: clean_(u.Warehouse_ID) };
+}
+
+/** الأدوار: admin مدير، viewer مراقب (عرض فقط لكل البيانات)، worker موظف */
+function normRole_(r) {
+  return r === 'admin' || r === 'viewer' ? r : 'worker';
 }
 
 function requireAdmin_(user) {
@@ -412,7 +422,7 @@ function requireAdmin_(user) {
 
 /** المخازن المسموحة للمستخدم (null = كل المخازن) */
 function allowedWh_(user) {
-  return user.role === 'admin' || !user.warehouse ? null : [user.warehouse];
+  return user.role !== 'worker' || !user.warehouse ? null : [user.warehouse];
 }
 
 function checkWh_(user, whId) {
@@ -439,7 +449,8 @@ function login_(data) {
     return { success: false, error: 'اسم المستخدم أو كلمة المرور غير صحيحة' };
   }
   if (u.Active === 'لا') return { success: false, error: 'هذا الحساب موقوف، تواصل مع مدير الشركة لتفعيله' };
-  return { success: true, user: { username: String(u.Username), role: u.Role, warehouse: clean_(u.Warehouse_ID) }, token: makeToken_(String(u.Username), u.Role) };
+  const role = normRole_(u.Role);
+  return { success: true, user: { username: String(u.Username), role, warehouse: role === 'worker' ? clean_(u.Warehouse_ID) : '' }, token: makeToken_(String(u.Username), role) };
 }
 
 function addUser_(data) {
@@ -447,18 +458,18 @@ function addUser_(data) {
   const password = clean_(data.password);
   if (!username || !password) throw new Error('أدخل اسم المستخدم وكلمة المرور');
   if (findById_('Users', username, 'Username')) throw new Error('اسم المستخدم موجود بالفعل');
-  const role = data.role === 'admin' ? 'admin' : 'worker';
-  appendObj_('Users', { Username: username, Password_Hash: hash_(password), Role: role, Created_At: new Date(), Warehouse_ID: role === 'admin' ? '' : clean_(data.warehouse), Active: data.active === false ? 'لا' : 'نعم' });
+  const role = normRole_(data.role);
+  appendObj_('Users', { Username: username, Password_Hash: hash_(password), Role: role, Created_At: new Date(), Warehouse_ID: role !== 'worker' ? '' : clean_(data.warehouse), Active: data.active === false ? 'لا' : 'نعم' });
   return { success: true };
 }
 
 function updateUser_(data, user) {
   const u = findById_('Users', data.username, 'Username');
   if (!u) throw new Error('المستخدم غير موجود');
-  const role = data.role === 'admin' ? 'admin' : 'worker';
+  const role = normRole_(data.role);
   if (String(u.Username) === user.username && role !== 'admin') throw new Error('لا يمكنك إلغاء صلاحية المدير عن حسابك الحالي');
   if (String(u.Username) === user.username && data.active === false) throw new Error('لا يمكنك إيقاف حسابك الحالي');
-  const obj = { Role: role, Warehouse_ID: role === 'admin' ? '' : clean_(data.warehouse), Active: data.active === false ? 'لا' : 'نعم' };
+  const obj = { Role: role, Warehouse_ID: role !== 'worker' ? '' : clean_(data.warehouse), Active: data.active === false ? 'لا' : 'نعم' };
   if (clean_(data.password)) obj.Password_Hash = hash_(clean_(data.password));
   updateRow_('Users', u._row, obj);
   return { success: true };
@@ -494,7 +505,7 @@ function strip_(rows, drop) {
 
 function getAllData_(user) {
   const result = { success: true };
-  if (user.role === 'admin') {
+  if (user.role === 'admin' || user.role === 'viewer') {
     Object.keys(SHEETS).forEach(name => {
       if (['Users', 'AuditLog', 'Requests'].indexOf(name) >= 0) return;
       result[name] = strip_(readSheet_(name));

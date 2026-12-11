@@ -247,11 +247,11 @@ window.KhordaParts.push(() => ({
     printExpenses() {
       const e = s => this.escape(s);
       const cats = this.expenseByCategory.map(r => `<tr><td>${e(r.cat)}</td><td>${r.count}</td><td>${this.fmt(r.total)}</td></tr>`).join('');
-      const sal = this.isAdmin && this.stats.salaries ? `<tr><td>الرواتب والأجور</td><td>—</td><td>${this.fmt(this.stats.salaries)}</td></tr>` : '';
+      const sal = this.seeAll && this.stats.salaries ? `<tr><td>الرواتب والأجور</td><td>—</td><td>${this.fmt(this.stats.salaries)}</td></tr>` : '';
       const list = this.expenseList.map(x => `<tr><td>${e(this.fmtDate(x.Date))}</td><td>${e(x.Category || 'غير مصنف')}</td><td>${e(x.Description !== x.Category ? x.Description : '')}</td><td>${e(this.sourceLabel(x))}</td><td>${this.fmt(x.Amount)}</td></tr>`).join('');
       const range = (this.filter.from || '...') + ' إلى ' + (this.filter.to || '...');
       const body = `${this.printHeader()}<h3>تقرير المصروفات</h3><p class="muted">الفترة: ${e(range)}${this.filter.wh ? ' — ' + e(this.whName(this.filter.wh)) : ''}</p>
-        <table><tr><th>التصنيف</th><th>العدد</th><th>الإجمالي</th></tr>${cats}${sal}<tr><th colspan="2">الإجمالي</th><th>${this.fmt(this.expensesTotal + (this.isAdmin ? this.stats.salaries : 0))}</th></tr></table>
+        <table><tr><th>التصنيف</th><th>العدد</th><th>الإجمالي</th></tr>${cats}${sal}<tr><th colspan="2">الإجمالي</th><th>${this.fmt(this.expensesTotal + (this.seeAll ? this.stats.salaries : 0))}</th></tr></table>
         <h3 style="margin-top:20px">التفاصيل</h3><table><tr><th>التاريخ</th><th>التصنيف</th><th>البيان</th><th>من</th><th>المبلغ</th></tr>${list}</table>`;
       this.printHtml('تقرير المصروفات', body);
     },
