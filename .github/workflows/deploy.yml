@@ -1,0 +1,53 @@
+name: Test & Deploy
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['README.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  # الاختبارات أولاً: لو فيه اختبار فاشل الموقع مايتنشرش
+  test:
+    uses: ./.github/workflows/tests.yml
+
+  # نشر الموقع وقواعد Firestore على Firebase (web.app) تلقائياً بعد نجاح الاختبارات.
+  # يحتاج secret اسمه FIREBASE_SERVICE_ACCOUNT (ملف JSON لحساب خدمة بصلاحية Firebase Admin)، ولو مش موجود الخطوة تتخطّى.
+  web:
+    needs: test
+    runs-on: ubuntu-latest
+    env:
+      SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+    steps:
+      - uses: actions/checkout@v4
+        if: env.SA != ''
+      - uses: actions/setup-node@v4
+        if: env.SA != ''
+        with:
+          node-version: 22
+      - name: Service account key
+        if: env.SA != ''
+        run: printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+      - name: Deploy website (web.app)
+        if: env.SA != ''
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
+        run: npx --yes firebase-tools@14.27.0 deploy --only hosting --project ma5azen-130f3 --non-interactive
+      - name: Deploy Firestore rules
+        if: always() && env.SA != ''
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
+        run: npx --yes firebase-tools@14.27.0 deploy --only firestore:rules --project ma5azen-130f3 --non-interactive
+      - name: Remove key
+        if: always() && env.SA != ''
+        run: rm -f "$RUNNER_TEMP/sa.json"
+      - name: Skipped (no FIREBASE_SERVICE_ACCOUNT secret)
+        if: env.SA == ''
+        run: echo "::notice::أضف secret اسمه FIREBASE_SERVICE_ACCOUNT لتفعيل النشر التلقائي على web.app"
