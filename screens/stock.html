@@ -34,8 +34,50 @@
           <p class="text-xl font-black text-amber-600 tabular-nums" x-text="fmt(stockValue(stockWh))"></p>
         </div>
       </div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <template x-for="m in filteredMaterials" :key="m.ID">
+      <!-- ===== الكمبيوتر: جدول الأصناف ===== -->
+      <template x-if="deskW">
+        <div class="dtable-wrap">
+          <table class="dtable">
+            <thead><tr>
+              <th class="s" @click="sortBy('mat','name')">الصنف<i class="fa-solid" :class="sortIc('mat','name')"></i></th>
+              <th class="s" @click="sortBy('mat','cat')">التصنيف<i class="fa-solid" :class="sortIc('mat','cat')"></i></th>
+              <th class="s n" @click="sortBy('mat','qty')">الرصيد<i class="fa-solid" :class="sortIc('mat','qty')"></i></th>
+              <th x-show="!stockWh && warehouses.length > 1">حسب المخزن</th>
+              <th class="s n" @click="sortBy('mat','buy')">سعر الشراء<i class="fa-solid" :class="sortIc('mat','buy')"></i></th>
+              <th class="s n" @click="sortBy('mat','sell')">سعر البيع<i class="fa-solid" :class="sortIc('mat','sell')"></i></th>
+              <th x-show="isAdmin" class="s n" @click="sortBy('mat','cost')">متوسط التكلفة<i class="fa-solid" :class="sortIc('mat','cost')"></i></th>
+              <th x-show="isAdmin" class="s n" @click="sortBy('mat','value')">القيمة<i class="fa-solid" :class="sortIc('mat','value')"></i></th>
+              <th></th>
+            </tr></thead>
+            <tbody>
+              <template x-for="m in sorted('mat', filteredMaterials, matCols)" :key="m.ID">
+                <tr :class="isLow(m) ? 'low' : ''">
+                  <td><span class="font-black" x-text="m.Name"></span> <i x-show="isLow(m)" class="fa-solid fa-triangle-exclamation text-rose-500 text-xs" title="أقل من الحد الأدنى"></i>
+                    <template x-for="pk in packs(m)" :key="pk.Name"><span class="block text-[10px] text-slate-400" x-text="pk.Name + ' (' + fmt(pk.Factor) + ' ' + m.Unit + ')'"></span></template></td>
+                  <td class="text-xs text-slate-500" x-text="m.Category || '—'"></td>
+                  <td class="n"><b :class="matQty(m) <= 0 ? 'text-rose-600' : ''" x-text="fmt(matQty(m))"></b> <span class="text-xs text-slate-400" x-text="m.Unit"></span>
+                    <span x-show="packs(m).length" class="block text-[10px] text-amber-700" x-text="packText(m, matQty(m))"></span></td>
+                  <td x-show="!stockWh && warehouses.length > 1" class="text-[11px] text-slate-500"><template x-for="x in stockBreakdown(m.ID)" :key="x.wh"><span class="ml-2 whitespace-nowrap" x-text="whName(x.wh) + ': ' + fmt(x.qty)"></span></template></td>
+                  <td class="n text-emerald-700" x-text="fmt(m.Buy_Price)"></td>
+                  <td class="n text-blue-700" x-text="fmt(m.Sell_Price)"></td>
+                  <td x-show="isAdmin" class="n" x-text="fmt(m.Avg_Cost)"></td>
+                  <td x-show="isAdmin" class="n font-black" x-text="fmt(matQty(m) * num(m.Avg_Cost))"></td>
+                  <td><div class="acts">
+                    <button @click="openTxModal('شراء', m)" class="ib" title="شراء"><i class="fa-solid fa-truck-ramp-box text-emerald-600"></i></button>
+                    <button @click="openTxModal('بيع', m)" class="ib" title="بيع"><i class="fa-solid fa-hand-holding-dollar text-blue-600"></i></button>
+                    <button @click="openMoveModal('نقل', m)" class="ib" title="نقل"><i class="fa-solid fa-dolly text-violet-600"></i></button>
+                    <button x-show="isAdmin" @click="openPriceHistory(m)" class="ib" title="سجل الأسعار"><i class="fa-solid fa-chart-line"></i></button>
+                    <button x-show="isAdmin" @click="openMaterialModal(m)" class="ib" title="تعديل"><i class="fa-solid fa-pen"></i></button>
+                    <button x-show="isAdmin" @click="confirmDelete('deleteMaterial', m.ID, 'حذف الصنف ' + m.Name + '؟')" class="ib del" title="حذف"><i class="fa-solid fa-trash"></i></button>
+                  </div></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+      </template>
+      <div x-show="!deskW" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <template x-for="m in (deskW ? [] : filteredMaterials)" :key="m.ID">
           <div class="bg-white p-4 rounded-2xl shadow-sm border-2" :class="isLow(m) ? 'border-rose-200' : 'border-transparent'">
             <div class="flex justify-between items-start gap-2">
               <div>

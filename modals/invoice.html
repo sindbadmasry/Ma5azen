@@ -1,11 +1,11 @@
 <!-- ===================== نافذة الفاتورة (شراء / بيع متعددة الأصناف) ===================== -->
-<div x-show="invModal.show" x-cloak class="fixed inset-0 z-[500] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4">
+<div x-show="invModal.show" x-cloak class="page-modal fixed inset-0 z-[500] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4">
   <div class="bg-white w-full max-w-2xl rounded-t-lg sm:rounded-lg p-5 max-h-[94vh] overflow-y-auto custom-scrollbar">
-    <div class="flex justify-between items-center mb-4">
+    <div class="pm-head flex justify-between items-center mb-4">
       <h3 class="font-black text-xl" :class="invForm.Type === 'شراء' ? 'text-emerald-700' : 'text-blue-700'" x-text="(invForm.ID ? 'تعديل فاتورة ' : 'فاتورة ') + invForm.Type"></h3>
       <button @click="invModal.show = false" class="text-slate-400 text-xl"><i class="fa-solid fa-xmark"></i></button>
     </div>
-    <div class="space-y-3">
+    <div class="pm-body space-y-3">
       <div class="flex gap-2">
         <button @click="setInvType('شراء')" :class="invForm.Type === 'شراء' ? 'bg-emerald-600 text-white' : 'bg-slate-100'" class="flex-1 p-2 rounded-xl font-black text-sm">شراء</button>
         <button @click="setInvType('بيع')" :class="invForm.Type === 'بيع' ? 'bg-blue-600 text-white' : 'bg-slate-100'" class="flex-1 p-2 rounded-xl font-black text-sm">بيع</button>
@@ -118,13 +118,13 @@
 </div>
 
 <!-- ===================== نافذة نقل / هالك / جرد ===================== -->
-<div x-show="moveModal.show" x-cloak class="fixed inset-0 z-[500] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4">
+<div x-show="moveModal.show" x-cloak class="page-modal fixed inset-0 z-[500] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4">
   <div class="bg-white w-full max-w-lg rounded-t-lg sm:rounded-lg p-6 max-h-[92vh] overflow-y-auto custom-scrollbar">
-    <div class="flex justify-between items-center mb-4">
+    <div class="pm-head flex justify-between items-center mb-4">
       <h3 class="font-black text-xl" x-text="(moveForm.ID ? 'تعديل: ' : '') + (moveForm.Type === 'نقل' ? 'نقل بين المخازن' : (moveForm.Type === 'هالك' ? 'تسجيل هالك' : 'جرد وتسوية رصيد'))"></h3>
       <button @click="moveModal.show = false" class="text-slate-400 text-xl"><i class="fa-solid fa-xmark"></i></button>
     </div>
-    <div class="space-y-3">
+    <div class="pm-body space-y-3">
       <div class="flex gap-2">
         <button @click="moveForm.Type = 'نقل'" :class="moveForm.Type === 'نقل' ? 'bg-violet-600 text-white' : 'bg-slate-100'" class="flex-1 p-2 rounded-xl font-black text-sm">نقل</button>
         <button @click="moveForm.Type = 'هالك'" :class="moveForm.Type === 'هالك' ? 'bg-rose-600 text-white' : 'bg-slate-100'" class="flex-1 p-2 rounded-xl font-black text-sm">هالك</button>

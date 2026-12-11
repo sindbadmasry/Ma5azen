@@ -24,7 +24,7 @@
 <script src="vendor/firebase/firebase-firestore-compat.js"></script>
 <script src="firebase.js"></script>
 </head>
-<body x-data="scrapApp()" x-init="init()" class="text-slate-900 min-h-screen">
+<body x-data="scrapApp()" x-init="init(); watchDesk()" class="text-slate-900 min-h-screen">
 
 <!-- شاشة التحميل -->
 <div x-show="loading" x-cloak class="fixed inset-0 z-[5000] bg-black/60 backdrop-blur-md flex flex-col items-center justify-center text-white">
@@ -82,6 +82,21 @@
         <p class="tb-crumb" x-show="currentTab === 'home'" x-text="'مرحباً ' + user.username"></p>
         <h1 class="tb-title" x-text="pageTitle"></h1>
       </div>
+      <!-- بحث عام -->
+      <div class="gsearch hidden md:block" @click.outside="gOpen = false">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <input type="search" x-model="gq" @focus="gOpen = true" @input="gOpen = true" @keydown.escape="gOpen = false; $el.blur()" @keydown.enter="gResults.length && gPick(gResults[0])" placeholder="بحث: عميل، صنف، فاتورة، رقم عربية..." aria-label="بحث عام">
+        <div x-show="gOpen && gq.trim().length >= 2" x-cloak class="gs-drop custom-scrollbar">
+          <template x-for="(r, i) in gResults" :key="i">
+            <div>
+              <p x-show="r.head" class="gs-group" x-text="r.g"></p>
+              <button @click="gPick(r)" class="gs-item"><i :class="r.icon"></i><span class="min-w-0"><b x-text="r.t"></b><small x-text="r.s"></small></span></button>
+            </div>
+          </template>
+          <p x-show="!gResults.length" class="gs-empty">لا توجد نتائج</p>
+        </div>
+      </div>
+      <button @click="gMobile = !gMobile; gOpen = true; $nextTick(() => { const el = document.getElementById('gsm'); if (el) el.focus(); })" class="tb-btn md:hidden" title="بحث"><i class="fa-solid fa-magnifying-glass"></i></button>
       <div class="relative" @click.outside="newMenu = false">
         <button @click="newMenu = !newMenu" class="btn-add"><i class="fa-solid fa-plus"></i><span class="hidden sm:inline">جديد</span></button>
         <div x-show="newMenu" x-cloak class="dd-menu">
@@ -94,6 +109,21 @@
       <button @click="go('settings')" :class="currentTab === 'settings' ? 'on' : ''" class="tb-btn" title="الإعدادات"><i class="fa-solid fa-gear"></i></button>
       <button @click="logout()" class="tb-btn hidden lg:inline-flex" title="خروج"><i class="fa-solid fa-arrow-right-from-bracket"></i></button>
     </header>
+    <div x-show="gMobile" x-cloak class="gsearch-m md:hidden" @click.outside="gMobile = false">
+      <div class="gsearch">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <input id="gsm" type="search" x-model="gq" @keydown.enter="gResults.length && gPick(gResults[0])" placeholder="بحث: عميل، صنف، فاتورة..." aria-label="بحث عام">
+        <div x-show="gq.trim().length >= 2" class="gs-drop custom-scrollbar">
+          <template x-for="(r, i) in gResults" :key="i">
+            <div>
+              <p x-show="r.head" class="gs-group" x-text="r.g"></p>
+              <button @click="gPick(r)" class="gs-item"><i :class="r.icon"></i><span class="min-w-0"><b x-text="r.t"></b><small x-text="r.s"></small></span></button>
+            </div>
+          </template>
+          <p x-show="!gResults.length" class="gs-empty">لا توجد نتائج</p>
+        </div>
+      </div>
+    </div>
 
     <div class="alerts">
       <div x-show="updateInfo" x-cloak class="alert alert-info">

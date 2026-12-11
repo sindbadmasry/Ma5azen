@@ -123,3 +123,48 @@ thead th { background: #f4f6f9; color: #3e556c; font-weight: 700; }
 .side { visibility: hidden; transition: transform .22s ease, visibility .22s; }
 .side.open { visibility: visible; }
 @media (min-width: 1024px) { .side { visibility: visible; } }
+
+/* بحث عام */
+.gsearch { position: relative; width: 340px; max-width: 38vw; }
+.gsearch > i { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: #8fa2b6; font-size: 13px; }
+.gsearch input { width: 100%; height: 38px; border: 1px solid #cfd8e3; border-radius: 4px; padding: 0 34px 0 10px; font-size: 13px; font-weight: 600; background: #f8fafc; outline: none; }
+.gsearch input:focus { background: #fff; border-color: var(--brand); box-shadow: 0 0 0 3px rgba(47,125,225,.15); }
+.gs-drop { position: absolute; top: 42px; right: 0; left: 0; min-width: 300px; max-height: 70vh; overflow-y: auto; background: #fff; border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 12px 32px rgba(16,24,40,.16); z-index: 80; padding: 4px 0; }
+.gs-group { padding: 8px 14px 4px; font-size: 11px; font-weight: 700; color: #71879e; background: #f8fafc; }
+.gs-item { width: 100%; display: flex; align-items: center; gap: 10px; padding: 8px 14px; text-align: right; }
+.gs-item:hover { background: #eef5fd; }
+.gs-item i { width: 16px; color: #8fa2b6; }
+.gs-item b { display: block; font-size: 13px; color: #1f2d3d; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gs-item small { display: block; font-size: 11px; color: #71879e; font-weight: 600; }
+.gs-empty { padding: 14px; text-align: center; font-size: 12px; color: #8fa2b6; font-weight: 700; }
+.gsearch-m { position: sticky; top: 58px; z-index: 39; background: #fff; border-bottom: 1px solid var(--line); padding: 8px 12px; }
+.gsearch-m .gsearch { width: 100%; max-width: none; }
+
+/* جداول الكمبيوتر */
+.dtable-wrap { background: #fff; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.dtable { width: 100%; font-size: 13px; }
+.dtable th { background: #f4f6f9; color: #3e556c; font-weight: 700; font-size: 12px; text-align: right; padding: 10px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; user-select: none; }
+.dtable th.s { cursor: pointer; } .dtable th.s:hover { color: var(--brand); }
+.dtable th i { margin-right: 4px; font-size: 11px; }
+.dtable td { padding: 9px 12px; border-bottom: 1px solid #eef1f5; vertical-align: middle; font-weight: 600; color: #2a3a4a; }
+.dtable tbody tr.r:hover td { background: #f7fafd; }
+.dtable tbody tr.r { cursor: pointer; }
+.dtable tbody tr.open td { background: #eef5fd; }
+.dtable td.n, .dtable th.n { text-align: left; font-variant-numeric: tabular-nums; }
+.dtable tr.det td { background: #fbfcfe; padding: 12px 16px 16px; cursor: default; }
+.dtable tr.low td:first-child { box-shadow: inset -3px 0 0 #ef4444; }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 3px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.acts { display: flex; gap: 4px; justify-content: flex-end; white-space: nowrap; }
+.ib { width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #dfe5ec; border-radius: 4px; color: #526b84; background: #fff; font-size: 12px; }
+.ib:hover { background: #eef5fd; color: var(--brand); border-color: #b5d2f6; }
+.ib.del:hover { background: #fdeeee; color: #dc2626; border-color: #f3b9bb; }
+.ib.wa:hover { background: #e9f8ef; color: #16a34a; border-color: #a7e3bf; }
+.dt-foot { display: flex; justify-content: space-between; padding: 10px 14px; background: #f8fafc; font-size: 12px; font-weight: 700; color: #3e556c; }
+
+/* الفاتورة والحركة: صفحة كاملة على الكمبيوتر */
+@media (min-width: 1024px) {
+  .page-modal { left: 0 !important; right: var(--side-w) !important; padding: 0 !important; background: var(--bg) !important; backdrop-filter: none !important; align-items: stretch !important; justify-content: center !important; z-index: 45 !important; }
+  .page-modal > .bg-white { max-width: none !important; width: 100%; max-height: none !important; height: 100%; border-radius: 0 !important; padding: 0 !important; background: var(--bg); box-shadow: none; }
+  .page-modal .pm-head { position: sticky; top: 0; z-index: 5; background: #fff; border-bottom: 1px solid var(--line); padding: 12px 24px !important; margin: 0 !important; }
+  .page-modal .pm-body { max-width: 980px; margin: 20px auto; background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 20px 24px; }
+}

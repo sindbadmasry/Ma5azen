@@ -39,8 +39,67 @@ window.KhordaParts.push(() => ({
       if (u.total >= u.limits.storage * 0.8) return 'تحذير: حجم البيانات على Firebase وصل ' + this.usagePct(u.total, u.limits.storage) + '% من المساحة المجانية. اعمل إقفال فترة لتخفيف البيانات.';
       return '';
     },
+    /* ---------- الكمبيوتر: جداول بأعمدة قابلة للترتيب ---------- */
+    deskW: false,
+    watchDesk() {
+      const mq = window.matchMedia('(min-width: 1024px)');
+      this.deskW = mq.matches;
+      const on = e => { this.deskW = e.matches; };
+      if (mq.addEventListener) mq.addEventListener('change', on); else if (mq.addListener) mq.addListener(on);
+    },
+    tsort: {},
+    openRow: '',
+    sortBy(id, k) {
+      const s = this.tsort[id];
+      this.tsort = Object.assign({}, this.tsort, { [id]: s && s.k === k ? { k, d: -s.d } : { k, d: 1 } });
+    },
+    sortIc(id, k) { const s = this.tsort[id]; return !s || s.k !== k ? 'fa-sort opacity-30' : (s.d > 0 ? 'fa-sort-up' : 'fa-sort-down'); },
+    sorted(id, rows, cols) {
+      const s = this.tsort[id];
+      if (!s || !cols[s.k]) return rows;
+      const f = cols[s.k];
+      return rows.slice().sort((a, b) => {
+        const x = f(a), y = f(b);
+        return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'ar')) * s.d;
+      });
+    },
+    get invCols() { return { type: r => r.Type, date: r => String(r.Date), party: r => r.Party, wh: r => this.whName(this.txWh(r)), total: r => this.num(r.Total), paid: r => this.num(r.Paid), rest: r => this.num(r.Total) - this.num(r.Paid), user: r => r.User }; },
+    get moveCols() { return { type: r => r.Type, date: r => String(r.Date), mat: r => r.Material_Name, qty: r => this.num(r.Qty_Sent), waste: r => this.num(r.Waste_Qty), value: r => this.num(r.Cost_Value), user: r => r.User }; },
+    get payCols() { return { type: r => r.Type, date: r => String(r.Date), party: r => r.Party, amount: r => this.num(r.Amount), user: r => r.User }; },
+    get matCols() { return { name: r => r.Name, cat: r => r.Category || '', qty: r => this.matQty(r), buy: r => this.num(r.Buy_Price), sell: r => this.num(r.Sell_Price), cost: r => this.num(r.Avg_Cost), value: r => this.matQty(r) * this.num(r.Avg_Cost) }; },
+    get partyCols() { return { name: r => r.Name, kind: r => r.Kind || '', phone: r => r.Phone || '', bal: r => r.balance }; },
+    toggleRow(id) { this.openRow = this.openRow === id ? '' : id; },
+
+    /* ---------- بحث عام (الشريط العلوي) ---------- */
+    gq: '', gOpen: false, gMobile: false,
+    get gResults() {
+      const q = this.gq.trim().toLowerCase();
+      if (q.length < 2) return [];
+      const out = [], has = (...v) => this.matchText(q, ...v);
+      this.allParties.filter(p => has(p.Name, p.Phone)).slice(0, 5).forEach(p => out.push({
+        g: 'العملاء والموردين', icon: 'fa-solid fa-address-book', t: p.Name, s: (p.Kind || '') + (p.Phone ? ' — ' + p.Phone : '') + (this.limited ? '' : ' — ' + this.balanceText(p.balance)),
+        go: () => { this.partyFilter = 'all'; this.partySearch = p.Name; this.go('parties'); }
+      }));
+      (this.data.Materials || []).filter(m => has(m.Name, m.Category)).slice(0, 5).forEach(m => out.push({
+        g: 'الأصناف', icon: 'fa-solid fa-box', t: m.Name, s: 'الرصيد ' + this.fmt(this.matQty(m)) + ' ' + (m.Unit || ''),
+        go: () => { this.stockWh = ''; this.stockCat = ''; this.matSearch = m.Name; this.go('stock'); }
+      }));
+      this.invoices.filter(i => has(i.ID, i.Party, i.Truck_No, i.Driver, i.Notes, ...i.lines.map(l => l.Material_Name))).sort(this.byDateDesc).slice(0, 6).forEach(i => out.push({
+        g: 'الفواتير', icon: 'fa-solid fa-file-invoice', t: 'فاتورة ' + i.Type + ' — ' + i.Party, s: this.fmtDate(i.Date) + ' — ' + this.fmt(i.Total) + ' ج',
+        go: () => { this.setAll(); this.txFilter = i.Type; this.txSearch = i.Party; this.openRow = i.ID; this.go('moves'); }
+      }));
+      (this.data.Payments || []).filter(p => has(p.Party, p.Notes)).sort(this.byDateDesc).slice(0, 4).forEach(p => out.push({
+        g: 'السندات', icon: 'fa-solid fa-money-bill', t: 'سند ' + p.Type + ' — ' + p.Party, s: this.fmtDate(p.Date) + ' — ' + this.fmt(p.Amount) + ' ج',
+        go: () => { this.setAll(); this.txFilter = 'pay'; this.txSearch = p.Party; this.go('moves'); }
+      }));
+      out.forEach((r, i) => { r.head = !i || out[i - 1].g !== r.g; });
+      return out;
+    },
+    gPick(r) { this.gOpen = false; this.gMobile = false; this.gq = ''; r.go(); },
     go(id) {
       if (id === 'settings') this.refreshUsage();
+      if (this.invModal) this.invModal.show = false;
+      if (this.moveModal) this.moveModal.show = false;
       this.currentTab = id;
       this.sideOpen = false;
       this.newMenu = false;

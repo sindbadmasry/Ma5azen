@@ -24,7 +24,76 @@
         </div>
       </div>
 
-      <template x-if="txFilter === 'all' || txFilter === 'شراء' || txFilter === 'بيع'">
+      <!-- ===== الكمبيوتر: جدول الفواتير ===== -->
+      <template x-if="deskW && (txFilter === 'all' || txFilter === 'شراء' || txFilter === 'بيع')">
+        <div class="dtable-wrap">
+          <table class="dtable">
+            <thead><tr>
+              <th class="s" @click="sortBy('inv','type')">النوع<i class="fa-solid" :class="sortIc('inv','type')"></i></th>
+              <th class="s" @click="sortBy('inv','date')">التاريخ<i class="fa-solid" :class="sortIc('inv','date')"></i></th>
+              <th class="s" @click="sortBy('inv','party')">العميل / المورد<i class="fa-solid" :class="sortIc('inv','party')"></i></th>
+              <th>الأصناف</th>
+              <th class="s" @click="sortBy('inv','wh')">المخزن<i class="fa-solid" :class="sortIc('inv','wh')"></i></th>
+              <th class="s n" @click="sortBy('inv','total')">الإجمالي<i class="fa-solid" :class="sortIc('inv','total')"></i></th>
+              <th class="s n" @click="sortBy('inv','paid')">المدفوع<i class="fa-solid" :class="sortIc('inv','paid')"></i></th>
+              <th class="s n" @click="sortBy('inv','rest')">المتبقي<i class="fa-solid" :class="sortIc('inv','rest')"></i></th>
+              <th class="s" @click="sortBy('inv','user')">المستخدم<i class="fa-solid" :class="sortIc('inv','user')"></i></th>
+              <th></th>
+            </tr></thead>
+              <template x-for="inv in sorted('inv', filteredInvoices, invCols)" :key="inv.ID">
+                <tbody>
+                  <tr class="r" :class="openRow === inv.ID ? 'open' : ''" @click="toggleRow(inv.ID)">
+                    <td><span class="badge" :class="inv.Type === 'شراء' ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-100 text-blue-700'" x-text="inv.Type"></span> <span x-show="inv.Edited_By" class="edited">معدّل</span></td>
+                    <td class="whitespace-nowrap" x-text="fmtDate(inv.Date, true)"></td>
+                    <td class="font-black" x-text="inv.Party"></td>
+                    <td class="text-slate-500 text-xs" x-text="inv.lines.map(l => l.Material_Name).join('، ')"></td>
+                    <td class="text-xs" x-text="whName(txWh(inv))"></td>
+                    <td class="n font-black" x-text="fmt(inv.Total)"></td>
+                    <td class="n" x-text="fmt(inv.Paid)"></td>
+                    <td class="n" :class="inv.Total - inv.Paid > 0.001 ? 'text-rose-600 font-black' : 'text-slate-400'" x-text="fmt(Math.max(0, inv.Total - inv.Paid))"></td>
+                    <td class="text-xs text-slate-500" x-text="inv.User"></td>
+                    <td @click.stop><div class="acts">
+                      <button @click="printInvoice(inv)" class="ib" title="طباعة"><i class="fa-solid fa-print"></i></button>
+                      <button @click="asPdf(() => printInvoice(inv))" class="ib" title="PDF"><i class="fa-solid fa-file-pdf"></i></button>
+                      <button @click="waInvoice(inv)" class="ib wa" title="واتساب"><i class="fa-brands fa-whatsapp"></i></button>
+                      <button x-show="isAdmin" @click="openEdit({type:'inv', rec:inv})" class="ib" title="تعديل"><i class="fa-solid fa-pen"></i></button>
+                      <button x-show="isAdmin" @click="confirmDelete('deleteInvoice', inv.ID, 'حذف الفاتورة بالكامل؟ سيتم تعديل المخزون تلقائياً.')" class="ib del" title="حذف"><i class="fa-solid fa-trash"></i></button>
+                    </div></td>
+                  </tr>
+                  <tr x-show="openRow === inv.ID" class="det"><td colspan="10">
+                    <div class="grid grid-cols-3 gap-4">
+                      <div class="col-span-2">
+                        <table class="w-full text-xs border rounded">
+                          <thead><tr><th class="p-2 text-right">الصنف</th><th class="p-2 text-right">الكمية</th><th class="p-2 text-left">السعر</th><th class="p-2 text-left">القيمة</th></tr></thead>
+                          <tbody><template x-for="l in inv.lines" :key="l.ID"><tr class="border-t">
+                            <td class="p-2 font-bold" x-text="l.Material_Name + (l.Gross ? ' (قائم ' + fmt(l.Gross) + ' - فارغ ' + fmt(l.Tare) + ')' : '')"></td>
+                            <td class="p-2" x-text="txQtyText(l)"></td><td class="p-2 text-left tabular-nums" x-text="fmt(l.Unit_Price)"></td><td class="p-2 text-left tabular-nums font-bold" x-text="fmt(l.Total)"></td>
+                          </tr></template></tbody>
+                        </table>
+                      </div>
+                      <div class="text-xs font-bold text-slate-600 space-y-1">
+                        <p x-show="inv.Paid > 0" x-text="(inv.Type === 'شراء' ? 'دُفع من: ' : 'استُلم في: ') + sourceLabel(inv)"></p>
+                        <p x-show="inv.Truck_No" x-text="'العربية: ' + inv.Truck_No + (inv.Driver ? ' — السواق: ' + inv.Driver : '')"></p>
+                        <p x-show="inv.Notes" class="text-slate-500" x-text="'ملاحظات: ' + inv.Notes"></p>
+                        <button x-show="inv.Truck_No || inv.lines.some(l => l.Gross)" @click="printTicket(inv)" class="tbtn mt-1"><i class="fa-solid fa-ticket"></i> تذكرة ميزان</button>
+                        <div x-show="photoIds(inv.Photos).length" class="flex gap-2 flex-wrap mt-1">
+                          <template x-for="pid in photoIds(inv.Photos)" :key="pid"><a :href="photoUrl(pid)" target="_blank" rel="noopener"><img :src="photoThumb(pid)" alt="صورة" loading="lazy" class="w-14 h-14 object-cover rounded bg-slate-100"></a></template>
+                        </div>
+                      </div>
+                    </div>
+                  </td></tr>
+                </tbody>
+              </template>
+          </table>
+          <p x-show="!filteredInvoices.length" class="text-center text-slate-400 font-bold py-6">لا توجد فواتير</p>
+          <div x-show="filteredInvoices.length" class="dt-foot">
+            <span x-text="filteredInvoices.length + ' فاتورة'"></span>
+            <span x-text="'الإجمالي ' + fmt(filteredInvoices.reduce((t, i) => t + num(i.Total), 0)) + ' — المتبقي ' + fmt(filteredInvoices.reduce((t, i) => t + Math.max(0, num(i.Total) - num(i.Paid)), 0))"></span>
+          </div>
+        </div>
+      </template>
+
+      <template x-if="!deskW && (txFilter === 'all' || txFilter === 'شراء' || txFilter === 'بيع')">
         <div class="space-y-2">
           <template x-for="inv in filteredInvoices" :key="inv.ID">
             <div class="bg-white p-4 rounded-2xl shadow-sm" :class="inv.Type === 'شراء' ? 'tx-buy' : 'tx-sell'">
@@ -95,7 +164,47 @@
         </div>
       </template>
 
-      <template x-if="txFilter === 'all' || txFilter === 'stock'">
+      <!-- ===== الكمبيوتر: جدول حركات المخزون ===== -->
+      <template x-if="deskW && (txFilter === 'all' || txFilter === 'stock') && (filteredMoves.length || txFilter === 'stock')">
+        <div class="dtable-wrap">
+          <table class="dtable">
+            <thead><tr>
+              <th class="s" @click="sortBy('mv','type')">الحركة<i class="fa-solid" :class="sortIc('mv','type')"></i></th>
+              <th class="s" @click="sortBy('mv','date')">التاريخ<i class="fa-solid" :class="sortIc('mv','date')"></i></th>
+              <th class="s" @click="sortBy('mv','mat')">الصنف<i class="fa-solid" :class="sortIc('mv','mat')"></i></th>
+              <th>المخزن</th>
+              <th class="s n" @click="sortBy('mv','qty')">الكمية<i class="fa-solid" :class="sortIc('mv','qty')"></i></th>
+              <th class="s n" @click="sortBy('mv','waste')">هالك / فرق<i class="fa-solid" :class="sortIc('mv','waste')"></i></th>
+              <th x-show="isAdmin" class="s n" @click="sortBy('mv','value')">القيمة<i class="fa-solid" :class="sortIc('mv','value')"></i></th>
+              <th class="s" @click="sortBy('mv','user')">المستخدم<i class="fa-solid" :class="sortIc('mv','user')"></i></th>
+              <th></th>
+            </tr></thead>
+            <tbody>
+              <template x-for="m in sorted('mv', filteredMoves, moveCols)" :key="m.ID">
+                <tr>
+                  <td><span class="badge" :class="m.Type === 'نقل' ? 'bg-violet-100 text-violet-700' : (m.Type === 'جرد' ? 'bg-slate-100 text-slate-700' : 'bg-rose-100 text-rose-700')" x-text="m.Type"></span> <span x-show="m.Edited_By" class="edited">معدّل</span></td>
+                  <td class="whitespace-nowrap" x-text="fmtDate(m.Date, true)"></td>
+                  <td class="font-black" x-text="m.Material_Name"></td>
+                  <td class="text-xs" x-text="m.Type === 'نقل' ? whName(m.From_Warehouse) + ' ← ' + whName(m.To_Warehouse) : whName(m.From_Warehouse)"></td>
+                  <td class="n text-xs" x-text="m.Type === 'نقل' ? moveQtyText(m, m.Qty_Sent) + ' ← ' + moveQtyText(m, m.Qty_Received) : (m.Type === 'جرد' ? fmt(m.Qty_Sent) + ' ← ' + fmt(m.Qty_Received) : moveQtyText(m, m.Waste_Qty))"></td>
+                  <td class="n" :class="num(m.Waste_Qty) > 0 ? 'text-rose-600' : (num(m.Waste_Qty) < 0 ? 'text-emerald-600' : 'text-slate-400')" x-text="num(m.Waste_Qty) ? (num(m.Waste_Qty) > 0 ? '' : '+') + fmt(Math.abs(m.Waste_Qty)) : '—'"></td>
+                  <td x-show="isAdmin" class="n" x-text="num(m.Cost_Value) ? fmt(m.Cost_Value) : '—'"></td>
+                  <td class="text-xs text-slate-500" x-text="m.User"></td>
+                  <td><div class="acts">
+                    <button @click="printMove(m)" class="ib" title="طباعة"><i class="fa-solid fa-print"></i></button>
+                    <button @click="asPdf(() => printMove(m))" class="ib" title="PDF"><i class="fa-solid fa-file-pdf"></i></button>
+                    <button x-show="isAdmin" @click="openEdit({type:'move', rec:m})" class="ib" title="تعديل"><i class="fa-solid fa-pen"></i></button>
+                    <button x-show="isAdmin" @click="confirmDelete('deleteStockMove', m.ID, 'حذف هذه الحركة؟ سيتم عكس أثرها على المخزون.')" class="ib del" title="حذف"><i class="fa-solid fa-trash"></i></button>
+                  </div></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+          <p x-show="!filteredMoves.length" class="text-center text-slate-400 font-bold py-6">لا توجد حركات مخزون</p>
+        </div>
+      </template>
+
+      <template x-if="!deskW && (txFilter === 'all' || txFilter === 'stock')">
         <div class="space-y-2">
           <template x-for="m in filteredMoves" :key="m.ID">
             <div class="bg-white p-4 rounded-2xl shadow-sm" :class="m.Type === 'نقل' ? 'tx-move' : 'tx-waste'">
@@ -124,9 +233,49 @@
           <p x-show="!filteredMoves.length && txFilter === 'stock'" class="text-center text-slate-400 font-bold py-8">لا توجد حركات مخزون</p>
         </div>
       </template>
-      <p x-show="txFilter === 'all' && !filteredInvoices.length && !filteredMoves.length && !filteredSorts.length" class="text-center text-slate-400 font-bold py-8">لا توجد حركات</p>
+      <p x-show="!deskW && txFilter === 'all' && !filteredInvoices.length && !filteredMoves.length && !filteredSorts.length" class="text-center text-slate-400 font-bold py-8">لا توجد حركات</p>
 
-      <template x-if="txFilter === 'pay'">
+      <!-- ===== الكمبيوتر: جدول السندات ===== -->
+      <template x-if="deskW && txFilter === 'pay'">
+        <div class="dtable-wrap">
+          <table class="dtable">
+            <thead><tr>
+              <th class="s" @click="sortBy('pay','type')">السند<i class="fa-solid" :class="sortIc('pay','type')"></i></th>
+              <th class="s" @click="sortBy('pay','date')">التاريخ<i class="fa-solid" :class="sortIc('pay','date')"></i></th>
+              <th class="s" @click="sortBy('pay','party')">العميل / المورد<i class="fa-solid" :class="sortIc('pay','party')"></i></th>
+              <th>الخزنة / العهدة</th>
+              <th class="s n" @click="sortBy('pay','amount')">المبلغ<i class="fa-solid" :class="sortIc('pay','amount')"></i></th>
+              <th>ملاحظات</th>
+              <th class="s" @click="sortBy('pay','user')">المستخدم<i class="fa-solid" :class="sortIc('pay','user')"></i></th>
+              <th></th>
+            </tr></thead>
+            <tbody>
+              <template x-for="p in sorted('pay', filteredPayments, payCols)" :key="p.ID">
+                <tr>
+                  <td><span class="badge" :class="p.Type === 'قبض' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'" x-text="'سند ' + p.Type"></span> <span x-show="p.Edited_By" class="edited">معدّل</span></td>
+                  <td class="whitespace-nowrap" x-text="fmtDate(p.Date, true)"></td>
+                  <td class="font-black" x-text="p.Party"></td>
+                  <td class="text-xs" x-text="sourceLabel(p)"></td>
+                  <td class="n font-black" x-text="fmt(p.Amount)"></td>
+                  <td class="text-xs text-slate-500" x-text="p.Notes"></td>
+                  <td class="text-xs text-slate-500" x-text="p.User"></td>
+                  <td><div class="acts">
+                    <button x-show="isAdmin" @click="openEdit({type:'pay', rec:p})" class="ib" title="تعديل"><i class="fa-solid fa-pen"></i></button>
+                    <button x-show="isAdmin" @click="confirmDelete('deletePayment', p.ID, 'حذف السند؟')" class="ib del" title="حذف"><i class="fa-solid fa-trash"></i></button>
+                  </div></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+          <p x-show="!filteredPayments.length" class="text-center text-slate-400 font-bold py-6">لا توجد سندات</p>
+          <div x-show="filteredPayments.length" class="dt-foot">
+            <span x-text="filteredPayments.length + ' سند'"></span>
+            <span x-text="'قبض ' + fmt(filteredPayments.filter(p => p.Type === 'قبض').reduce((t, p) => t + num(p.Amount), 0)) + ' — صرف ' + fmt(filteredPayments.filter(p => p.Type === 'صرف').reduce((t, p) => t + num(p.Amount), 0))"></span>
+          </div>
+        </div>
+      </template>
+
+      <template x-if="!deskW && txFilter === 'pay'">
         <div class="space-y-2">
           <template x-for="p in filteredPayments" :key="p.ID">
             <div class="bg-white p-4 rounded-2xl shadow-sm flex justify-between items-center" :class="p.Type === 'قبض' ? 'tx-buy' : 'tx-waste'">

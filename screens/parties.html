@@ -1,13 +1,15 @@
     <!-- ===================== العملاء والموردين ===================== -->
     <div x-show="currentTab === 'parties'" class="space-y-4">
-      <div class="flex gap-2">
-        <input type="text" x-model="partySearch" placeholder="بحث بالاسم أو الهاتف..." class="inp text-sm flex-1">
-        <button @click="openPartyModal()" class="px-4 bg-amber-600 text-white rounded-2xl font-black text-sm whitespace-nowrap"><i class="fa-solid fa-user-plus ml-1"></i> إضافة</button>
+      <div class="toolbar">
+        <button @click="openPartyModal()" class="tbtn tbtn-ok"><i class="fa-solid fa-user-plus"></i> إضافة</button>
       </div>
+      <div class="panel p-3 space-y-2">
+      <input type="text" x-model="partySearch" placeholder="بحث بالاسم أو الهاتف..." class="inp text-sm">
       <div class="flex gap-2 overflow-x-auto custom-scrollbar pb-1">
         <template x-for="f in (limited ? [{v:'all',n:'الكل'},{v:'مورد',n:'موردين'},{v:'عميل',n:'عملاء'}] : [{v:'all',n:'الكل'},{v:'مورد',n:'موردين'},{v:'عميل',n:'عملاء'},{v:'debt',n:'عليهم رصيد'},{v:'credit',n:'لهم رصيد'}])">
-          <button @click="partyFilter = f.v" :class="partyFilter === f.v ? 'bg-amber-600 text-white' : 'bg-white text-slate-600'" class="chip flex-1 shadow-sm" x-text="f.n"></button>
+          <button @click="partyFilter = f.v" :class="partyFilter === f.v ? 'bg-amber-600 text-white' : 'bg-slate-100 text-slate-600'" class="chip flex-1" x-text="f.n"></button>
         </template>
+      </div>
       </div>
       <div x-show="!limited" class="grid grid-cols-2 gap-3">
         <div class="bg-white p-4 rounded-2xl shadow-sm border-r-4 border-emerald-500">
@@ -19,8 +21,42 @@
           <p class="text-xl font-black text-rose-600 tabular-nums" x-text="fmt(totalPayable)"></p>
         </div>
       </div>
-      <div class="space-y-2">
-        <template x-for="p in filteredParties" :key="p.Name">
+      <!-- ===== الكمبيوتر: جدول العملاء والموردين ===== -->
+      <template x-if="deskW">
+        <div class="dtable-wrap">
+          <table class="dtable">
+            <thead><tr>
+              <th class="s" @click="sortBy('pt','name')">الاسم<i class="fa-solid" :class="sortIc('pt','name')"></i></th>
+              <th class="s" @click="sortBy('pt','kind')">النوع<i class="fa-solid" :class="sortIc('pt','kind')"></i></th>
+              <th class="s" @click="sortBy('pt','phone')">الهاتف<i class="fa-solid" :class="sortIc('pt','phone')"></i></th>
+              <th x-show="!limited" class="s n" @click="sortBy('pt','bal')">الرصيد<i class="fa-solid" :class="sortIc('pt','bal')"></i></th>
+              <th x-show="!limited">الحالة</th>
+              <th></th>
+            </tr></thead>
+            <tbody>
+              <template x-for="p in sorted('pt', filteredParties, partyCols)" :key="p.Name">
+                <tr>
+                  <td class="font-black" x-text="p.Name"></td>
+                  <td><span class="badge bg-slate-100 text-slate-600" x-text="p.Kind"></span></td>
+                  <td><a x-show="p.Phone" :href="'tel:' + p.Phone" class="text-amber-700" dir="ltr" x-text="p.Phone"></a></td>
+                  <td x-show="!limited" class="n font-black" :class="p.balance > 0.001 ? 'text-emerald-600' : (p.balance < -0.001 ? 'text-rose-600' : 'text-slate-400')" x-text="fmt(Math.abs(p.balance))"></td>
+                  <td x-show="!limited" class="text-xs" x-text="p.balance > 0.001 ? 'عليه' : (p.balance < -0.001 ? 'له' : 'خالص')"></td>
+                  <td><div class="acts">
+                    <button x-show="!limited" @click="openLedger('party', p.Name)" class="ib" title="كشف حساب"><i class="fa-solid fa-file-lines"></i></button>
+                    <button x-show="!limited" @click="waStatement(p.Name)" class="ib wa" title="إرسال الكشف واتساب"><i class="fa-brands fa-whatsapp"></i></button>
+                    <button @click="openPaymentModal(p.balance < 0 ? 'صرف' : 'قبض', p.Name, Math.abs(p.balance))" class="ib" title="سداد"><i class="fa-solid fa-money-bill-transfer"></i></button>
+                    <button x-show="p.ID" @click="openPartyModal(p)" class="ib" title="تعديل"><i class="fa-solid fa-pen"></i></button>
+                    <button x-show="p.ID && isAdmin" @click="confirmDelete('deleteParty', p.ID, 'حذف ' + p.Name + ' من القائمة؟ (لن تُحذف حركاته)')" class="ib del" title="حذف"><i class="fa-solid fa-trash"></i></button>
+                  </div></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+          <p x-show="!filteredParties.length" class="text-center text-slate-400 font-bold py-6">لا توجد نتائج</p>
+        </div>
+      </template>
+      <div x-show="!deskW" class="space-y-2">
+        <template x-for="p in (deskW ? [] : filteredParties)" :key="p.Name">
           <div class="bg-white p-4 rounded-2xl shadow-sm">
             <div class="flex justify-between items-center">
               <div>
