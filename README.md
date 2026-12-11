@@ -48,7 +48,6 @@
 npm install -g firebase-tools
 firebase login
 git clone https://github.com/sindbadmasry/Ma5azen.git && cd Ma5azen
-firebase use --add            # اختر مشروعك
 firebase deploy --only hosting
 ```
 

@@ -11,5 +11,12 @@ window.KHORDA_CONFIG = Object.assign({
   // رابط التطبيق على الويب (اتركه فارغاً ليُستخدم الموقع المفتوح منه التطبيق). مثال: 'https://my-project.web.app/'
   appUrl: '',
   // إعدادات Firebase (firebaseConfig من Firebase Console). لو تركتها null يطلبها التطبيق عند إنشاء أول شركة أونلاين
-  firebase: null
+  firebase: {
+    apiKey: 'AIzaSyD-fqCmBAX0Tm3qY_UswNaKOya8YXUvrJY',
+    authDomain: 'ma5azen-130f3.firebaseapp.com',
+    projectId: 'ma5azen-130f3',
+    storageBucket: 'ma5azen-130f3.firebasestorage.app',
+    messagingSenderId: '1036851409936',
+    appId: '1:1036851409936:web:51bf73b14fdcee38eb8695'
+  }
 }, window.KHORDA_CONFIG || {});
