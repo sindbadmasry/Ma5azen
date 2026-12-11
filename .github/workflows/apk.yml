@@ -32,13 +32,22 @@ jobs:
         if: env.SA != ''
         with:
           node-version: 22
-      - name: Deploy to Firebase Hosting + Firestore rules
+      - name: Service account key
         if: env.SA != ''
-        run: |
-          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
-          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
-          npx --yes firebase-tools@14.27.0 deploy --only hosting,firestore:rules --project ma5azen-130f3 --non-interactive
-          rm -f "$RUNNER_TEMP/sa.json"
+        run: printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+      - name: Deploy website (web.app)
+        if: env.SA != ''
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
+        run: npx --yes firebase-tools@14.27.0 deploy --only hosting --project ma5azen-130f3 --non-interactive
+      - name: Deploy Firestore rules
+        if: always() && env.SA != ''
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
+        run: npx --yes firebase-tools@14.27.0 deploy --only firestore:rules --project ma5azen-130f3 --non-interactive
+      - name: Remove key
+        if: always() && env.SA != ''
+        run: rm -f "$RUNNER_TEMP/sa.json"
       - name: Skipped (no FIREBASE_SERVICE_ACCOUNT secret)
         if: env.SA == ''
         run: echo "::notice::أضف secret اسمه FIREBASE_SERVICE_ACCOUNT لتفعيل النشر التلقائي على web.app"
