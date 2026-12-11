@@ -53,7 +53,7 @@
             <tbody>
               <template x-for="m in sorted('mat', filteredMaterials, matCols)" :key="m.ID">
                 <tr :class="isLow(m) ? 'low' : ''">
-                  <td><span class="font-black" x-text="m.Name"></span> <i x-show="isLow(m)" class="fa-solid fa-triangle-exclamation text-rose-500 text-xs" title="أقل من الحد الأدنى"></i>
+                  <td><span class="font-black" x-text="m.Name"></span> <span x-show="m.For_Sorting === 'نعم'" class="text-[10px] px-2 py-0.5 rounded-full bg-teal-100 text-teal-700">للفرز</span> <i x-show="isLow(m)" class="fa-solid fa-triangle-exclamation text-rose-500 text-xs" title="أقل من الحد الأدنى"></i>
                     <template x-for="pk in packs(m)" :key="pk.Name"><span class="block text-[10px] text-slate-400" x-text="pk.Name + ' (' + fmt(pk.Factor) + ' ' + m.Unit + ')'"></span></template></td>
                   <td class="text-xs text-slate-500" x-text="m.Category || '—'"></td>
                   <td class="n"><b :class="matQty(m) <= 0 ? 'text-rose-600' : ''" x-text="fmt(matQty(m))"></b> <span class="text-xs text-slate-400" x-text="m.Unit"></span>
@@ -82,7 +82,7 @@
           <div class="bg-white p-4 rounded-2xl shadow-sm border-2" :class="isLow(m) ? 'border-rose-200' : 'border-transparent'">
             <div class="flex justify-between items-start gap-2">
               <div>
-                <p class="font-black text-lg"><span x-text="m.Name"></span> <span x-show="m.Category" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 align-middle" x-text="m.Category"></span></p>
+                <p class="font-black text-lg"><span x-text="m.Name"></span> <span x-show="m.For_Sorting === 'نعم'" class="text-[10px] px-2 py-0.5 rounded-full bg-teal-100 text-teal-700 align-middle">للفرز — ما اتصفاش</span> <span x-show="m.Category" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 align-middle" x-text="m.Category"></span></p>
                 <p class="text-[11px] font-bold text-slate-400">
                   شراء: <span class="text-emerald-600" x-text="fmt(m.Buy_Price)"></span> |
                   بيع: <span class="text-blue-600" x-text="fmt(m.Sell_Price)"></span>

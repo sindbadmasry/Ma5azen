@@ -2,15 +2,15 @@ const COMPANIES_KEY = 'khorda_companies', CURRENT_KEY = 'khorda_current';
 // رابط التطبيق على الويب (للدعوات وفحص التحديثات): من الإعدادات، أو الموقع المفتوح منه الآن، أو GitHub Pages
 const APP_URL = (window.KHORDA_CONFIG && KHORDA_CONFIG.appUrl) ||
   (location.protocol === 'https:' && !/^(localhost|127\.)/.test(location.hostname) ? location.origin + location.pathname.replace(/[^/]*$/, '') : 'https://sindbadmasry.github.io/Ma5azen/');
-const APP_VERSION = '6.6.0';
+const APP_VERSION = '6.7.0';
 const SESSION_KEY = 'scrap_session';
 const XLSX_URL = 'vendor/xlsx.full.min.js';
 const SHEET_LABELS = {
   Warehouses: 'المخازن', Cashboxes: 'الخزائن', Materials: 'الأصناف', Stock: 'أرصدة المخازن', Transactions: 'البيع والشراء',
   StockMoves: 'النقل والهالك والجرد', Payments: 'السندات', Expenses: 'المصروفات', Advances: 'السلف والعهد', CashTransfers: 'تحويلات الخزائن', PartyTransfers: 'تحويلات بين الحسابات',
-  Workers: 'العمال', WorkerTx: 'حركات العمال والرواتب', Attendance: 'الحضور', Parties: 'العملاء والموردين', Sorts: 'الفرز', Partners: 'الشركاء والمُقرضين', PartnerTx: 'حركات الشركاء والقروض', Prices: 'سجل الأسعار', Periods: 'الفترات المقفلة', AuditLog: 'سجل التعديلات', Users: 'المستخدمين', Settings: 'الإعدادات'
+  Workers: 'العمال', WorkerTx: 'حركات العمال والرواتب', Attendance: 'الحضور', Parties: 'العملاء والموردين', Sorts: 'الفرز (قديم)', Extracts: 'الاستخلاص', Settlements: 'تصفيات الفرز', Partners: 'الشركاء والمُقرضين', PartnerTx: 'حركات الشركاء والقروض', Prices: 'سجل الأسعار', Periods: 'الفترات المقفلة', AuditLog: 'سجل التعديلات', Users: 'المستخدمين', Settings: 'الإعدادات'
 };
-const EMPTY_DATA = () => ({ Warehouses: [], Cashboxes: [], Materials: [], Stock: [], Transactions: [], StockMoves: [], Payments: [], Expenses: [], Advances: [], CashTransfers: [], PartyTransfers: [], Workers: [], WorkerTx: [], Attendance: [], Parties: [], Sorts: [], Partners: [], PartnerTx: [], Prices: [], Periods: [], Settings: [], Users: [] });
+const EMPTY_DATA = () => ({ Warehouses: [], Cashboxes: [], Materials: [], Stock: [], Transactions: [], StockMoves: [], Payments: [], Expenses: [], Advances: [], CashTransfers: [], PartyTransfers: [], Workers: [], WorkerTx: [], Attendance: [], Parties: [], Sorts: [], Extracts: [], Settlements: [], Partners: [], PartnerTx: [], Prices: [], Periods: [], Settings: [], Users: [] });
 const SHEET_AR = Object.assign({}, SHEET_LABELS, { Transactions: 'فاتورة بيع/شراء', AuditLog: 'السجل', Attendance: 'الحضور', Prices: 'الأسعار', 'الكل': 'كل البيانات' });
 const STATUS_DAYS = { 'حاضر': 1, 'نصف يوم': 0.5, 'غائب': 0 };
 const QUEUE_KEY = 'scrap_queue', FAILED_KEY = 'scrap_failed', CACHE_KEY = 'scrap_cache';
@@ -114,7 +114,7 @@ function scrapApp() {
     qrW: { show: false, svg: '', link: '' },
     localPhotos: {}, offlineSnaps: [], backupReminder: '', gdrive: { email: '', folderId: '', last: '', token: '', exp: 0 },
     moveModal: { show: false }, moveForm: { Pack_Name: '', T: { on: false, Mode: 'fixed', Rate: '', Amount: '', Party: '', Pay: 'now', In_Cost: false, Source: '' } },
-    sortModal: { show: false }, sortForm: { outputs: [] },
+    exModal: { show: false }, exForm: { outputs: [] }, stModal: { show: false }, stForm: {}, srep: { show: false, id: '' },
     partnerModal: { show: false }, partnerForm: {}, ptxModal: { show: false }, ptxForm: {},
     distW: { show: false, from: '', to: '', notes: '' }, partnersReport: false,
     matModal: { show: false }, matForm: { Packages: [] },

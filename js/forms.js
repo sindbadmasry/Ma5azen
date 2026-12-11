@@ -1,6 +1,6 @@
 window.KhordaParts.push(() => ({
     /* ---------- تعديل أي سجل (للمدير) ---------- */
-    deleteActionOf(type) { return { inv: 'deleteInvoice', tx: 'deleteTransaction', move: 'deleteStockMove', pay: 'deletePayment', exp: 'deleteExpense', adv: 'deleteAdvance', ct: 'deleteCashTransfer', pt: 'deletePartyTransfer', wtx: 'deleteWorkerTx', sort: 'deleteSort', ptx: 'deletePartnerTx' }[type]; },
+    deleteActionOf(type) { return { inv: 'deleteInvoice', tx: 'deleteTransaction', move: 'deleteStockMove', pay: 'deletePayment', exp: 'deleteExpense', adv: 'deleteAdvance', ct: 'deleteCashTransfer', pt: 'deletePartyTransfer', wtx: 'deleteWorkerTx', sort: 'deleteSort', ex: 'deleteExtract', ptx: 'deletePartnerTx' }[type]; },
     openEdit(ref) {
       const r = ref.rec;
       this.ledger.show = false;
@@ -15,7 +15,7 @@ window.KhordaParts.push(() => ({
       else if (ref.type === 'adv') this.openAdvanceModal(r.Type, '', '', r);
       else if (ref.type === 'ct') this.openCashTransferModal(r);
       else if (ref.type === 'pt') this.openPartyTransfer('', r);
-      else if (ref.type === 'sort') this.openSortModal(r);
+      else if (ref.type === 'ex') this.openExtractModal(r);
       else if (ref.type === 'ptx') this.openPtxModal(null, r.Type, r);
       else if (ref.type === 'wtx') { const w = this.workerById(r.Worker_ID); if (r.Type === 'راتب') this.openSalaryModal(w, r); else this.openWtxModal(w, r.Type, r); }
     },
@@ -270,8 +270,8 @@ window.KhordaParts.push(() => ({
 
     /* ---------- الأصناف والمخازن والخزائن ---------- */
     openMaterialModal(m) {
-      this.matForm = m ? { ID: m.ID, Name: m.Name, Category: m.Category || '', Unit: m.Unit || 'كجم', Buy_Price: m.Buy_Price, Sell_Price: m.Sell_Price, Min_Stock: m.Min_Stock, Notes: m.Notes, Packages: this.packs(m).map(p => ({ ...p })) }
-                       : { ID: '', Name: '', Category: this.stockCat || '', Unit: 'كجم', Buy_Price: '', Sell_Price: '', Stock: 0, Warehouse_ID: this.stockWh || this.workWh, Min_Stock: 0, Notes: '', Packages: [] };
+      this.matForm = m ? { ID: m.ID, Name: m.Name, Category: m.Category || '', Unit: m.Unit || 'كجم', Buy_Price: m.Buy_Price, Sell_Price: m.Sell_Price, Min_Stock: m.Min_Stock, Notes: m.Notes, For_Sorting: m.For_Sorting === 'نعم', Extract_Price: m.Extract_Price || '', Packages: this.packs(m).map(p => ({ ...p })) }
+                       : { ID: '', Name: '', Category: this.stockCat || '', Unit: 'كجم', Buy_Price: '', Sell_Price: '', Stock: 0, Warehouse_ID: this.stockWh || this.workWh, Min_Stock: 0, Notes: '', For_Sorting: false, Extract_Price: '', Packages: [] };
       this.matModal.show = true;
     },
     async saveMaterial() {
@@ -505,10 +505,10 @@ window.KhordaParts.push(() => ({
       return r.length >= 2 ? this.round(this.num(r[r.length - 1].Sell_Price) - this.num(r[r.length - 2].Sell_Price)) : 0;
     },
     openPriceBoard() {
-      this.priceBoard = { show: true, scalePacks: true, rows: this.sortedMaterials.map(m => ({ id: m.ID, name: m.Name, unit: m.Unit, oldBuy: this.num(m.Buy_Price), oldSell: this.num(m.Sell_Price), buy: m.Buy_Price, sell: m.Sell_Price, change: this.lastPriceChange(m.ID) })) };
+      this.priceBoard = { show: true, scalePacks: true, rows: this.sortedMaterials.map(m => ({ id: m.ID, name: m.Name, unit: m.Unit, oldBuy: this.num(m.Buy_Price), oldSell: this.num(m.Sell_Price), buy: m.Buy_Price, sell: m.Sell_Price, change: this.lastPriceChange(m.ID), mix: m.For_Sorting === 'نعم', oldEx: this.num(m.Extract_Price), ex: m.Extract_Price || '' })) };
     },
     async savePriceBoard() {
-      const items = this.priceBoard.rows.filter(r => this.num(r.buy) !== r.oldBuy || this.num(r.sell) !== r.oldSell).map(r => ({ Material_ID: r.id, Buy_Price: r.buy, Sell_Price: r.sell, scalePacks: this.priceBoard.scalePacks }));
+      const items = this.priceBoard.rows.filter(r => this.num(r.buy) !== r.oldBuy || this.num(r.sell) !== r.oldSell || (!r.mix && this.num(r.ex) !== r.oldEx)).map(r => ({ Material_ID: r.id, Buy_Price: r.buy, Sell_Price: r.sell, Extract_Price: r.mix ? '' : r.ex, scalePacks: this.priceBoard.scalePacks }));
       if (!items.length) return this.notify('لم تغيّر أي سعر', 'error');
       if (await this.run('savePrices', { items }, 'تم تحديث أسعار ' + items.length + ' صنف')) this.priceBoard.show = false;
     },

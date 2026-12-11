@@ -346,7 +346,10 @@ window.KhordaParts.push(() => ({
       s.expenses = (this.data.Expenses || []).filter(e => inR(e.Date) && inW(e.Warehouse_ID)).reduce((a, e) => a + this.plExp(e), 0);
       s.salaries = (this.data.WorkerTx || []).filter(t => inR(t.Date) && inW(t.Warehouse_ID)).reduce((a, t) => a + this.salaryCost(t), 0);
       s.wasteLoss = (this.data.StockMoves || []).filter(m => inR(m.Date) && inW(m.Type === 'نقل' ? m.To_Warehouse : m.From_Warehouse)).reduce((a, m) => a + this.num(m.Cost_Value), 0);
-      s.sortGain = (this.data.Sorts || []).filter(r => inR(r.Date) && inW(r.Warehouse_ID)).reduce((a, r) => a + (r.Role === 'خام' ? -1 : 1) * this.num(r.Value), 0);
+      // مكسب الفرز: القديم بالدفعات + المكسب المبكر للاستخلاص + مكسب/خسارة التصفيات
+      s.sortGain = (this.data.Sorts || []).filter(r => inR(r.Date) && inW(r.Warehouse_ID)).reduce((a, r) => a + (r.Role === 'خام' ? -1 : 1) * this.num(r.Value), 0)
+        + (this.data.Extracts || []).filter(r => inR(r.Date) && inW(r.Warehouse_ID)).reduce((a, r) => a + this.num(r.Gain), 0)
+        + (this.data.Settlements || []).filter(r => inR(r.Date) && inW(r.Warehouse_ID)).reduce((a, r) => a + this.num(r.Gain), 0);
       s.partnerGoods = (this.data.PartnerTx || []).filter(r => r.Type === 'بضاعة' && inR(r.Date) && inW(r.Warehouse_ID)).reduce((a, r) => a + this.num(r.Amount) - this.num(r.Cost_Value), 0);
       s.netProfit = s.grossProfit - s.expenses - s.salaries - s.wasteLoss + s.sortGain + s.partnerGoods;
       return s;

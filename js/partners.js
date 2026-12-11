@@ -99,7 +99,7 @@ window.KhordaParts.push(() => ({
     },
     get firstDataDay() {
       let first = '';
-      ['Transactions', 'StockMoves', 'Payments', 'Expenses', 'WorkerTx', 'Sorts', 'PartnerTx'].forEach(k => (this.data[k] || []).forEach(r => { const d = this.dateKey(r.Date); if (d && (!first || d < first)) first = d; }));
+      ['Transactions', 'StockMoves', 'Payments', 'Expenses', 'WorkerTx', 'Sorts', 'PartnerTx', 'Extracts', 'Settlements'].forEach(k => (this.data[k] || []).forEach(r => { const d = this.dateKey(r.Date); if (d && (!first || d < first)) first = d; }));
       return first || this.today();
     },
     nextDay(k) { const d = new Date(k + 'T12:00:00'); d.setDate(d.getDate() + 1); return this.dateKey(d); },

@@ -8,20 +8,21 @@
     <label class="flex items-center gap-2 text-xs font-black mb-2"><input type="checkbox" x-model="priceBoard.scalePacks" class="w-4 h-4 accent-amber-600"> تعديل أسعار العبوات بنفس نسبة التغيير</label>
     <div class="overflow-auto custom-scrollbar flex-1">
       <table class="w-full text-xs">
-        <thead class="bg-slate-50 text-slate-500 sticky top-0"><tr><th class="p-2 text-right">الصنف</th><th class="p-2">شراء</th><th class="p-2">بيع</th><th class="p-2">التغيير</th></tr></thead>
+        <thead class="bg-slate-50 text-slate-500 sticky top-0"><tr><th class="p-2 text-right">الصنف</th><th class="p-2">شراء</th><th class="p-2">بيع</th><th class="p-2" x-show="sortSources.length">استخلاص</th><th class="p-2">التغيير</th></tr></thead>
         <tbody>
           <template x-for="r in priceBoard.rows" :key="r.id">
-            <tr class="border-t font-bold" :class="(num(r.buy) !== r.oldBuy || num(r.sell) !== r.oldSell) ? 'bg-amber-50' : ''">
+            <tr class="border-t font-bold" :class="(num(r.buy) !== r.oldBuy || num(r.sell) !== r.oldSell || (!r.mix && num(r.ex) !== r.oldEx)) ? 'bg-amber-50' : ''">
               <td class="p-2"><span x-text="r.name"></span><p class="text-[10px] text-slate-400" x-text="'/ ' + r.unit"></p></td>
               <td class="p-1"><input type="number" step="any" x-model="r.buy" class="w-24 inp inp-sm text-center"></td>
               <td class="p-1"><input type="number" step="any" x-model="r.sell" class="w-24 inp inp-sm text-center"></td>
+              <td class="p-1" x-show="sortSources.length"><input x-show="!r.mix" type="number" step="any" x-model="r.ex" class="w-24 inp inp-sm text-center" placeholder="—"><span x-show="r.mix" class="text-[10px] text-teal-700">خلطة فرز</span></td>
               <td class="p-2 text-center text-[10px]" :class="r.change > 0 ? 'text-emerald-700' : (r.change < 0 ? 'text-rose-600' : 'text-slate-400')" x-text="r.change ? (r.change > 0 ? '▲ ' : '▼ ') + fmt(Math.abs(r.change)) : '—'"></td>
             </tr>
           </template>
         </tbody>
       </table>
     </div>
-    <p class="text-[10px] font-bold text-slate-400 mt-2">"التغيير" = فرق سعر البيع عن آخر تعديل مسجّل.</p>
+    <p class="text-[10px] font-bold text-slate-400 mt-2">"التغيير" = فرق سعر البيع عن آخر تعديل مسجّل. "استخلاص" = سعر تقييم الصنف لما يطلع من خلطة الفرز.</p>
     <button @click="savePriceBoard()" class="w-full mt-2 py-3 bg-amber-600 text-white rounded-2xl font-black">حفظ الأسعار المعدّلة</button>
   </div>
 </div>

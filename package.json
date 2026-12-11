@@ -1,7 +1,7 @@
 {
   "name": "khorda",
   "private": true,
-  "version": "6.6.0",
+  "version": "6.7.0",
   "description": "نظام إدارة مخازن الخردة — تطبيق أندرويد (Capacitor) + نسخة ويب",
   "scripts": {
     "build:css": "tailwindcss -c tailwind.config.js -i tools/tailwind.css -o app.css --minify",

@@ -15,16 +15,18 @@ const l=c('savePartner',{Name:'الحاج علي',Kind:'مُقرض'}).id;
 eq('purchase paid by partner',c('saveInvoice',{Type:'شراء',Party:'مورد خردة',Partner_ID:a,lines:[{Material_ID:mix,Qty:1000,Unit_Price:20}]}).success,true);
 eq('partner id on line',rows('Transactions')[0].Partner_ID,a);
 eq('lender cannot pay invoice',c('saveInvoice',{Type:'شراء',Party:'مورد',Partner_ID:l,lines:[{Material_ID:mix,Qty:1,Unit_Price:20}]}).error,'الشريك غير موجود');
-// sort 800kg: copper 100 value 25000, iron 500 value 7500, waste auto 200
-const s1=c('saveSort',{Warehouse_ID:'WH-MAIN',Material_ID:mix,Qty:800,outputs:[{Material_ID:cu,Qty:100,Value:25000},{Material_ID:fe,Qty:500,Value:7500}]});
-eq('sort saved',s1.success,true);
-const sr=rows('Sorts');eq('sort rows',[sr.length,sr[0].Role,sr[0].Qty,sr[0].Value,sr[0].Waste_Qty],[3,'خام',800,16000,200]);
-eq('stock after sort',[st(mix),st(cu),st(fe)],[200,100,500]);
-eq('avg cost of outputs',[mat(cu).Avg_Cost,mat(fe).Avg_Cost],[250,15]);
-eq('output > input rejected',c('saveSort',{Material_ID:mix,Qty:100,outputs:[{Material_ID:fe,Qty:150,Value:1}]}).error,'كمية الناتج أكبر من كمية الخام');
-// edit sort: copper 120
-eq('edit sort',c('saveSort',{ID:s1.id,Warehouse_ID:'WH-MAIN',Material_ID:mix,Qty:800,outputs:[{Material_ID:cu,Qty:120,Value:27000},{Material_ID:fe,Qty:500,Value:7500}]}).success,true);
-eq('after edit',[st(mix),st(cu),st(fe),rows('Sorts').find(r=>r.Role==='خام').Waste_Qty,mat(cu).Avg_Cost],[200,120,500,180,225]);
+// استخلاص مستمر من الخلطة (مخصصة للفرز) ثم تصفية 800 كجم
+eq('mark mix for sorting',c('saveMaterial',{ID:mix,Name:'خردة مخلوطة',Unit:'كجم',Buy_Price:20,Sell_Price:0,For_Sorting:true}).success,true);
+eq('no list price → rejected',c('saveExtract',{Source_ID:mix,outputs:[{Material_ID:cu,Qty:1}]}).error,'حدد سعر الاستخلاص للصنف نحاس من لوحة الأسعار');
+eq('price board sets extract prices',c('savePrices',{items:[{Material_ID:cu,Buy_Price:300,Sell_Price:350,Extract_Price:225},{Material_ID:fe,Buy_Price:15,Sell_Price:18,Extract_Price:15}]}).changed,2);
+const s1=c('saveExtract',{Warehouse_ID:'WH-MAIN',Source_ID:mix,outputs:[{Material_ID:cu,Qty:100},{Material_ID:fe,Qty:500}]});
+eq('extract saved',s1.success,true);
+eq('mix untouched, outputs in',[st(mix),st(cu),st(fe)],[1000,100,500]);
+eq('edit extract (copper 120)',c('saveExtract',{ID:s1.id,Warehouse_ID:'WH-MAIN',Source_ID:mix,outputs:[{Material_ID:cu,Qty:120,Price:225},{Material_ID:fe,Qty:500,Price:15}]}).success,true);
+eq('after edit',[st(mix),st(cu),st(fe),mat(cu).Avg_Cost,mat(fe).Avg_Cost],[1000,120,500,225,15]);
+eq('early gain (34500 > 20000)',rows('Extracts').reduce((a,r)=>a+r.Gain,0),14500);
+const stl=c('saveSettlement',{Source_ID:mix,Warehouse_ID:'WH-MAIN',Qty:800});
+eq('settlement',[stl.success,stl.settlement.Cost,stl.settlement.Out_Qty,stl.settlement.Out_Value,stl.settlement.Early_Gain,stl.settlement.Gain,st(mix)],[true,16000,620,34500,14500,4000,200]);
 // sale received by partner Mahmoud
 eq('sale collected by partner',c('saveInvoice',{Type:'بيع',Party:'مصنع',Partner_ID:m,lines:[{Material_ID:cu,Qty:100,Unit_Price:350}]}).success,true);
 // expense paid by Ahmed, payment received by Mahmoud
@@ -51,15 +53,17 @@ eq('delete partner with tx rejected',/لا يمكن الحذف/.test(c('deletePa
 // staff
 c('addUser',{username:'w',password:'1',role:'worker'});const W=B.call('login',{username:'w',password:'1'}).token;
 eq('staff cannot use partner',B.call('saveExpense',{Category:'x',Amount:5,Partner_ID:a},W).error,'هذه العملية متاحة للمدير فقط');
-const sd=B.call('getAllData',{},W);eq('staff data: no partners, sorts without value',[sd.Partners.length,sd.PartnerTx.length,'Value' in sd.Sorts[0]],[0,0,false]);
-eq('staff can sort',B.call('saveSort',{Material_ID:mix,Qty:10,outputs:[{Material_ID:fe,Qty:10,Value:150}]},W).success,true);
+const sd=B.call('getAllData',{},W);eq('staff data: no partners, extracts without value',[sd.Partners.length,sd.PartnerTx.length,'Value' in sd.Extracts[0],'Extract_Price' in sd.Materials[0],sd.Settlements.length],[0,0,false,false,0]);
+eq('staff can extract',B.call('saveExtract',{Source_ID:mix,outputs:[{Material_ID:fe,Qty:10,Price:1}]},W).success,true);
+eq('staff price ignored (list price)',rows('Extracts').slice(-1)[0].Value,150);
+eq('staff cannot settle',B.call('saveSettlement',{Source_ID:mix,Qty:1},W).error,'هذه العملية متاحة للمدير فقط');
 // viewer (مراقب): يرى كل شيء ولا يكتب
 eq('add viewer',c('addUser',{username:'v',password:'1',role:'viewer',warehouse:'WH-MAIN'}).success,true);
 const VL=B.call('login',{username:'v',password:'1'});const V=VL.token;
 eq('viewer login role, no warehouse',[VL.user.role,VL.user.warehouse],['viewer','']);
 eq('viewer stored without warehouse',rows('Users').find(u=>u.Username==='v').Warehouse_ID,'');
 const vd=B.call('getAllData',{},V);
-eq('viewer sees everything',[vd.limited,vd.Partners.length>0,'Avg_Cost' in vd.Materials[0],'Value' in vd.Sorts[0],'Cost_Total' in vd.Transactions[0],vd.Users.length],[undefined,true,true,true,true,3]);
+eq('viewer sees everything',[vd.limited,vd.Partners.length>0,'Avg_Cost' in vd.Materials[0],'Value' in vd.Extracts[0],'Cost_Total' in vd.Transactions[0],vd.Users.length],[undefined,true,true,true,true,3]);
 const RO='حساب المراقب للعرض فقط ولا يمكنه تعديل البيانات';
 eq('viewer cannot add invoice',B.call('saveInvoice',{Type:'شراء',Party:'x',lines:[{Material_ID:cu,Qty:1,Unit_Price:1}]},V).error,RO);
 eq('viewer cannot add party',B.call('saveParty',{Name:'y'},V).error,RO);
@@ -74,7 +78,8 @@ const code=c('requestCode',{purpose:'close'}).code;
 const tomorrow=new Date(Date.now()+864e5).toISOString();
 const cl=c('closePeriod',{code,cutoff:tomorrow});
 eq('close ok',cl.success,true);const S=cl.summary;
-eq('sorting summary',[S.sorting.count,S.sorting.inputQty,S.sorting.inputCost,S.sorting.outputValue,S.sorting.gain],[2,810,16200,34650,18450]);
+eq('sorting summary',[S.sorting.extracts,S.sorting.settlements,S.sorting.settledQty,S.sorting.extractValue,S.sorting.gain],[2,1,800,34650,18500]);
+eq('unsettled extract kept after close',rows('Extracts').map(r=>[r.Material_Name,r.Qty,r.Settle_ID]),[['حديد',10,'']]);
 eq('partners summary',[S.partners.paidForCompany,S.partners.collected,S.partners.deposits,S.partners.withdrawals,S.partners.goodsValue,S.partners.goodsCost,S.partners.distributed],[20500,35000,60000,5000,800,750,10000]);
 // Ahmed: +20000 purchase +500 exp +10000 deposit +6000 profit = 36500 ; Mahmoud: -35000 sale -800 goods +4000 = -31800; lender 45000
 eq('partner balances',S.balances.partners,{'أحمد':36500,'محمود':-31800,'الحاج علي':45000});

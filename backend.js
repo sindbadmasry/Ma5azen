@@ -7,12 +7,12 @@
  * الخدمات الخارجية (التخزين، التشفير، الملفات) يوفرها المحرك عبر الكائن HOST.
  */
 
-const SCHEMA_VERSION = '8';
+const SCHEMA_VERSION = '9';
 
 const SHEETS = {
   Warehouses:    ['ID', 'Name', 'Location', 'Cashbox_ID', 'Notes', 'Created_At'],
   Cashboxes:     ['ID', 'Name', 'Warehouse_ID', 'Is_General', 'Opening_Balance', 'Notes', 'Created_At'],
-  Materials:     ['ID', 'Name', 'Unit', 'Buy_Price', 'Sell_Price', 'Stock', 'Avg_Cost', 'Min_Stock', 'Notes', 'Created_At', 'Category', 'Packages'],
+  Materials:     ['ID', 'Name', 'Unit', 'Buy_Price', 'Sell_Price', 'Stock', 'Avg_Cost', 'Min_Stock', 'Notes', 'Created_At', 'Category', 'Packages', 'For_Sorting', 'Extract_Price'],
   Stock:         ['Material_ID', 'Warehouse_ID', 'Qty'],
   Transactions:  ['ID', 'Date', 'Type', 'Party', 'Material_ID', 'Material_Name', 'Gross', 'Tare', 'Qty', 'Unit_Price', 'Total', 'Paid', 'Cost_Total', 'Notes', 'User', 'Warehouse_ID', 'Cashbox_ID', 'Advance_Holder', 'Pack_Name', 'Pack_Factor', 'Pack_Qty', 'Edited_By', 'Edited_At', 'Invoice_ID', 'Truck_No', 'Driver', 'Photos', 'Partner_ID'],
   StockMoves:    ['ID', 'Date', 'Type', 'Material_ID', 'Material_Name', 'From_Warehouse', 'To_Warehouse', 'Qty_Sent', 'Qty_Received', 'Waste_Qty', 'Cost_Value', 'Notes', 'User', 'Pack_Name', 'Pack_Factor', 'Edited_By', 'Edited_At'],
@@ -26,7 +26,11 @@ const SHEETS = {
   WorkerTx:      ['ID', 'Date', 'Worker_ID', 'Type', 'Period', 'Days', 'Gross', 'Amount', 'Cashbox_ID', 'Advance_Holder', 'Warehouse_ID', 'Notes', 'User', 'Edited_By', 'Edited_At'],
   Attendance:    ['ID', 'Date', 'Worker_ID', 'Status', 'User'],
   Parties:       ['ID', 'Name', 'Phone', 'Kind', 'Notes', 'Created_At', 'Opening_Balance'],
+  // الفرز القديم بالدفعات (للقراءة فقط)
   Sorts:         ['ID', 'Batch_ID', 'Date', 'Role', 'Material_ID', 'Material_Name', 'Warehouse_ID', 'Qty', 'Value', 'Waste_Qty', 'Notes', 'User', 'Edited_By', 'Edited_At'],
+  // الفرز المستمر: استخلاص نواتج من خلطة مخصصة للفرز (بسعر قائمة الاستخلاص)، ثم تصفية يدوية لكمية اتفرزت
+  Extracts:      ['ID', 'Batch_ID', 'Date', 'Source_ID', 'Source_Name', 'Warehouse_ID', 'Material_ID', 'Material_Name', 'Qty', 'Price', 'Value', 'Gain', 'Settle_ID', 'Notes', 'User', 'Edited_By', 'Edited_At'],
+  Settlements:   ['ID', 'Date', 'Source_ID', 'Source_Name', 'Warehouse_ID', 'Qty', 'Cost', 'Out_Qty', 'Out_Value', 'Early_Gain', 'Gain', 'Notes', 'User'],
   Partners:      ['ID', 'Name', 'Kind', 'Share', 'Phone', 'Opening_Balance', 'Notes', 'Created_At'],
   PartnerTx:     ['ID', 'Batch_ID', 'Date', 'Partner_ID', 'Type', 'Amount', 'Cashbox_ID', 'Material_ID', 'Material_Name', 'Qty', 'Warehouse_ID', 'Cost_Value', 'Period_From', 'Period_To', 'Notes', 'User', 'Edited_By', 'Edited_At'],
   Prices:        ['ID', 'Date', 'Material_ID', 'Buy_Price', 'Sell_Price', 'User'],
@@ -38,7 +42,7 @@ const SHEETS = {
 };
 
 /** الجداول التي تحتوي عمليات بتاريخ (تُمسح عند إقفال الفترة) */
-const PERIOD_SHEETS = ['Transactions', 'StockMoves', 'Payments', 'Expenses', 'Advances', 'CashTransfers', 'WorkerTx', 'Attendance', 'Sorts', 'PartnerTx', 'PartyTransfers'];
+const PERIOD_SHEETS = ['Transactions', 'StockMoves', 'Payments', 'Expenses', 'Advances', 'CashTransfers', 'WorkerTx', 'Attendance', 'Sorts', 'PartnerTx', 'PartyTransfers', 'Extracts', 'Settlements'];
 const DATE_COLS = ['Date', 'Created_At', 'Edited_At', 'Closed_At', 'Cutoff', 'Period_From', 'Period_To'];
 const READ_ACTIONS = ['ping', 'login', 'getAllData', 'exportAll', 'requestCode', 'getAudit'];
 const TOKEN_DAYS = 30;
@@ -97,9 +101,12 @@ function handle(req) {
       // نقل / هالك / جرد
       saveStockMove:      addOrAdminEdit(() => { if (data.Type === 'جرد') requireAdmin_(user); return saveStockMove_(data, user); }),
       deleteStockMove:    admin(() => deleteStockMove_(data, user)),
-      // الفرز
-      saveSort:           addOrAdminEdit(() => saveSort_(data, user)),
+      // الفرز: القديم بالدفعات للقراءة والحذف فقط، والجديد استخلاص مستمر + تصفية
       deleteSort:         admin(() => deleteSort_(data.id, user)),
+      saveExtract:        addOrAdminEdit(() => saveExtract_(data, user)),
+      deleteExtract:      admin(() => deleteExtract_(data.id, user)),
+      saveSettlement:     admin(() => saveSettlement_(data, user)),
+      deleteSettlement:   admin(() => deleteSettlement_(data.id, user)),
       // الشركاء والقروض
       savePartner:        admin(() => savePartner_(data)),
       deletePartner:      admin(() => deletePartner_(data, user)),
@@ -529,7 +536,7 @@ function getAllData_(user) {
 
   result.Warehouses = strip_(readSheet_('Warehouses'));
   result.Cashboxes = strip_(cashboxes, ['Opening_Balance']);
-  result.Materials = strip_(readSheet_('Materials'), ['Avg_Cost']);
+  result.Materials = strip_(readSheet_('Materials'), ['Avg_Cost', 'Extract_Price']);
   result.Stock = strip_(readSheet_('Stock'));
   result.Transactions = strip_(readSheet_('Transactions').filter(t => inWh(t.Warehouse_ID || main)), ['Cost_Total']);
   result.StockMoves = strip_(readSheet_('StockMoves').filter(m => inWh(m.From_Warehouse) || inWh(m.To_Warehouse)), ['Cost_Value']);
@@ -545,6 +552,8 @@ function getAllData_(user) {
   result.Prices = [];
   result.Periods = [];
   result.Sorts = strip_(readSheet_('Sorts').filter(r => inWh(r.Warehouse_ID)), ['Value']);
+  result.Extracts = strip_(readSheet_('Extracts').filter(r => inWh(r.Warehouse_ID)), ['Price', 'Value', 'Gain']);
+  result.Settlements = [];
   result.Partners = [];
   result.PartnerTx = [];
   result.Settings = strip_(readSheet_('Settings').filter(s => ['Shop_Name', 'Shop_Phone'].indexOf(s.Key) >= 0));
@@ -704,8 +713,14 @@ function saveMaterial_(data, user) {
     Min_Stock: num_(data.Min_Stock),
     Notes: clean_(data.Notes),
     Category: clean_(data.Category),
-    Packages: packs.length ? JSON.stringify(packs) : ''
+    Packages: packs.length ? JSON.stringify(packs) : '',
+    For_Sorting: data.For_Sorting === true || data.For_Sorting === 'نعم' ? 'نعم' : '',
+    Extract_Price: num_(data.Extract_Price)
   };
+  if (obj.Extract_Price < 0) throw new Error('سعر الاستخلاص غير صالح');
+  if (obj.For_Sorting) obj.Extract_Price = 0;
+  if (existing && existing.For_Sorting === 'نعم' && !obj.For_Sorting && pendingExtracts_(existing.ID).length) throw new Error('الخلطة عليها استخلاص لم يُصفَّ بعد، اعمل تصفية الأول');
+  if (existing && obj.For_Sorting && existing.For_Sorting !== 'نعم' && readSheet_('Extracts').some(r => String(r.Material_ID) === existing.ID)) throw new Error('الصنف اتسجل كناتج استخلاص قبل كده، لا يمكن جعله خلطة للفرز');
   if (existing) {
     if (num_(existing.Buy_Price) !== obj.Buy_Price || num_(existing.Sell_Price) !== obj.Sell_Price) logPrice_(existing.ID, obj.Buy_Price, obj.Sell_Price, user);
     updateRow_('Materials', existing._row, obj);
@@ -732,6 +747,10 @@ function savePrices_(data, user) {
     const buy = num_(it.Buy_Price), sell = num_(it.Sell_Price);
     if (buy < 0 || sell < 0) throw new Error('سعر غير صالح للصنف ' + mat.Name);
     const oldBuy = num_(mat.Buy_Price), oldSell = num_(mat.Sell_Price);
+    const hasEx = it.Extract_Price !== undefined && it.Extract_Price !== null && it.Extract_Price !== '' && mat.For_Sorting !== 'نعم';
+    const ex = hasEx ? num_(it.Extract_Price) : num_(mat.Extract_Price);
+    if (ex < 0) throw new Error('سعر استخلاص غير صالح للصنف ' + mat.Name);
+    if (ex !== num_(mat.Extract_Price)) { updateRow_('Materials', mat._row, { Extract_Price: ex }); if (buy === oldBuy && sell === oldSell) { changed++; return; } }
     if (buy === oldBuy && sell === oldSell) return;
     const upd = { Buy_Price: buy, Sell_Price: sell };
     if (it.scalePacks) {
@@ -751,7 +770,8 @@ function savePrices_(data, user) {
 
 function deleteMaterial_(data, user) {
   const id = String(data.id);
-  if (['Transactions', 'StockMoves', 'Sorts', 'PartnerTx'].some(n => readSheet_(n).some(t => String(t.Material_ID) === id))) {
+  if (['Transactions', 'StockMoves', 'Sorts', 'PartnerTx', 'Extracts'].some(n => readSheet_(n).some(t => String(t.Material_ID) === id)) ||
+      ['Extracts', 'Settlements'].some(n => readSheet_(n).some(t => String(t.Source_ID) === id))) {
     throw new Error('لا يمكن حذف صنف له حركات مسجلة');
   }
   readSheet_('Stock').filter(s => String(s.Material_ID) === id).reverse().forEach(s => deleteRow_('Stock', s._row));
@@ -1065,92 +1085,166 @@ function sortInput_(rows) {
   };
 }
 
-function saveSort_(data, user) {
-  if (!data.ID) return createSort_(data, user, {});
-  const old = sortRows_(data.ID);
-  if (!old.length) throw new Error('عملية الفرز غير موجودة (ربما تم إقفال فترتها)');
-  const oldInput = sortInput_(old);
-  removeSort_(old);
+/* ---------- الفرز المستمر: استخلاص + تصفية ---------- */
+const WEIGHT_UNITS_ = { 'كجم': 1, 'كيلو': 1, 'كيلوجرام': 1, 'كغ': 1, 'kg': 1, 'طن': 1000, 'ton': 1000, 'جرام': 0.001, 'جم': 0.001 };
+/** تحويل كمية من وحدة لوحدة (للوزن فقط)، ولو مش ممكن ← null */
+function convQty_(q, from, to) {
+  from = clean_(from); to = clean_(to);
+  if (from === to) return q;
+  const a = WEIGHT_UNITS_[from], b = WEIGHT_UNITS_[to];
+  return a && b ? q * a / b : null;
+}
+function pendingExtracts_(sourceId) {
+  return readSheet_('Extracts').filter(r => String(r.Source_ID) === String(sourceId) && !clean_(r.Settle_ID));
+}
+function extractRows_(batchId) {
+  return readSheet_('Extracts').filter(r => String(r.Batch_ID) === String(batchId));
+}
+function sortSource_(id) {
+  const src = findById_('Materials', id);
+  if (!src || src.For_Sorting !== 'نعم') throw new Error('اختر خلطة مخصصة للفرز');
+  return src;
+}
+
+function saveExtract_(data, user) {
+  if (!data.ID) return createExtract_(data, user, {});
+  const old = extractRows_(data.ID);
+  if (!old.length) throw new Error('عملية الاستخلاص غير موجودة');
+  if (old.some(r => clean_(r.Settle_ID))) throw new Error('لا يمكن تعديل استخلاص بعد تصفيته');
+  const oldInput = { Source_ID: old[0].Source_ID, Warehouse_ID: old[0].Warehouse_ID, Date: old[0].Date, Notes: old[0].Notes,
+    outputs: old.map(r => ({ Material_ID: r.Material_ID, Qty: r.Qty, Price: r.Price })) };
+  const oldGain = old.reduce((s, r) => s + num_(r.Gain), 0);
+  removeExtract_(old);
   try {
-    const res = createSort_(data, user, { id: data.ID, user: old[0].User, editedBy: user.username });
-    audit_(user, 'تعديل', 'Sorts', data.ID, old, sortRows_(data.ID));
+    const res = createExtract_(data, user, { id: data.ID, user: old[0].User, editedBy: user.username });
+    audit_(user, 'تعديل', 'Extracts', data.ID, old, extractRows_(data.ID));
     return res;
   } catch (e) {
-    createSort_(oldInput, { username: old[0].User, role: 'admin' }, { id: data.ID, user: old[0].User, editedBy: old[0].Edited_By, editedAt: old[0].Edited_At });
+    createExtract_(oldInput, { username: old[0].User, role: 'admin' }, { id: data.ID, user: old[0].User, editedBy: old[0].Edited_By, editedAt: old[0].Edited_At, gain: oldGain });
     throw e;
   }
 }
 
-function createSort_(data, user, opts) {
+function createExtract_(data, user, opts) {
   const wh = resolveWarehouse_(data.Warehouse_ID);
   checkWh_(user, wh.ID);
-  const raw = findById_('Materials', data.Material_ID);
-  if (!raw) throw new Error('اختر الخام المراد فرزه');
-  const qty = round_(num_(data.Qty));
-  if (qty <= 0) throw new Error('أدخل كمية الخام التي تم فرزها');
-  const available = stockQty_(raw.ID, wh.ID);
-  if (qty > available + 0.0001) throw new Error('المتاح من ' + raw.Name + ' في ' + wh.Name + ' هو ' + available + ' ' + raw.Unit + ' فقط');
+  const src = sortSource_(data.Source_ID);
+  const isAdmin = user.role === 'admin';
   const outs = (Array.isArray(data.outputs) ? data.outputs : []).map((o, i) => {
     const mat = findById_('Materials', o.Material_ID);
-    if (!mat) throw new Error('اختر الصنف في سطر الناتج ' + (i + 1));
-    if (mat.ID === raw.ID) throw new Error('الناتج لا يكون نفس الخام');
+    if (!mat) throw new Error('اختر الصنف في سطر ' + (i + 1));
+    if (mat.ID === src.ID || mat.For_Sorting === 'نعم') throw new Error('الناتج لا يكون خلطة فرز (' + mat.Name + ')');
     const q = round_(num_(o.Qty));
-    if (q <= 0) throw new Error('الكمية في سطر الناتج ' + (i + 1) + ' (' + mat.Name + ') يجب أن تكون أكبر من صفر');
-    const auto = o.Value === '' || o.Value === undefined || o.Value === null;
-    const v = auto ? 0 : round_(num_(o.Value), 2);
-    if (v < 0) throw new Error('القيمة غير صالحة في سطر الناتج ' + (i + 1));
-    return { mat: mat, qty: q, value: v, auto: auto };
+    if (q <= 0) throw new Error('الكمية في سطر ' + (i + 1) + ' (' + mat.Name + ') يجب أن تكون أكبر من صفر');
+    const own = isAdmin && o.Price !== '' && o.Price !== undefined && o.Price !== null;
+    const price = own ? num_(o.Price) : num_(mat.Extract_Price);
+    if (price < 0) throw new Error('السعر غير صالح في سطر ' + (i + 1));
+    if (!own && price <= 0) throw new Error('حدد سعر الاستخلاص للصنف ' + mat.Name + ' من لوحة الأسعار');
+    return { mat: mat, qty: q, price: price, value: round_(q * price, 2) };
   });
-  if (!outs.length) throw new Error('أضف صنفاً ناتجاً واحداً على الأقل');
-  const sameUnit = outs.filter(o => clean_(o.mat.Unit) === clean_(raw.Unit)).reduce((s, o) => s + o.qty, 0);
-  const autoWaste = round_(qty - sameUnit);
-  if (outs.every(o => clean_(o.mat.Unit) === clean_(raw.Unit)) && autoWaste < -0.0001) throw new Error('كمية الناتج أكبر من كمية الخام');
-  const waste = data.Waste_Qty === '' || data.Waste_Qty === undefined || data.Waste_Qty === null ? Math.max(autoWaste, 0) : round_(num_(data.Waste_Qty));
-  if (waste < 0) throw new Error('كمية الهالك غير صالحة');
+  if (!outs.length) throw new Error('أضف صنفاً مستخلصاً واحداً على الأقل');
+  const ids = outs.map(o => o.mat.ID);
+  if (ids.some((x, i) => ids.indexOf(x) !== i)) throw new Error('الصنف مكرر، اجمع كميته في سطر واحد');
 
-  const avg = num_(raw.Avg_Cost) || num_(raw.Buy_Price);
-  // سطر بدون قيمة (الموظف لا يرى القيم): سعر الوحدة = آخر قيمة مسجلة لنفس الصنف في فرز سابق،
-  // ولو أول مرة يظهر الصنف كناتج: باقي تكلفة الخام موزعاً بالكمية
-  const lastPrice = {};
-  readSheet_('Sorts').forEach(r => {
-    if (r.Role !== 'ناتج' || num_(r.Qty) <= 0 || num_(r.Value) <= 0) return;
-    const t = new Date(r.Date).getTime() || 0, k = String(r.Material_ID), p = lastPrice[k];
-    if (!p || t >= p.t) lastPrice[k] = { t: t, price: num_(r.Value) / num_(r.Qty) };
-  });
-  outs.forEach(o => { if (o.auto && lastPrice[o.mat.ID]) { o.value = round_(o.qty * lastPrice[o.mat.ID].price, 2); o.auto = false; } });
-  const autos = outs.filter(o => o.auto);
-  if (autos.length) {
-    const rest = Math.max(round_(qty * avg, 2) - outs.reduce((s, o) => s + o.value, 0), 0);
-    const autoQty = autos.reduce((s, o) => s + o.qty, 0);
-    let left = rest;
-    autos.forEach((o, i) => { o.value = i === autos.length - 1 ? round_(left, 2) : round_(rest * o.qty / autoQty, 2); left -= o.value; });
+  // المكسب المتحفظ: لا مكسب إلا لما قيمة النواتج من آخر تصفية تعدّي تكلفة الخلطة اللي ما اتصفتش
+  let gain = 0;
+  if (opts.gain !== undefined) gain = opts.gain;
+  else {
+    const pend = pendingExtracts_(src.ID);
+    const pendValue = pend.reduce((s, r) => s + num_(r.Value), 0) + outs.reduce((s, o) => s + o.value, 0);
+    const recognized = pend.reduce((s, r) => s + num_(r.Gain), 0);
+    const cost = Math.max(num_(src.Stock), 0) * (num_(src.Avg_Cost) || num_(src.Buy_Price));
+    gain = Math.max(round_(Math.max(pendValue - cost, 0) - recognized, 2), 0);
   }
-  const batch = opts.id || newId_('SRT');
+
+  const batch = opts.id || newId_('EX');
   const date = dateOf_(data.Date);
   const notes = clean_(data.Notes);
   const created = [];
-  const row = (i, role, mat, q, v, w) => {
-    const obj = { ID: batch + '-' + i, Batch_ID: batch, Date: date, Role: role, Material_ID: mat.ID, Material_Name: mat.Name, Warehouse_ID: wh.ID, Qty: q, Value: v, Waste_Qty: w, Notes: notes, User: opts.user || user.username };
-    if (opts.editedBy) { obj.Edited_By = opts.editedBy; obj.Edited_At = opts.editedAt || new Date(); }
-    appendObj_('Sorts', obj);
-    created.push(obj);
-  };
   try {
-    adjustStock_(raw.ID, wh.ID, -qty);
-    row(0, 'خام', raw, qty, round_(qty * avg, 2), waste);
     outs.forEach((o, i) => {
       const mat = findById_('Materials', o.mat.ID);
       const mAvg = num_(mat.Avg_Cost) || num_(mat.Buy_Price);
       const base = Math.max(num_(mat.Stock), 0);
       updateRow_('Materials', mat._row, { Avg_Cost: round_((base * mAvg + o.value) / (base + o.qty), 4) });
       adjustStock_(mat.ID, wh.ID, o.qty);
-      row(i + 1, 'ناتج', mat, o.qty, o.value, '');
+      const obj = { ID: batch + '-' + (i + 1), Batch_ID: batch, Date: date, Source_ID: src.ID, Source_Name: src.Name, Warehouse_ID: wh.ID,
+        Material_ID: mat.ID, Material_Name: mat.Name, Qty: o.qty, Price: o.price, Value: o.value, Gain: i === 0 ? gain : 0, Settle_ID: '',
+        Notes: notes, User: opts.user || user.username };
+      if (opts.editedBy) { obj.Edited_By = opts.editedBy; obj.Edited_At = opts.editedAt || new Date(); }
+      appendObj_('Extracts', obj);
+      created.push(obj);
     });
   } catch (e) {
-    removeSort_(created.map(c => findById_('Sorts', c.ID)).filter(Boolean));
+    removeExtract_(created.map(c => findById_('Extracts', c.ID)).filter(Boolean));
     throw e;
   }
-  return { success: true, id: batch };
+  return { success: true, id: batch, gain: gain };
+}
+
+function removeExtract_(rows) {
+  rows.slice().reverse().forEach(r => {
+    const mat = findById_('Materials', r.Material_ID);
+    if (mat) {
+      const stock = num_(mat.Stock), q = num_(r.Qty), remaining = stock - q;
+      if (remaining > 0) updateRow_('Materials', mat._row, { Avg_Cost: round_(Math.max(stock * num_(mat.Avg_Cost) - num_(r.Value), 0) / remaining, 4) });
+      adjustStock_(mat.ID, clean_(r.Warehouse_ID) || mainWarehouseId_(), -q);
+    }
+    deleteRow_('Extracts', findById_('Extracts', r.ID)._row);
+  });
+}
+
+function deleteExtract_(id, user) {
+  let rows = extractRows_(id);
+  if (!rows.length) { const r = findById_('Extracts', id); if (r) rows = extractRows_(r.Batch_ID); }
+  if (!rows.length) throw new Error('عملية الاستخلاص غير موجودة');
+  if (rows.some(r => clean_(r.Settle_ID))) throw new Error('لا يمكن حذف استخلاص بعد تصفيته (احذف التصفية الأول)');
+  audit_(user, 'حذف', 'Extracts', rows[0].Batch_ID, rows, null);
+  removeExtract_(rows);
+  return { success: true };
+}
+
+/** تصفية: المدير يقرر إن كمية من الخلطة اتفرزت ← نسبة الاستخراج والهالك ومكسب/خسارة الكمية دي */
+function saveSettlement_(data, user) {
+  const src = sortSource_(data.Source_ID);
+  const wh = resolveWarehouse_(data.Warehouse_ID);
+  const qty = round_(num_(data.Qty));
+  if (qty <= 0) throw new Error('أدخل الكمية اللي اتفرزت');
+  const available = stockQty_(src.ID, wh.ID);
+  if (qty > available + 0.0001) throw new Error('المتبقي من ' + src.Name + ' في ' + wh.Name + ' هو ' + available + ' ' + src.Unit + ' فقط');
+  const avg = num_(src.Avg_Cost) || num_(src.Buy_Price);
+  const cost = round_(qty * avg, 2);
+  const pend = pendingExtracts_(src.ID);
+  let outQty = 0;
+  pend.forEach(r => { const m = findById_('Materials', r.Material_ID); const c = convQty_(num_(r.Qty), m ? m.Unit : '', src.Unit); if (c !== null) outQty += c; });
+  outQty = round_(outQty, 3);
+  const outValue = round_(pend.reduce((s, r) => s + num_(r.Value), 0), 2);
+  const early = round_(pend.reduce((s, r) => s + num_(r.Gain), 0), 2);
+  const id = newId_('STL');
+  const obj = { ID: id, Date: dateOf_(data.Date), Source_ID: src.ID, Source_Name: src.Name, Warehouse_ID: wh.ID, Qty: qty, Cost: cost,
+    Out_Qty: outQty, Out_Value: outValue, Early_Gain: early, Gain: round_(outValue - cost - early, 2), Notes: clean_(data.Notes), User: user.username };
+  adjustStock_(src.ID, wh.ID, -qty);
+  appendObj_('Settlements', obj);
+  pend.forEach(r => updateRow_('Extracts', r._row, { Settle_ID: id }));
+  audit_(user, 'تصفية', 'Settlements', id, null, obj);
+  return { success: true, id: id, settlement: obj };
+}
+
+function deleteSettlement_(id, user) {
+  const st = findById_('Settlements', id);
+  if (!st) throw new Error('التصفية غير موجودة');
+  const mine = readSheet_('Settlements').filter(r => String(r.Source_ID) === String(st.Source_ID));
+  if (mine[mine.length - 1].ID !== st.ID) throw new Error('احذف آخر تصفية للخلطة دي الأول');
+  const src = findById_('Materials', st.Source_ID);
+  if (src) {
+    const stock = Math.max(num_(src.Stock), 0), q = num_(st.Qty);
+    updateRow_('Materials', src._row, { Avg_Cost: round_((stock * num_(src.Avg_Cost) + num_(st.Cost)) / (stock + q), 4) });
+    adjustStock_(src.ID, clean_(st.Warehouse_ID) || mainWarehouseId_(), q);
+  }
+  readSheet_('Extracts').filter(r => String(r.Settle_ID) === String(st.ID)).forEach(r => updateRow_('Extracts', r._row, { Settle_ID: '' }));
+  audit_(user, 'حذف', 'Settlements', st.ID, st, null);
+  deleteRow_('Settlements', findById_('Settlements', st.ID)._row);
+  return { success: true };
 }
 
 function removeSort_(rows) {
@@ -1658,7 +1752,12 @@ function closePeriod_(data, user) {
   const all = {};
   PERIOD_SHEETS.forEach(n => { all[n] = readSheet_(n).slice(); });
   const old = {};
-  PERIOD_SHEETS.forEach(n => { old[n] = all[n].filter(isOld); });
+  // الاستخلاص اللي لسه ما اتصفاش يفضل (محتاجينه في التصفية الجاية)
+  // وما يتشالش استخلاص إلا مع تصفيته (عشان حذف آخر تصفية يرجّعه)
+  const oldSettle = {};
+  all.Settlements.filter(isOld).forEach(r => { oldSettle[r.ID] = true; });
+  PERIOD_SHEETS.forEach(n => { old[n] = all[n].filter(r => isOld(r) && (n !== 'Extracts' || !!oldSettle[clean_(r.Settle_ID)])); });
+  const oldExtractAll = all.Extracts.filter(isOld);
   const total = PERIOD_SHEETS.reduce((s, n) => s + old[n].length, 0);
   if (!total) throw new Error('لا توجد عمليات حتى هذا التاريخ');
 
@@ -1781,6 +1880,10 @@ function closePeriod_(data, user) {
   });
   S.sorting.count = Object.keys(batches).length;
   S.sorting.gain = S.sorting.outputValue - S.sorting.inputCost;
+  const exBatches = {};
+  oldExtractAll.forEach(r => { seen(r.Date); exBatches[r.Batch_ID] = true; S.sorting.extractValue = (S.sorting.extractValue || 0) + num_(r.Value); S.sorting.gain += num_(r.Gain); });
+  S.sorting.extracts = Object.keys(exBatches).length;
+  old.Settlements.forEach(r => { seen(r.Date); S.sorting.settlements = (S.sorting.settlements || 0) + 1; S.sorting.settledQty = (S.sorting.settledQty || 0) + num_(r.Qty); S.sorting.gain += num_(r.Gain); });
   let distTo = dayKey_(settingValue_('Profit_Closed_To'));
   old.PartnerTx.forEach(r => {
     seen(r.Date);
@@ -1818,7 +1921,7 @@ function closePeriod_(data, user) {
   if (distTo) saveSetting_('Profit_Closed_To', distTo);
 
   PERIOD_SHEETS.forEach(n => {
-    if (old[n].length) rewriteRows_(n, all[n].filter(r => !isOld(r)));
+    if (old[n].length) rewriteRows_(n, all[n].filter(r => old[n].indexOf(r) < 0));
   });
   Object.keys(holderD).forEach(h => {
     const d = round_(holderD[h], 2);

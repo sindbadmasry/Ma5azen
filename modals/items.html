@@ -14,6 +14,11 @@
         <div><label class="lbl">الحد الأدنى</label><input type="number" step="any" x-model="matForm.Min_Stock" class="inp"></div>
         <div x-show="!matForm.ID"><label class="lbl">رصيد افتتاحي</label><input type="number" step="any" x-model="matForm.Stock" class="inp"></div>
       </div>
+      <div class="p-3 bg-teal-50 rounded-2xl space-y-2">
+        <label class="flex items-center gap-2 text-xs font-black text-teal-800"><input type="checkbox" x-model="matForm.For_Sorting" class="w-4 h-4 accent-teal-600"> <i class="fa-solid fa-filter"></i> خلطة مخصصة للفرز</label>
+        <p x-show="matForm.For_Sorting" class="text-[10px] font-bold text-teal-700">رصيدها = الكمية اللي لسه ما اتصفتش. بتستخلص منها أصناف، ولما تتأكد إن كمية اتفرزت تعمل "تصفية".</p>
+        <div x-show="!matForm.For_Sorting"><label class="lbl" x-text="'سعر الاستخلاص / ' + (matForm.Unit || 'وحدة') + ' (لو بيطلع من فرز)'"></label><input type="number" step="any" x-model="matForm.Extract_Price" class="inp"></div>
+      </div>
       <div x-show="!matForm.ID && num(matForm.Stock) !== 0">
         <label class="lbl">مخزن الرصيد الافتتاحي</label>
         <select x-model="matForm.Warehouse_ID" class="inp"><template x-for="w in warehouses" :key="w.ID"><option :value="w.ID" x-text="w.Name"></option></template></select>

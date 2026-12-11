@@ -7,6 +7,7 @@ const rows=n=>{const h=B.sheets[n].rows[0];return B.sheets[n].rows.slice(1,B.she
 const mix=c('saveMaterial',{Name:'خردة مخلوطة',Unit:'كجم',Buy_Price:20,Sell_Price:0}).id;
 const cu=c('saveMaterial',{Name:'نحاس',Unit:'كجم',Buy_Price:300,Sell_Price:350}).id;
 const fe=c('saveMaterial',{Name:'حديد',Unit:'كجم',Buy_Price:15,Sell_Price:18}).id;
+c('saveMaterial',{ID:mix,Name:'خردة مخلوطة',Unit:'كجم',Buy_Price:20,Sell_Price:0,For_Sorting:true});
 (async()=>{
  const b=await chromium.launch();const ctx=await b.newContext({viewport:{width:400,height:850}});
  await ctx.addInitScript(()=>{window.__opened=[];window.open=(u)=>{const w={document:{_h:'',write(h){this._h+=h},close(){}},_url:u};window.__opened.push(w);return w;};});
@@ -38,27 +39,50 @@ const fe=c('saveMaterial',{Name:'حديد',Unit:'كجم',Buy_Price:15,Sell_Price
  await im.locator('button:has-text("حفظ الفاتورة")').click();await p.waitForTimeout(500);
  eq('invoice partner id',rows('Transactions')[0].Partner_ID,A);
  eq('card shows partner',await p.locator('div.tx-buy').first().textContent().then(t=>t.includes('الشريك أحمد')),true);
- // sorting via UI
- await p.click('button:text-is("+ فرز")');const sm=M('sortModal');
- await sm.locator('select[x-model="sortForm.Material_ID"]').selectOption(mix);
- await sm.locator('input[x-model="sortForm.Qty"]').fill('800');
- const out=i=>sm.locator('div.border-slate-200').nth(i);
- await out(0).locator('select').selectOption(cu);await out(0).locator('input').nth(0).fill('100');await out(0).locator('input').nth(1).fill('25000');
- await out(1).locator('select').selectOption(fe);await out(1).locator('input').nth(0).fill('500');await out(1).locator('input').nth(1).fill('7500');
- eq('auto waste & gain',await app(x=>[x.sortWaste,x.sortInputCost,x.sortOutValue]),[200,16000,32500]);
- await p.screenshot({path:require('os').tmpdir()+'/sort_modal.png'});
- await sm.locator('button:has-text("حفظ الفرز")').click();await p.waitForTimeout(500);
- eq('sort saved',rows('Sorts').length,3);
- eq('stock',await app((x,a,b,c)=>[x.stockIn(a,'WH-MAIN'),x.stockIn(b,'WH-MAIN'),x.stockIn(c,'WH-MAIN')],mix,cu,fe),[200,100,500]);
+ // extraction price list via the prices board
+ await app(x=>x.openPriceBoard());await p.waitForTimeout(200);
+ const pb=M('priceBoard');
+ eq('price board: mix has no extract price',await pb.locator('tr',{hasText:'خردة مخلوطة'}).textContent().then(t=>t.includes('خلطة فرز')),true);
+ await pb.locator('tr',{hasText:'نحاس'}).locator('input[x-model="r.ex"]').fill('250');await pb.locator('tr',{hasText:'حديد'}).locator('input[x-model="r.ex"]').fill('15');
+ await pb.locator('button:has-text("حفظ الأسعار")').click();await p.waitForTimeout(500);
+ eq('extract prices saved',[rows('Materials').find(m=>m.ID===cu).Extract_Price,rows('Materials').find(m=>m.ID===fe).Extract_Price],[250,15]);
+ // extraction via UI
+ await p.click('button:text-is("+ استخلاص")');const xm=M('exModal');
+ eq('single mix preselected',await app(x=>x.exForm.Source_ID),mix);
+ const out=i=>xm.locator('div.border-slate-200').nth(i);
+ await out(0).locator('select').selectOption(cu);await out(0).locator('input').nth(0).fill('100');
+ await out(1).locator('select').selectOption(fe);await out(1).locator('input').nth(0).fill('500');
+ eq('list price placeholder & value',[await out(0).locator('input').nth(1).getAttribute('placeholder'),await app(x=>x.exValue)],['القائمة: 250',32500]);
+ await p.screenshot({path:require('os').tmpdir()+'/extract_modal.png'});
+ await xm.locator('button:has-text("حفظ الاستخلاص")').click();await p.waitForTimeout(500);
+ eq('extract saved',rows('Extracts').map(r=>[r.Material_Name,r.Qty,r.Value]),[['نحاس',100,25000],['حديد',500,7500]]);
+ eq('stock (mix untouched)',await app((x,a,b,c)=>[x.stockIn(a,'WH-MAIN'),x.stockIn(b,'WH-MAIN'),x.stockIn(c,'WH-MAIN')],mix,cu,fe),[1000,100,500]);
  await p.click('button.chip:text-is("فرز")');await p.waitForTimeout(200);
  const card=p.locator(`div[x-show="currentTab === 'moves'"] div.border-teal-500`).first();
- eq('sort card',await card.textContent().then(t=>['خردة مخلوطة 800','نحاس 100','ربح: 16,500','استخلاص 75%'].every(s=>t.includes(s))),true);
- await p.screenshot({path:require('os').tmpdir()+'/sort_list.png',fullPage:true});
- // edit sort via UI
+ eq('extract card',await card.textContent().then(t=>['من خردة مخلوطة','نحاس 100','32,500','مكسب: 12,500'].every(s=>t.includes(s))),true);
+ await p.screenshot({path:require('os').tmpdir()+'/extract_list.png',fullPage:true});
+ // edit via UI
  await card.locator('button:has-text("تعديل")').click();await p.waitForTimeout(200);
- eq('edit form loaded',await app(x=>[x.sortForm.Qty,x.sortForm.outputs.length,x.sortForm.outputs[0].Value,x.sortAvailable]),[800,2,25000,1000]);
- await sm.locator('input[x-model="sortForm.Qty"]').fill('900');await sm.locator('button:has-text("حفظ التعديل")').click();await p.waitForTimeout(500);
- eq('edited stock',await app((x,a)=>x.stockIn(a,'WH-MAIN'),mix),100);
+ eq('edit form loaded',await app(x=>[x.exForm.outputs.length,x.exForm.outputs[0].Qty,x.exForm.outputs[0].Price]),[2,100,250]);
+ await out(0).locator('input').nth(0).fill('120');await xm.locator('button:has-text("حفظ التعديل")').click();await p.waitForTimeout(500);
+ eq('edited',[await app((x,a)=>x.stockIn(a,'WH-MAIN'),cu),rows('Extracts').reduce((a,r)=>a+r.Gain,0)],[120,17500]);
+ // settlement from the sorting report
+ await p.click('button:has-text("كشف الفرز")');await p.waitForTimeout(200);
+ const rp=M('srep');
+ eq('report before settlement',await app(x=>[x.sortReport.exValue,x.sortReport.remQty,x.sortReport.pending.qty,x.sortReport.stQty]),[37500,1000,620,0]);
+ await rp.locator('button:has-text("تصفية")').click();await p.waitForTimeout(200);
+ const sm=M('stModal');
+ eq('settle default = all unsettled',await app(x=>x.stForm.Qty),1000);
+ await sm.locator('input[x-model="stForm.Qty"]').fill('800');
+ eq('settle preview',await app(x=>{const s=x.stPreview;return [s.cost,s.out.qty,s.pct,s.waste,s.wastePct,s.gain]}),[16000,620,77.5,180,22.5,4000]);
+ await p.screenshot({path:require('os').tmpdir()+'/settle_modal.png'});
+ await sm.locator('button:has-text("تأكيد التصفية")').click();await p.waitForTimeout(500);
+ eq('settlement saved',rows('Settlements').map(r=>[r.Qty,r.Out_Qty,r.Gain]),[[800,620,4000]]);
+ eq('report after',await app(x=>[x.sortReport.pct,x.sortReport.wastePct,x.sortReport.gain,x.sortReport.remQty]),[77.5,22.5,21500,200]);
+ eq('report row',await rp.locator('tbody tr',{hasText:'77.5%'}).count(),1);
+ await p.screenshot({path:require('os').tmpdir()+'/sort_report.png',fullPage:true});
+ await rp.locator('button:has(i.fa-xmark)').click();
+ eq('settled card locked',await card.locator('button:has-text("تعديل")').isVisible(),false);
  // expense paid by partner Mahmoud, sale collected by Ahmed
  c('saveInvoice',{Type:'بيع',Party:'مصنع',Partner_ID:A,lines:[{Material_ID:cu,Qty:50,Unit_Price:350}]});
  await app(x=>x.fetchData());await p.waitForTimeout(300);
@@ -82,7 +106,7 @@ const fe=c('saveMaterial',{Name:'حديد',Unit:'كجم',Buy_Price:15,Sell_Price
  await p.screenshot({path:require('os').tmpdir()+'/partner_ledger.png'});
  await app(x=>{x.ledger.show=false});
  // stats
- eq('stats include sort & goods',await app(x=>[x.stats.sortGain,x.stats.partnerGoods]),[await app(x=>x.round(x.sortBatches[0].gain)),100]);
+ eq('stats include sort & goods',await app(x=>[x.stats.sortGain,x.stats.partnerGoods]),[21500,100]);
  // distribute
  await p.click('button:text-is("توزيع الأرباح")');await p.waitForTimeout(200);
  const profit=await app(x=>x.distProfit);

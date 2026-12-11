@@ -274,6 +274,7 @@ window.KhordaParts.push(() => ({
         c('المصروفات', this.fmt(s.expenses && s.expenses.total) + ' ج<br><span class="text-[10px] font-bold text-slate-500">' + cats + '</span>', 'text-rose-700'),
         c('الهالك', this.fmt(s.waste && s.waste.value) + ' ج'),
         c('سندات القبض / الصرف', this.fmt(s.payments && s.payments.receipts) + ' / ' + this.fmt(s.payments && s.payments.payments)),
+        ...(s.sorting && (s.sorting.extracts || s.sorting.settlements) ? [c('الاستخلاص والتصفية', (s.sorting.extracts || 0) + ' استخلاص / ' + (s.sorting.settlements || 0) + ' تصفية<br><span class="text-[10px] font-bold text-slate-500">قيمة المستخلص ' + this.fmt(s.sorting.extractValue || 0) + ' — اتصفى ' + this.fmt(s.sorting.settledQty || 0) + '</span>', s.sorting.gain >= 0 ? 'text-teal-700' : 'text-rose-700')] : []),
         ...(s.sorting && s.sorting.count ? [c('الفرز', s.sorting.count + ' عملية / ' + this.fmt(s.sorting.inputQty) + ' خام<br><span class="text-[10px] font-bold text-slate-500">التكلفة ' + this.fmt(s.sorting.inputCost) + ' — الناتج ' + this.fmt(s.sorting.outputValue) + ' — هالك ' + this.fmt(s.sorting.wasteQty) + '</span>', s.sorting.gain >= 0 ? 'text-teal-700' : 'text-rose-700')] : []),
         ...(s.balances && s.balances.partners && Object.keys(s.balances.partners).length ? [c('أرصدة الشركاء والقروض', Object.entries(s.balances.partners).map(([k, v]) => this.escape(k) + ': ' + this.escape(this.partnerText(v))).join('<br>'))] : []),
         c('صافي الربح', this.fmt(s.netProfit) + ' ج', s.netProfit >= 0 ? 'text-emerald-700' : 'text-rose-700')
@@ -293,7 +294,7 @@ window.KhordaParts.push(() => ({
         <tr><td>المصروفات</td><td>${this.fmt(p.s.expenses && p.s.expenses.total)}</td></tr>
         <tr><td>الرواتب</td><td>${this.fmt(p.s.salaries && p.s.salaries.cost)}</td></tr>
         <tr><td>الهالك</td><td>${this.fmt(p.s.waste && p.s.waste.value)}</td></tr>
-        ${p.s.sorting && p.s.sorting.count ? `<tr><td>ربح الفرز</td><td>${this.fmt(p.s.sorting.gain)}</td></tr>` : ''}
+        ${p.s.sorting && (p.s.sorting.count || p.s.sorting.extracts || p.s.sorting.settlements) ? `<tr><td>ربح الفرز</td><td>${this.fmt(p.s.sorting.gain)}</td></tr>` : ''}
         ${p.s.partners && p.s.partners.goodsValue ? `<tr><td>ربح بضاعة الشركاء</td><td>${this.fmt(p.s.partners.goodsValue - p.s.partners.goodsCost)}</td></tr>` : ''}
         <tr><th>صافي الربح</th><th>${this.fmt(p.s.netProfit)}</th></tr></table>
         <table>${this.periodMaterialTable(p.s)}</table>`;
