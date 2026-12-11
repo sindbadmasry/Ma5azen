@@ -136,6 +136,7 @@ window.KhordaParts.push(() => ({
     },
     applyData(res, cache = true) {
       this.data = Object.assign(EMPTY_DATA(), res);
+      this.refreshUsage();
       this.settingsForm = { Shop_Name: this.setting('Shop_Name', ''), Shop_Phone: this.setting('Shop_Phone', '') };
       if (this.defaultWh && !this.whById(this.defaultWh)) this.defaultWh = '';
       const shop = String(this.setting('Shop_Name', '') || '').trim();

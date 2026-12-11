@@ -100,6 +100,10 @@
         <span><i class="fa-solid fa-circle-arrow-up ml-1"></i><span x-text="'تحديث جديد للتطبيق متاح: ' + (updateInfo ? updateInfo.version : '')"></span></span>
         <button @click="openUpdate()" class="mini bg-white">تنزيل التحديث</button>
       </div>
+      <div x-show="usageWarn" x-cloak class="alert alert-err">
+        <span><i class="fa-solid fa-gauge-high ml-1"></i><span x-text="usageWarn"></span></span>
+        <button @click="go('settings')" class="mini bg-white whitespace-nowrap">التفاصيل</button>
+      </div>
       <div x-show="isAdmin && backupReminder" x-cloak class="alert alert-warn">
         <span><i class="fa-solid fa-shield-halved ml-1"></i><span x-text="backupReminder"></span></span>
         <button @click="reminderAction()" class="mini bg-white whitespace-nowrap" x-text="driveReady && !gdrive.email ? 'ربط Drive' : 'نسخة الآن'"></button>

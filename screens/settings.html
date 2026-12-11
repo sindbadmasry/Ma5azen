@@ -12,6 +12,27 @@
         <p x-show="isOffline" class="text-[10px] font-bold text-slate-400">لنقل الشركة لنظام أونلاين لاحقاً: خذ نسخة احتياطية من هنا، ثم أنشئ شركة أونلاين واسترجع النسخة فيها.</p>
       </div>
 
+      <!-- استهلاك Firebase -->
+      <div x-show="isCloud && isAdmin && fbUse" class="panel">
+        <div class="panel-h"><span><i class="fa-solid fa-gauge-high ml-1 text-amber-600"></i> استهلاك Firebase (الخطة المجانية)</span>
+          <button @click="refreshUsage()" class="mini bg-white"><i class="fa-solid fa-rotate"></i></button></div>
+        <template x-if="fbUse">
+          <div class="p-4 space-y-3 text-xs font-bold">
+            <div>
+              <div class="flex justify-between mb-1"><span>عمليات الكتابة اليوم (كل الأجهزة)</span><span class="tabular-nums" x-text="fmt(fbUse.writes) + ' / ' + fmt(fbUse.limits.writes)"></span></div>
+              <div class="h-2 bg-slate-100 rounded-full overflow-hidden"><div class="h-full rounded-full" :class="fbUse.writes >= fbUse.limits.writes * 0.8 ? 'bg-rose-500' : 'bg-amber-500'" :style="'width:' + usagePct(fbUse.writes, fbUse.limits.writes) + '%'"></div></div>
+              <p class="text-[10px] text-slate-400 mt-1" x-text="fmt(fbUse.ops) + ' عملية حفظ اليوم — العدّاد يتصفّر يومياً الساعة 10 صباحاً بتوقيت مصر تقريباً'"></p>
+            </div>
+            <div>
+              <div class="flex justify-between mb-1"><span>حجم البيانات</span><span class="tabular-nums" x-text="fmtBytes(fbUse.total) + ' / 1 جيجا'"></span></div>
+              <div class="h-2 bg-slate-100 rounded-full overflow-hidden"><div class="h-full rounded-full bg-amber-500" :style="'width:' + Math.max(0.5, usagePct(fbUse.total, fbUse.limits.storage)) + '%'"></div></div>
+              <p class="text-[10px] text-slate-400 mt-1" x-text="fbUse.docs + ' مستند — أكبر مستند ' + fmtBytes(fbUse.biggest.bytes) + (fbUse.biggest.sheet ? ' (' + fbUse.biggest.sheet + ')' : '') + '، والجداول تتقسم تلقائياً قبل حد الـ 1 ميجا'"></p>
+            </div>
+            <p class="text-[10px] text-slate-400">القراءة حدها 50 ألف يومياً، وبتزيد مع عدد الأجهزة المفتوحة. الصور محسوبة في الكتابة ومش محسوبة في حجم البيانات.</p>
+          </div>
+        </template>
+      </div>
+
       <!-- لوحة صاحب التطبيق (Firebase) -->
       <div x-show="isCloud && ownerList" class="bg-white p-5 rounded-3xl shadow-sm space-y-2">
         <p class="font-black"><i class="fa-solid fa-crown ml-1 text-amber-600"></i> كل الشركات (صاحب التطبيق)</p>

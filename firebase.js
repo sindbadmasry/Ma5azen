@@ -20,7 +20,17 @@
   const keyOf = (n, r) => String((KEYS[n] ? KEYS[n](r) : r.ID) || '');
   const READ = { ping: 1, login: 1, getAllData: 1, exportAll: 1, requestCode: 1, getAudit: 1 };
   const USER_ACTIONS = { addUser: 1, updateUser: 1, deleteUser: 1, changePassword: 1 };
-  const MAX_DOC = 950000;
+  /* حدود Firestore: المستند أقصاه 1 ميجا (بالبايت، والحرف العربي = 2 بايت).
+     كل جدول يُقسَّم تلقائياً لعدة مستندات (جزء ~1 ، ~2 ...) قبل ما يقرب من الحد. */
+  const MAX_BYTES = 1000000;   // حد أمان لمحتوى المستند
+  const KEEP_BYTES = 900000;   // الصف يفضل في جزئه الحالي طالما الجزء أقل من كده
+  const SOFT_BYTES = 700000;   // الصفوف الجديدة تروح لجزء أقل من كده
+  /* حدود خطة Spark اليومية (تتصفّر منتصف الليل بتوقيت المحيط الهادي) */
+  const SPARK = { writes: 20000, reads: 50000, storage: 1024 * 1024 * 1024 };
+  const enc = new TextEncoder();
+  const utf8 = str => enc.encode(str).length;
+  const baseOf = id => String(id).split('~')[0];
+  const quotaDay = () => { try { return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' }); } catch (e) { return new Date().toISOString().slice(0, 10); } };
   const EMAIL_DOMAIN = '@users.khorda.example.com';
   const AUTH_ERRORS = { 'auth/wrong-password': 1, 'auth/invalid-credential': 1, 'auth/user-not-found': 1, 'auth/invalid-login-credentials': 1, 'auth/invalid-email': 1 };
   const NETWORK = { unavailable: 1, 'deadline-exceeded': 1, 'auth/network-request-failed': 1 };
@@ -117,9 +127,9 @@
       this.unsubs.push(this.store.onSnapshot(snap => {
         snap.docChanges().forEach(ch => {
           const id = ch.doc.id;
-          if (id === '_meta') { this.counter = Number(ch.doc.data().counter) || 0; return; }
+          if (id === '_meta') { this.meta = ch.doc.data(); this.counter = Number(this.meta.counter) || 0; return; }
           if (ch.type === 'removed') delete this.buckets[id];
-          else { const x = ch.doc.data(); let rows = {}; try { rows = JSON.parse(x.d || '{}'); } catch (e) { /* */ } this.buckets[id] = { s: x.s, v: x.v, rows }; }
+          else { const x = ch.doc.data(); let rows = {}; try { rows = JSON.parse(x.d || '{}'); } catch (e) { /* */ } this.buckets[id] = { s: x.s, v: x.v, rows, size: utf8(x.d || '') }; }
         });
         if (!snap.docs.some(x => x.id === '_meta') && this.counter < 0) this.counter = 0;
         gotStore();
@@ -160,10 +170,11 @@
     }
     sheetsFromCache() {
       const by = {};
+      const loc = this.locate().loc;
       Object.keys(this.buckets).forEach(id => {
         const b = this.buckets[id];
         const list = by[b.s] || (by[b.s] = []);
-        Object.keys(b.rows).forEach(k => list.push(b.rows[k]));
+        Object.keys(b.rows).forEach(k => { if (loc[b.s + '\u0000' + k] === id) list.push(b.rows[k]); });
       });
       by.Users = Object.keys(this.members).map(u => {
         const m = this.members[u];
@@ -196,6 +207,31 @@
       });
       return out;
     }
+    /** مكان كل صف (جدول + مفتاح ← رقم المستند). لو الصف مكرر في مستندين نأخذ الأحدث ونحذف القديم */
+    locate() {
+      const loc = {}, dup = [];
+      Object.keys(this.buckets).forEach(id => {
+        const b = this.buckets[id];
+        Object.keys(b.rows).forEach(k => {
+          const key = b.s + '\u0000' + k, prev = loc[key];
+          if (prev === undefined) { loc[key] = id; return; }
+          const pv = Number(this.buckets[prev].v) || 0, v = Number(b.v) || 0;
+          if (v > pv || (v === pv && id > prev)) { dup.push([prev, b.s, k]); loc[key] = id; } else dup.push([id, b.s, k]);
+        });
+      });
+      return { loc, dup };
+    }
+    /** استهلاك Firebase: حجم البيانات، أكبر مستند، وعمليات اليوم (كل الأجهزة) */
+    usage() {
+      let total = 0, docs = 0, biggest = { id: '', sheet: '', bytes: 0 };
+      Object.keys(this.buckets).forEach(id => {
+        const b = this.buckets[id], z = b.size || 0;
+        total += z; docs++;
+        if (z > biggest.bytes) biggest = { id, sheet: b.s, bytes: z };
+      });
+      const m = this.meta || {}, today = m.day === quotaDay();
+      return { docs, total, biggest, ops: today ? Number(m.ops) || 0 : 0, writes: today ? Number(m.w) || 0 : 0, limits: { writes: SPARK.writes, reads: SPARK.reads, storage: SPARK.storage, doc: MAX_BYTES } };
+    }
     orderMap() {
       const o = {};
       Object.keys(this.buckets).forEach(id => { const b = this.buckets[id]; Object.keys(b.rows).forEach(k => { o[b.s + '\u0000' + k] = b.rows[k]._o; }); });
@@ -205,8 +241,14 @@
       const post = this.snapshotRows();
       const plan = {};
       const order = this.orderMap();
+      const { loc, dup } = this.locate();
       let n = 0;
       const B = (id, s) => (plan[id] = plan[id] || { s, set: {}, del: {} });
+      const size = {};
+      const sizeOf = id => (size[id] !== undefined ? size[id] : (size[id] = this.buckets[id] ? this.buckets[id].size || 0 : 0));
+      // أول جزء فيه مكان (الأجزاء: base ، base~1 ، base~2 ...)
+      const pick = (base, add) => { for (let i = 0; ; i++) { const id = i ? base + '~' + i : base; if (sizeOf(id) + add <= SOFT_BYTES || !sizeOf(id)) return id; } };
+      dup.forEach(([id, name, k]) => { B(id, name).del[k] = 1; n++; });
       Object.keys(post).forEach(name => {
         const a = pre[name] || {}, b = post[name];
         Object.keys(b).forEach(k => {
@@ -214,49 +256,57 @@
           const row = b[k].row;
           const ok = order[name + '\u0000' + k];
           row._o = ok !== undefined ? ok : Date.now() * 1000 + (++this.seq % 1000);
-          const bid = this.bucketOf(name, row);
+          const base = this.bucketOf(name, row), add = utf8(JSON.stringify(row)) + 64;
+          const cur = loc[name + '\u0000' + k];
+          const bid = cur && baseOf(cur) === base && sizeOf(cur) + add <= KEEP_BYTES ? cur : pick(base, add);
+          size[bid] = sizeOf(bid) + add;
           B(bid, name).set[k] = row;
-          if (a[k]) { const old = this.bucketOf(name, a[k].row); if (old !== bid) B(old, name).del[k] = 1; }
+          if (cur && cur !== bid) B(cur, name).del[k] = 1;
           n++;
         });
-        Object.keys(a).forEach(k => { if (!b[k]) { B(this.bucketOf(name, a[k].row), name).del[k] = 1; n++; } });
+        Object.keys(a).forEach(k => { if (!b[k]) { B(loc[name + '\u0000' + k] || this.bucketOf(name, a[k].row), name).del[k] = 1; n++; } });
       });
       Object.keys(pre).forEach(name => {
         if (post[name]) return;
-        Object.keys(pre[name]).forEach(k => { B(this.bucketOf(name, pre[name][k].row), name).del[k] = 1; n++; });
+        Object.keys(pre[name]).forEach(k => { B(loc[name + '\u0000' + k] || this.bucketOf(name, pre[name][k].row), name).del[k] = 1; n++; });
       });
       return { plan, n };
     }
 
-    async commit(plan, base) {
+    async commit(plan, base, extraWrites) {
       const docs = {};
       Object.keys(plan).forEach(id => {
         const p = plan[id];
         const rows = Object.assign({}, this.buckets[id] ? this.buckets[id].rows : {});
         Object.keys(p.del).forEach(k => { delete rows[k]; });
         Object.keys(p.set).forEach(k => { rows[k] = p.set[k]; });
-        const d = JSON.stringify(rows);
-        if (d.length > MAX_DOC) throw new Error('حجم بيانات ' + p.s + ' كبير جداً لنفس الفترة. اعمل إقفال فترة لتخفيف البيانات.');
-        docs[id] = { s: p.s, rows, d, empty: !Object.keys(rows).length };
+        const d = JSON.stringify(rows), bytes = utf8(d);
+        if (bytes > MAX_BYTES) throw new Error('صف واحد في ' + p.s + ' كبير جداً للحفظ (' + Math.round(bytes / 1024) + ' ك.ب). قلّل الملاحظات أو عدد الصور.');
+        docs[id] = { s: p.s, rows, d, bytes, empty: !Object.keys(rows).length };
       });
       if (Object.keys(docs).length > 450) throw new Error('العملية كبيرة جداً لمرة واحدة');
       const metaRef = this.store.doc('_meta');
       const c = await this.db.runTransaction(async tx => {
         const m = await tx.get(metaRef);
-        const cur = m.exists ? Number(m.data().counter) || 0 : 0;
+        const md = m.exists ? m.data() : {};
+        const cur = Number(md.counter) || 0;
         if (cur !== base) { const e = new Error('conflict'); e.conflict = true; e.cur = cur; throw e; }
         const next = cur + 1;
+        const day = quotaDay(), same = md.day === day;
         Object.keys(docs).forEach(id => {
           const ref = this.store.doc(id);
           if (docs[id].empty) tx.delete(ref);
           else tx.set(ref, { s: docs[id].s, v: next, d: docs[id].d });
         });
-        tx.set(metaRef, { counter: next, by: this.me ? this.me.username : '', at: new Date().toISOString() });
+        tx.set(metaRef, {
+          counter: next, by: this.me ? this.me.username : '', at: new Date().toISOString(),
+          day, ops: (same ? Number(md.ops) || 0 : 0) + 1, w: (same ? Number(md.w) || 0 : 0) + Object.keys(docs).length + 1 + (extraWrites || 0)
+        });
         return next;
       });
       Object.keys(docs).forEach(id => {
         if (docs[id].empty) delete this.buckets[id];
-        else this.buckets[id] = { s: docs[id].s, v: c, rows: docs[id].rows };
+        else this.buckets[id] = { s: docs[id].s, v: c, rows: docs[id].rows, size: docs[id].bytes };
       });
       if (c > this.counter) this.counter = c;
       return c;
@@ -310,7 +360,7 @@
         if (typeof navigator !== 'undefined' && navigator.onLine === false) return { success: false, offline: true, error: 'لا يوجد اتصال بالإنترنت' };
         try {
           if (Object.keys(files).length) await this.saveFiles(files);
-          if (n) await this.commit(plan, base);
+          if (n || Object.keys(files).length) await this.commit(plan, base, Object.keys(files).length);
           return res;
         } catch (e) {
           if (e && e.conflict) { await this.waitNewer(base); continue; }

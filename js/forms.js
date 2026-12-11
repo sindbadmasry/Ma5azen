@@ -174,12 +174,21 @@ window.KhordaParts.push(() => ({
       return new Promise((resolve, reject) => {
         const img = new Image();
         img.onload = () => {
-          const k = Math.min(1, max / Math.max(img.width, img.height));
-          const c = document.createElement('canvas');
-          c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          // الصورة تُحفظ في مستند واحد على Firebase (حده 1 ميجا): نصغّرها لحد ما تبقى أقل من ~600 ك.ب
+          const LIMIT = 600000;
+          let side = max, quality = q, out = '';
+          for (let i = 0; i < 8; i++) {
+            const k = Math.min(1, side / Math.max(img.width, img.height));
+            const c = document.createElement('canvas');
+            c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+            c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+            out = c.toDataURL('image/jpeg', quality);
+            if (out.length <= LIMIT) break;
+            if (quality > 0.45) quality -= 0.1; else side = Math.round(side * 0.75);
+          }
           URL.revokeObjectURL(img.src);
-          resolve(c.toDataURL('image/jpeg', q));
+          if (out.length > LIMIT) return reject(new Error('الصورة كبيرة جداً، جرّب صورة أصغر'));
+          resolve(out);
         };
         img.onerror = () => reject(new Error('تعذر قراءة الصورة'));
         img.src = URL.createObjectURL(file);

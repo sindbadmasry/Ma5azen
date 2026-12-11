@@ -1,0 +1,68 @@
+const {makeBackend}=require('./helpers/mock');const B=makeBackend(require('path').join(__dirname,'..','backend.js'));
+let ok=0,fail=0;const eq=(n,a,b)=>{const p=JSON.stringify(a)===JSON.stringify(b);p?ok++:fail++;console.log((p?'✓ ':'✗ ')+n+(p?'':'  got='+JSON.stringify(a)+' want='+JSON.stringify(b)));};
+const T=B.call('login',{username:'admin',password:'admin'}).token;const c=(a,d)=>{const r=B.call(a,d,T);return r;};
+const rows=n=>{const h=B.sheets[n].rows[0];return B.sheets[n].rows.slice(1,B.sheets[n].getLastRow()).map(r=>Object.fromEntries(h.map((k,i)=>[k,r[i]])))};
+const mat=id=>rows('Materials').find(m=>m.ID===id);
+const st=(id,wh='WH-MAIN')=>{const r=rows('Stock').find(s=>s.Material_ID===id&&s.Warehouse_ID===wh);return r?r.Qty:0};
+const mix=c('saveMaterial',{Name:'خردة مخلوطة',Unit:'كجم',Buy_Price:20,Sell_Price:0}).id;
+const cu=c('saveMaterial',{Name:'نحاس',Unit:'كجم',Buy_Price:300,Sell_Price:350}).id;
+const fe=c('saveMaterial',{Name:'حديد',Unit:'كجم',Buy_Price:15,Sell_Price:18}).id;
+// partners
+const a=c('savePartner',{Name:'أحمد',Kind:'شريك',Share:60}).id;const m=c('savePartner',{Name:'محمود',Kind:'شريك',Share:40}).id;
+eq('share > 100 rejected',c('savePartner',{Name:'x',Kind:'شريك',Share:10}).error,'مجموع نسب الشركاء أكبر من 100%');
+const l=c('savePartner',{Name:'الحاج علي',Kind:'مُقرض'}).id;
+// purchase 1000kg mix paid by partner Ahmed
+eq('purchase paid by partner',c('saveInvoice',{Type:'شراء',Party:'مورد خردة',Partner_ID:a,lines:[{Material_ID:mix,Qty:1000,Unit_Price:20}]}).success,true);
+eq('partner id on line',rows('Transactions')[0].Partner_ID,a);
+eq('lender cannot pay invoice',c('saveInvoice',{Type:'شراء',Party:'مورد',Partner_ID:l,lines:[{Material_ID:mix,Qty:1,Unit_Price:20}]}).error,'الشريك غير موجود');
+// sort 800kg: copper 100 value 25000, iron 500 value 7500, waste auto 200
+const s1=c('saveSort',{Warehouse_ID:'WH-MAIN',Material_ID:mix,Qty:800,outputs:[{Material_ID:cu,Qty:100,Value:25000},{Material_ID:fe,Qty:500,Value:7500}]});
+eq('sort saved',s1.success,true);
+const sr=rows('Sorts');eq('sort rows',[sr.length,sr[0].Role,sr[0].Qty,sr[0].Value,sr[0].Waste_Qty],[3,'خام',800,16000,200]);
+eq('stock after sort',[st(mix),st(cu),st(fe)],[200,100,500]);
+eq('avg cost of outputs',[mat(cu).Avg_Cost,mat(fe).Avg_Cost],[250,15]);
+eq('output > input rejected',c('saveSort',{Material_ID:mix,Qty:100,outputs:[{Material_ID:fe,Qty:150,Value:1}]}).error,'كمية الناتج أكبر من كمية الخام');
+// edit sort: copper 120
+eq('edit sort',c('saveSort',{ID:s1.id,Warehouse_ID:'WH-MAIN',Material_ID:mix,Qty:800,outputs:[{Material_ID:cu,Qty:120,Value:27000},{Material_ID:fe,Qty:500,Value:7500}]}).success,true);
+eq('after edit',[st(mix),st(cu),st(fe),rows('Sorts').find(r=>r.Role==='خام').Waste_Qty,mat(cu).Avg_Cost],[200,120,500,180,225]);
+// sale received by partner Mahmoud
+eq('sale collected by partner',c('saveInvoice',{Type:'بيع',Party:'مصنع',Partner_ID:m,lines:[{Material_ID:cu,Qty:100,Unit_Price:350}]}).success,true);
+// expense paid by Ahmed, payment received by Mahmoud
+c('saveExpense',{Category:'نقل',Amount:500,Partner_ID:a});
+// partner tx
+eq('deposit',c('savePartnerTx',{Partner_ID:a,Type:'إيداع',Amount:10000,Cashbox_ID:'CB-GENERAL'}).success,true);
+eq('loan',c('savePartnerTx',{Partner_ID:l,Type:'إيداع',Amount:50000}).success,true);
+eq('loan repay',c('savePartnerTx',{Partner_ID:l,Type:'سحب',Amount:5000}).success,true);
+const g=c('savePartnerTx',{Partner_ID:m,Type:'بضاعة',Material_ID:fe,Qty:100,Amount:1600,Warehouse_ID:'WH-MAIN'});
+eq('goods withdrawal',[g.success,st(fe),rows('PartnerTx').find(r=>r.Type==='بضاعة').Cost_Value],[true,400,1500]);
+eq('lender goods rejected',c('savePartnerTx',{Partner_ID:l,Type:'بضاعة',Material_ID:fe,Qty:1,Amount:1}).error,'سحب البضاعة للشركاء فقط');
+// edit goods
+eq('edit goods',c('savePartnerTx',{ID:g.id,Partner_ID:m,Type:'بضاعة',Material_ID:fe,Qty:50,Amount:800,Warehouse_ID:'WH-MAIN'}).success,true);
+eq('stock after goods edit',st(fe),450);
+const today=new Date().toISOString().slice(0,10);
+eq('distribute',c('distributeProfit',{From:'2026-01-01',To:today,Profit:10000}).success,true);
+eq('dist rows',rows('PartnerTx').filter(r=>r.Type==='أرباح').map(r=>r.Amount),[6000,4000]);
+eq('overlap rejected',/تم توزيع أرباح حتى/.test(c('distributeProfit',{From:today,To:today,Profit:5}).error),true);
+const d1=rows('PartnerTx').find(r=>r.Type==='أرباح').ID;
+eq('delete distribution',c('deletePartnerTx',{id:d1}).success,true);
+eq('both dist rows gone',rows('PartnerTx').filter(r=>r.Type==='أرباح').length,0);
+eq('redistribute ok',c('distributeProfit',{From:'2026-01-01',To:today,Profit:10000}).success,true);
+eq('delete partner with tx rejected',/لا يمكن الحذف/.test(c('deletePartner',{id:a}).error),true);
+// staff
+c('addUser',{username:'w',password:'1',role:'worker'});const W=B.call('login',{username:'w',password:'1'}).token;
+eq('staff cannot use partner',B.call('saveExpense',{Category:'x',Amount:5,Partner_ID:a},W).error,'هذه العملية متاحة للمدير فقط');
+const sd=B.call('getAllData',{},W);eq('staff data: no partners, sorts without value',[sd.Partners.length,sd.PartnerTx.length,'Value' in sd.Sorts[0]],[0,0,false]);
+eq('staff can sort',B.call('saveSort',{Material_ID:mix,Qty:10,outputs:[{Material_ID:fe,Qty:10,Value:150}]},W).success,true);
+// close period
+const code=c('requestCode',{purpose:'close'}).code;
+const tomorrow=new Date(Date.now()+864e5).toISOString();
+const cl=c('closePeriod',{code,cutoff:tomorrow});
+eq('close ok',cl.success,true);const S=cl.summary;
+eq('sorting summary',[S.sorting.count,S.sorting.inputQty,S.sorting.inputCost,S.sorting.outputValue,S.sorting.gain],[2,810,16200,34650,18450]);
+eq('partners summary',[S.partners.paidForCompany,S.partners.collected,S.partners.deposits,S.partners.withdrawals,S.partners.goodsValue,S.partners.goodsCost,S.partners.distributed],[20500,35000,60000,5000,800,750,10000]);
+// Ahmed: +20000 purchase +500 exp +10000 deposit +6000 profit = 36500 ; Mahmoud: -35000 sale -800 goods +4000 = -31800; lender 45000
+eq('partner balances',S.balances.partners,{'أحمد':36500,'محمود':-31800,'الحاج علي':45000});
+eq('opening balances stored',rows('Partners').map(p=>p.Opening_Balance),[36500,-31800,45000]);
+eq('general cashbox (deposit+loan-repay)',S.balances.cashboxes['الخزنة العامة'],55000);
+eq('no distribution before close date',/تم توزيع أرباح حتى/.test(c('distributeProfit',{From:today,To:today,Profit:5}).error),true);
+console.log('\n'+ok+' passed, '+fail+' failed');

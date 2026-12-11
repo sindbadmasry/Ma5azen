@@ -1,0 +1,53 @@
+const {chromium}=require('playwright');
+let ok=0,fail=0;const eq=(n,a,b)=>{const p=JSON.stringify(a)===JSON.stringify(b);p?ok++:fail++;console.log((p?'✓ ':'✗ ')+n+(p?'':'  got='+JSON.stringify(a)+' want='+JSON.stringify(b)));};
+(async()=>{const srv=await require('./helpers/server')(5196);const b=await chromium.launch();
+const p=await b.newPage({viewport:{width:400,height:850}});const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
+const app=(fn,...a)=>p.evaluate(([f,a])=>{const x=document.body._x_dataStack[0];return new Function('x','a','return ('+f+')(x,...a)')(x,a)},[fn.toString(),a]);
+await p.goto('http://127.0.0.1:5196/index.html');await p.waitForTimeout(800);
+await app(async x=>{x.openWizard('offline');Object.assign(x.wizard,{name:'خردة',pass:'1234',pass2:'1234'});await x.createOffline();});await p.waitForTimeout(400);
+const cu=await app(async x=>{const r=await x.callApi('saveMaterial',{Name:'نحاس',Unit:'كجم',Buy_Price:100,Sell_Price:120});await x.callApi('saveWarehouse',{Name:'مخزن 2'});await x.fetchData();return r.id;});
+await app(x=>x.currentTab='moves');await p.click('button:text-is("+ شراء")');await p.waitForTimeout(300);
+const im=p.locator('div[x-show="invModal.show"]');
+await im.locator('input[list=partiesList]').first().fill('مورد');
+await im.locator('div.border-slate-200 select').first().selectOption(cu);
+await im.locator('div.border-slate-200 input[type=number]:visible').nth(0).fill('2000');
+eq('transport section hidden by default',await im.locator('select[x-model="invForm.T.Mode"]').isVisible(),false);
+await im.locator('input[x-model="invForm.T.on"]').check();
+await im.locator('select[x-model="invForm.T.Mode"]').selectOption('ton');
+await im.locator('input[x-model="invForm.T.Rate"]').fill('400');
+eq('live amount',await im.locator('p:has-text("الكمية: 2,000")').textContent().then(t=>t.includes('2 طن')&&t.includes('800')),true);
+eq('in cost default on for purchase',await im.locator('input[x-model="invForm.T.In_Cost"]').isChecked(),true);
+await im.locator('input[x-model="invForm.T.Party"]').fill('الحاج سيد');
+await im.locator('select[x-model="invForm.T.Pay"]').selectOption('credit');await p.waitForTimeout(150);
+eq('source hidden when credit',await im.locator('select[x-model="invForm.T.Source"]').isVisible(),false);
+await p.screenshot({path:require('os').tmpdir()+'/tr_inv.png',fullPage:false});
+await im.locator('button:has-text("حفظ الفاتورة")').click();await p.waitForTimeout(600);
+eq('saved & expense',await app(x=>x.data.Expenses.map(e=>[e.Amount,e.Credit,e.In_Cost,e.Party])),[[800,'نعم','نعم','الحاج سيد']]);
+eq('avg cost',await app((x,m)=>x.matAvg(m),cu),100.4);
+eq('carrier ledger له 800',await app(x=>x.partyBalance('الحاج سيد')),-800);
+eq('not in P&L expenses',await app(x=>x.profitStats('','','').expenses),0);
+// reopen for edit shows transport
+await app(x=>{x.invModal.show=false;const i=x.invoices[0];x.openInvoice(i.Type,null,i);});
+eq('edit form restored',await app(x=>[x.invForm.T.on,x.invForm.T.Mode,Number(x.invForm.T.Rate),x.invForm.T.Pay,x.invForm.T.In_Cost]),[true,'ton',400,'credit',true]);
+await app(x=>x.invModal.show=false);
+// transfer
+await app(x=>x.currentTab='stock');await app(x=>x.openMoveModal('نقل'));await p.waitForTimeout(300);
+const mm=p.locator('div[x-show="moveModal.show"]');
+await mm.locator('select').nth(0).selectOption(cu).catch(()=>{});
+await app((x,m)=>{x.moveForm.Material_ID=m;x.moveForm.To_Warehouse=x.warehouses[1].ID;x.moveForm.Qty_Sent=500;},cu);
+await mm.locator('input[x-model="moveForm.T.on"]').check();await mm.locator('input[x-model="moveForm.T.Amount"]').fill('150');
+eq('no in-cost option in transfer',await mm.locator('input[x-model="moveForm.T.In_Cost"]').count(),0);
+await p.screenshot({path:require('os').tmpdir()+'/tr_move.png'});
+await mm.locator('button:text-is("حفظ")').click();await p.waitForTimeout(600);
+eq('transfer expense',await app(x=>x.data.Expenses.filter(e=>e.Ref_ID&&e.Ref_ID.startsWith('TR')).map(e=>[e.Amount,e.Credit,!!e.Cashbox_ID])),[[150,'',true]]);
+eq('in P&L',await app(x=>x.profitStats('','','').expenses),150);
+eq('cashbox shows it',await app(x=>x.cashboxRows(x.warehouses[0].Cashbox_ID).some(r=>r.b===150)),true);
+// expenses screen: linked tag, no delete
+await app(x=>x.currentTab='exp');await p.waitForTimeout(300);
+eq('expense list tags',await p.locator('text=على تكلفة البضاعة').count()>0,true);
+await p.screenshot({path:require('os').tmpdir()+'/tr_exp.png',fullPage:true});
+// delete transfer removes expense
+await app(async x=>{const m=x.data.StockMoves[0];await x.run('deleteStockMove',{id:m.ID});});
+eq('expense gone with transfer',await app(x=>x.data.Expenses.length),1);
+eq('no errors',errs,[]);
+console.log(ok+' ok, '+fail+' failed');await b.close();srv.close();process.exit(fail?1:0);})().catch(e=>{console.error(e);process.exit(1)});
