@@ -178,6 +178,7 @@ window.KhordaParts.push(() => ({
         const names = new Set((this.data.Parties || []).map(p => String(p.Name).trim()));
         this.transactions.forEach(t => names.add(String(t.Party).trim()));
         (this.data.Payments || []).forEach(p => names.add(String(p.Party).trim()));
+        (this.data.PartyTransfers || []).forEach(t => { names.add(String(t.From_Party).trim()); names.add(String(t.To_Party).trim()); });
         names.forEach(n => { if (n) b.party[n] = last(this.partyRows(n)); });
         (this.data.Cashboxes || []).forEach(c => { b.cash[c.ID] = last(this.cashboxRows(c.ID)); });
         this.holders.forEach(h => { b.holder[h] = last(this.holderRows(h)); });
@@ -405,6 +406,7 @@ window.KhordaParts.push(() => ({
       const map = {};
       (this.data.Parties || []).forEach(p => { map[String(p.Name).trim()] = { ...p }; });
       this.transactions.forEach(t => { const n = String(t.Party).trim(); if (n && !map[n]) map[n] = { Name: n, Kind: t.Type === 'شراء' ? 'مورد' : 'عميل', Phone: '' }; });
+      (this.data.PartyTransfers || []).forEach(t => [t.From_Party, t.To_Party].forEach(x => { const n = String(x || '').trim(); if (n && !map[n]) map[n] = { Name: n, Kind: '', Phone: '' }; }));
       // العميل/المورد النقدي يظهر فقط لو عليه أو له رصيد
       return Object.values(map).map(p => ({ ...p, balance: this.partyBalance(p.Name) }))
         .filter(p => p.ID || (p.Name !== 'مورد نقدي' && p.Name !== 'عميل نقدي') || Math.abs(p.balance) > 0.001);
@@ -442,6 +444,11 @@ window.KhordaParts.push(() => ({
       });
       (this.data.Payments || []).filter(p => String(p.Party).trim() === name).forEach(p => {
         rows.push({ date: p.Date, desc: 'سند ' + p.Type + (p.Notes ? ' - ' + p.Notes : ''), a: p.Type === 'صرف' ? this.num(p.Amount) : 0, b: p.Type === 'قبض' ? this.num(p.Amount) : 0, ref: { type: 'pay', rec: p } });
+      });
+      (this.data.PartyTransfers || []).forEach(t => {
+        const n = t.Notes ? ' - ' + t.Notes : '';
+        if (String(t.From_Party).trim() === name) rows.push({ date: t.Date, desc: 'تحويل إلى ' + t.To_Party + n, a: 0, b: this.num(t.Amount), ref: { type: 'pt', rec: t } });
+        if (String(t.To_Party).trim() === name) rows.push({ date: t.Date, desc: 'تحويل من ' + t.From_Party + n, a: this.num(t.Amount), b: 0, ref: { type: 'pt', rec: t } });
       });
       (this.data.Expenses || []).filter(e => e.Credit === 'نعم' && String(e.Party || '').trim() === name).forEach(e => {
         rows.push({ date: e.Date, desc: 'مصاريف ' + (e.Description || e.Category), a: 0, b: this.num(e.Amount), ref: { type: 'exp', rec: e } });

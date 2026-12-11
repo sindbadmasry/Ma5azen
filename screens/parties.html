@@ -2,6 +2,8 @@
     <div x-show="currentTab === 'parties'" class="space-y-4">
       <div class="toolbar">
         <button x-show="canWrite" @click="openPartyModal()" class="tbtn tbtn-ok"><i class="fa-solid fa-user-plus"></i> إضافة</button>
+        <button x-show="canWrite" @click="openPartyTransfer()" class="tbtn"><i class="fa-solid fa-right-left text-indigo-600"></i> تحويل بين حسابين</button>
+        <button @click="exportParties()" class="tbtn" title="تصدير أرصدة الحسابات"><i class="fa-solid fa-file-excel text-emerald-700"></i> Excel</button>
       </div>
       <div class="panel p-3 space-y-2">
       <input type="text" x-model="partySearch" placeholder="بحث بالاسم أو الهاتف..." class="inp text-sm">

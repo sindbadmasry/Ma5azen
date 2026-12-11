@@ -1,6 +1,6 @@
 window.KhordaParts.push(() => ({
     /* ---------- تعديل أي سجل (للمدير) ---------- */
-    deleteActionOf(type) { return { inv: 'deleteInvoice', tx: 'deleteTransaction', move: 'deleteStockMove', pay: 'deletePayment', exp: 'deleteExpense', adv: 'deleteAdvance', ct: 'deleteCashTransfer', wtx: 'deleteWorkerTx', sort: 'deleteSort', ptx: 'deletePartnerTx' }[type]; },
+    deleteActionOf(type) { return { inv: 'deleteInvoice', tx: 'deleteTransaction', move: 'deleteStockMove', pay: 'deletePayment', exp: 'deleteExpense', adv: 'deleteAdvance', ct: 'deleteCashTransfer', pt: 'deletePartyTransfer', wtx: 'deleteWorkerTx', sort: 'deleteSort', ptx: 'deletePartnerTx' }[type]; },
     openEdit(ref) {
       const r = ref.rec;
       this.ledger.show = false;
@@ -14,6 +14,7 @@ window.KhordaParts.push(() => ({
       else if (ref.type === 'exp') this.openExpenseModal('', r);
       else if (ref.type === 'adv') this.openAdvanceModal(r.Type, '', '', r);
       else if (ref.type === 'ct') this.openCashTransferModal(r);
+      else if (ref.type === 'pt') this.openPartyTransfer('', r);
       else if (ref.type === 'sort') this.openSortModal(r);
       else if (ref.type === 'ptx') this.openPtxModal(null, r.Type, r);
       else if (ref.type === 'wtx') { const w = this.workerById(r.Worker_ID); if (r.Type === 'راتب') this.openSalaryModal(w, r); else this.openWtxModal(w, r.Type, r); }
@@ -309,6 +310,19 @@ window.KhordaParts.push(() => ({
       if (!f.To_Cashbox || f.To_Cashbox === f.From_Cashbox) return this.notify('اختر خزنتين مختلفتين', 'error');
       if (this.num(f.Amount) <= 0) return this.notify('أدخل المبلغ', 'error');
       if (await this.run('saveCashTransfer', { ID: f.ID, From_Cashbox: f.From_Cashbox, To_Cashbox: f.To_Cashbox, Amount: f.Amount, Notes: f.Notes, Date: f.ID ? this.editDate(f.orig, f.Date) : this.dateParam(f.Date) }, f.ID ? 'تم حفظ التعديل' : 'تم التحويل', { queue: true, label: 'تحويل ' + this.fmt(f.Amount) + ' ج' })) this.ctModal.show = false;
+    },
+    /* تحويل بين حسابين: المحوِّل (له) ← المحوَّل إليه (عليه)، بدون خزنة */
+    openPartyTransfer(from = '', rec) {
+      this.ptForm = rec ? { ID: rec.ID, orig: rec.Date, From_Party: rec.From_Party, To_Party: rec.To_Party, Amount: rec.Amount, Date: this.dateKey(rec.Date), Notes: rec.Notes || '' }
+        : { ID: '', From_Party: from || '', To_Party: '', Amount: '', Date: this.today(), Notes: '' };
+      this.ptModal.show = true;
+    },
+    async savePartyTransfer() {
+      const f = this.ptForm, from = String(f.From_Party || '').trim(), to = String(f.To_Party || '').trim();
+      if (!from || !to) return this.notify('اختر الحسابين', 'error');
+      if (from === to) return this.notify('اختر حسابين مختلفين', 'error');
+      if (this.num(f.Amount) <= 0) return this.notify('أدخل المبلغ', 'error');
+      if (await this.run('savePartyTransfer', { ID: f.ID, From_Party: from, To_Party: to, Amount: f.Amount, Notes: f.Notes, Date: f.ID ? this.editDate(f.orig, f.Date) : this.dateParam(f.Date) }, f.ID ? 'تم حفظ التعديل' : 'تم التحويل', { queue: true, label: 'تحويل ' + this.fmt(f.Amount) + ' ج' })) this.ptModal.show = false;
     },
     openAdvanceModal(type, holder = '', amount = '', rec) {
       if (rec) this.advForm = { ID: rec.ID, orig: rec.Date, Type: rec.Type, Holder: rec.Holder, Cashbox_ID: rec.Cashbox_ID || this.generalCb, Amount: rec.Amount, Date: this.dateKey(rec.Date), Notes: rec.Notes };

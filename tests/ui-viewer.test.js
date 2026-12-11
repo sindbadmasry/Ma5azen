@@ -25,7 +25,7 @@ await app(x=>x.go('home'));await p.waitForTimeout(250);
 eq('home: profits visible, shortcuts hidden',[await p.locator('main .kpi-big:visible').count()>0,await p.locator('main .shortcut:visible').count()],[true,0]);
 eq('profit computed',await app(x=>x.profitStats('','','').grossProfit!==undefined||x.stats!==undefined),true);
 await app(x=>x.go('moves'));await p.waitForTimeout(250);
-eq('moves: no toolbar',await p.locator('main .toolbar:visible').count(),0);
+eq('moves: only Excel in toolbar',await p.locator('main .toolbar:visible .tbtn:visible').allTextContents().then(a=>a.map(s=>s.trim())),['Excel']);
 eq('moves: rows visible, no edit/delete',[await p.locator('main table.dtable:visible tr.r').count(),await p.locator('main .ib[title="تعديل"]:visible, main .ib.del:visible').count()],[2,0]);
 await app(x=>x.go('stock'));await p.waitForTimeout(250);
 eq('stock: cost & value columns',await p.locator('main th:visible',{hasText:'متوسط التكلفة'}).count(),1);

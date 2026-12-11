@@ -59,6 +59,74 @@ window.KhordaParts.push(() => ({
       });
       return new Blob([XLSX.write(wb, { bookType: 'xlsx', type: 'array', cellDates: true })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
     },
+    /* ---------- تصدير Excel ---------- */
+    /* sheets: [{ name, head: [...], rows: [[...]] }] ← ملف xlsx من اليمين لليسار */
+    async exportExcel(file, sheets, title) {
+      try {
+        await this.ensureXLSX();
+        const wb = XLSX.utils.book_new();
+        wb.Workbook = { Views: [{ RTL: true }] };
+        sheets.forEach(sh => {
+          const top = [[this.shopName + (title ? ' — ' + title : '')], ['تاريخ التصدير', this.fmtDate(new Date())], []];
+          const ws = XLSX.utils.aoa_to_sheet(top.concat([sh.head], sh.rows));
+          ws['!cols'] = sh.head.map((h, j) => ({ wch: Math.min(45, Math.max(String(h).length + 2, ...sh.rows.slice(0, 200).map(r => String(r[j] === undefined ? '' : r[j]).length + 2))) }));
+          XLSX.utils.book_append_sheet(wb, ws, String(sh.name).replace(/[\\/?*\[\]:]/g, ' ').slice(0, 31));
+        });
+        const blob = new Blob([XLSX.write(wb, { bookType: 'xlsx', type: 'array' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+        const name = 'ma5azen-' + file + '_' + this.today() + '.xlsx';
+        this.download(blob, name);
+        return name;
+      } catch (e) { this.notify(e.message || 'تعذر التصدير', 'error'); }
+    },
+    xd(d) { return d ? this.fmtDate(d) : ''; },
+    xn(v) { return Math.round(this.num(v) * 100) / 100; },
+    exportMoves() {
+      const f = this.txFilter, sheets = [];
+      if (f === 'all' || f === 'شراء' || f === 'بيع') {
+        const inv = this.sorted('inv', this.filteredInvoices, this.invCols);
+        sheets.push({ name: 'الفواتير', head: ['التاريخ', 'النوع', 'العميل / المورد', 'المخزن', 'الأصناف', 'الإجمالي', 'المدفوع', 'المتبقي', 'رقم العربية', 'السواق', 'ملاحظات', 'المستخدم'],
+          rows: inv.map(i => [this.xd(i.Date), i.Type, i.Party, this.whName(this.txWh(i)), this.invSummary(i), this.xn(i.Total), this.xn(i.Paid), this.xn(i.Total - i.Paid), i.Truck_No || '', i.Driver || '', i.Notes || '', i.User || '']) });
+        const lines = [];
+        inv.forEach(i => i.lines.forEach(l => lines.push([this.xd(i.Date), i.Type, i.Party, l.Material_Name, this.xn(l.Qty), this.unitOf(l.Material_ID), this.xn(l.Unit_Price), this.xn(l.Total)])));
+        sheets.push({ name: 'أصناف الفواتير', head: ['التاريخ', 'النوع', 'العميل / المورد', 'الصنف', 'الكمية', 'الوحدة', 'السعر', 'القيمة'], rows: lines });
+      }
+      if (f === 'all' || f === 'stock') {
+        const head = ['التاريخ', 'النوع', 'الصنف', 'من', 'إلى', 'مرسل', 'مستلم', 'هالك', 'الوحدة'].concat(this.seeAll ? ['القيمة'] : [], ['ملاحظات', 'المستخدم']);
+        sheets.push({ name: 'النقل والهالك والجرد', head, rows: this.sorted('mv', this.filteredMoves, this.moveCols).map(m => [this.xd(m.Date), m.Type, m.Material_Name, m.From_Warehouse ? this.whName(m.From_Warehouse) : '', m.To_Warehouse ? this.whName(m.To_Warehouse) : '', this.xn(m.Qty_Sent), this.xn(m.Qty_Received), this.xn(m.Waste_Qty), this.unitOf(m.Material_ID)].concat(this.seeAll ? [this.xn(m.Cost_Value)] : [], [m.Notes || '', m.User || ''])) });
+      }
+      if (f === 'all' || f === 'pay') {
+        sheets.push({ name: 'السندات', head: ['التاريخ', 'النوع', 'الطرف', 'المبلغ', 'الخزنة / الدافع', 'ملاحظات', 'المستخدم'],
+          rows: this.sorted('pay', this.filteredPayments, this.payCols).map(p => [this.xd(p.Date), 'سند ' + p.Type, p.Party, this.xn(p.Amount), this.sourceLabel(p), p.Notes || '', p.User || '']) });
+        const pts = (this.data.PartyTransfers || []).filter(t => this.inRange(t.Date) && this.matchText(this.txSearch.trim().toLowerCase(), t.From_Party, t.To_Party, t.Notes)).sort(this.byDateDesc);
+        if (pts.length) sheets.push({ name: 'تحويلات بين الحسابات', head: ['التاريخ', 'من حساب (له)', 'إلى حساب (عليه)', 'المبلغ', 'ملاحظات', 'المستخدم'], rows: pts.map(t => [this.xd(t.Date), t.From_Party, t.To_Party, this.xn(t.Amount), t.Notes || '', t.User || '']) });
+      }
+      if (!sheets.length) return this.notify('لا توجد بيانات للتصدير', 'error');
+      return this.exportExcel('moves', sheets, 'الحركات' + (this.filter.from ? ' من ' + this.fmtDate(this.filter.from) : '') + (this.filter.to ? ' إلى ' + this.fmtDate(this.filter.to) : ''));
+    },
+    exportStock() {
+      const head = ['الصنف', 'التصنيف', 'الرصيد', 'الوحدة', 'حد الطلب', 'سعر الشراء', 'سعر البيع'].concat(this.seeAll ? ['متوسط التكلفة', 'القيمة'] : []);
+      const rows = this.sorted('mat', this.filteredMaterials, this.matCols).map(m => [m.Name, m.Category || '', this.xn(this.matQty(m)), m.Unit || '', this.xn(m.Min_Stock), this.xn(m.Buy_Price), this.xn(m.Sell_Price)].concat(this.seeAll ? [this.xn(m.Avg_Cost), this.xn(this.matQty(m) * this.num(m.Avg_Cost))] : []));
+      return this.exportExcel('stock', [{ name: 'المخزون', head, rows }], 'المخزون' + (this.stockWh ? ' - ' + this.whName(this.stockWh) : ''));
+    },
+    exportParties() {
+      const head = ['الاسم', 'النوع', 'الهاتف'].concat(this.limited ? [] : ['عليه (مستحق لنا)', 'له (مستحق عليه)', 'الحالة']);
+      const rows = this.sorted('pt', this.filteredParties, this.partyCols).map(p => [p.Name, p.Kind || '', p.Phone || ''].concat(this.limited ? [] : [p.balance > 0.001 ? this.xn(p.balance) : 0, p.balance < -0.001 ? this.xn(-p.balance) : 0, p.balance > 0.001 ? 'عليه' : (p.balance < -0.001 ? 'له' : 'خالص')]));
+      return this.exportExcel('accounts', [{ name: 'أرصدة الحسابات', head, rows }], 'أرصدة العملاء والموردين');
+    },
+    exportLedger() {
+      const c = this.ledgerCols;
+      const rows = this.ledgerRows.map(r => [r.opening ? 'رصيد سابق' : this.xd(r.date), r.desc, r.a ? this.xn(r.a) : '', r.b ? this.xn(r.b) : '', this.xn(r.balance), this.ledgerBalanceText(r.balance)]);
+      return this.exportExcel('statement', [{ name: 'كشف الحساب', head: ['التاريخ', 'البيان', c[0], c[1], 'الرصيد', 'الحالة'], rows }], this.ledgerTitle);
+    },
+    /* كل البيانات (للمدير والمراقب) كل جدول في ورقة */
+    exportAllExcel() {
+      const skip = { Stock: 1, Requests: 1, AuditLog: 1 };
+      const sheets = Object.keys(this.data).filter(k => Array.isArray(this.data[k]) && !skip[k] && this.data[k].length).map(k => {
+        const head = [...new Set(this.data[k].flatMap(r => Object.keys(r)))].filter(h => h !== 'Password_Hash' && h !== '_o');
+        return { name: SHEET_LABELS[k] || k, head, rows: this.data[k].map(r => head.map(h => { const v = r[h]; return v && typeof v === 'object' ? JSON.stringify(v) : (v === undefined || v === null ? '' : v); })) };
+      });
+      return this.exportExcel('all-data', sheets, 'كل البيانات');
+    },
     download(blob, name) {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob); a.download = name;

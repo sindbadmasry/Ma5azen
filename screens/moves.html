@@ -1,11 +1,12 @@
     <!-- ===================== الحركات ===================== -->
     <div x-show="currentTab === 'moves'" class="space-y-4">
-      <div x-show="canWrite" class="toolbar">
-        <button @click="openTxModal('شراء')" class="tbtn tbtn-ok">+ شراء</button>
-        <button @click="openTxModal('بيع')" class="tbtn tbtn-pri">+ بيع</button>
-        <button @click="openSortModal()" class="tbtn"><i class="fa-solid fa-filter text-teal-600"></i>+ فرز</button>
-        <button @click="openMoveModal('نقل')" class="tbtn"><i class="fa-solid fa-dolly text-violet-600"></i>+ نقل</button>
-        <button @click="openMoveModal('هالك')" class="tbtn"><i class="fa-solid fa-dumpster-fire text-rose-600"></i>+ هالك</button>
+      <div class="toolbar">
+        <button x-show="canWrite" @click="openTxModal('شراء')" class="tbtn tbtn-ok">+ شراء</button>
+        <button x-show="canWrite" @click="openTxModal('بيع')" class="tbtn tbtn-pri">+ بيع</button>
+        <button x-show="canWrite" @click="openSortModal()" class="tbtn"><i class="fa-solid fa-filter text-teal-600"></i>+ فرز</button>
+        <button x-show="canWrite" @click="openMoveModal('نقل')" class="tbtn"><i class="fa-solid fa-dolly text-violet-600"></i>+ نقل</button>
+        <button x-show="canWrite" @click="openMoveModal('هالك')" class="tbtn"><i class="fa-solid fa-dumpster-fire text-rose-600"></i>+ هالك</button>
+        <button @click="exportMoves()" class="tbtn" title="تصدير الحركات المعروضة"><i class="fa-solid fa-file-excel text-emerald-700"></i> Excel</button>
       </div>
       <div class="panel p-3 space-y-2">
         <input type="text" x-model="txSearch" placeholder="بحث بالاسم أو الصنف أو الملاحظات..." class="inp text-sm">

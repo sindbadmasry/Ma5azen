@@ -7,7 +7,7 @@
  * الخدمات الخارجية (التخزين، التشفير، الملفات) يوفرها المحرك عبر الكائن HOST.
  */
 
-const SCHEMA_VERSION = '7';
+const SCHEMA_VERSION = '8';
 
 const SHEETS = {
   Warehouses:    ['ID', 'Name', 'Location', 'Cashbox_ID', 'Notes', 'Created_At'],
@@ -20,6 +20,8 @@ const SHEETS = {
   Expenses:      ['ID', 'Date', 'Description', 'Amount', 'Notes', 'User', 'Cashbox_ID', 'Advance_Holder', 'Warehouse_ID', 'Category', 'Edited_By', 'Edited_At', 'Partner_ID', 'Ref_ID', 'Party', 'Credit', 'In_Cost', 'Rate_Mode', 'Rate'],
   Advances:      ['ID', 'Date', 'Holder', 'Type', 'Cashbox_ID', 'Amount', 'Notes', 'User', 'Edited_By', 'Edited_At'],
   CashTransfers: ['ID', 'Date', 'From_Cashbox', 'To_Cashbox', 'Amount', 'Notes', 'User', 'Edited_By', 'Edited_At'],
+  // تحويل بين حسابين (مثلاً عميل يدفع لمورد عنا): المحوِّل له، والمحوَّل إليه عليه، بدون أثر على الخزائن
+  PartyTransfers: ['ID', 'Date', 'From_Party', 'To_Party', 'Amount', 'Notes', 'User', 'Edited_By', 'Edited_At'],
   Workers:       ['ID', 'Name', 'Job', 'Warehouse_ID', 'Phone', 'Pay_Type', 'Rate', 'Active', 'Opening_Balance', 'Notes', 'Created_At'],
   WorkerTx:      ['ID', 'Date', 'Worker_ID', 'Type', 'Period', 'Days', 'Gross', 'Amount', 'Cashbox_ID', 'Advance_Holder', 'Warehouse_ID', 'Notes', 'User', 'Edited_By', 'Edited_At'],
   Attendance:    ['ID', 'Date', 'Worker_ID', 'Status', 'User'],
@@ -36,7 +38,7 @@ const SHEETS = {
 };
 
 /** الجداول التي تحتوي عمليات بتاريخ (تُمسح عند إقفال الفترة) */
-const PERIOD_SHEETS = ['Transactions', 'StockMoves', 'Payments', 'Expenses', 'Advances', 'CashTransfers', 'WorkerTx', 'Attendance', 'Sorts', 'PartnerTx'];
+const PERIOD_SHEETS = ['Transactions', 'StockMoves', 'Payments', 'Expenses', 'Advances', 'CashTransfers', 'WorkerTx', 'Attendance', 'Sorts', 'PartnerTx', 'PartyTransfers'];
 const DATE_COLS = ['Date', 'Created_At', 'Edited_At', 'Closed_At', 'Cutoff', 'Period_From', 'Period_To'];
 const READ_ACTIONS = ['ping', 'login', 'getAllData', 'exportAll', 'requestCode', 'getAudit'];
 const TOKEN_DAYS = 30;
@@ -111,6 +113,8 @@ function handle(req) {
       deleteExpense:      admin(() => { notLinked_(data.id); return deleteById_('Expenses', data.id, user); }),
       saveCashTransfer:   addOrAdminEdit(() => saveCashTransfer_(data, user)),
       deleteCashTransfer: admin(() => deleteById_('CashTransfers', data.id, user)),
+      savePartyTransfer:  addOrAdminEdit(() => savePartyTransfer_(data, user)),
+      deletePartyTransfer: admin(() => deleteById_('PartyTransfers', data.id, user)),
       saveAdvance:        addOrAdminEdit(() => { if (data.Type === 'صرف') requireAdmin_(user); return saveAdvance_(data, user); }),
       deleteAdvance:      admin(() => deleteById_('Advances', data.id, user)),
       // العمال والرواتب والحضور
@@ -533,6 +537,7 @@ function getAllData_(user) {
   result.Expenses = strip_(readSheet_('Expenses').filter(mine));
   result.Advances = strip_(readSheet_('Advances').filter(a => String(a.User) === user.username || String(a.Holder) === user.username));
   result.CashTransfers = strip_(readSheet_('CashTransfers').filter(mine));
+  result.PartyTransfers = strip_(readSheet_('PartyTransfers').filter(mine));
   result.Workers = strip_(workers, ['Rate', 'Opening_Balance']);
   result.WorkerTx = strip_(readSheet_('WorkerTx').filter(mine), ['Gross']);
   result.Attendance = strip_(readSheet_('Attendance').filter(a => workerIds.indexOf(String(a.Worker_ID)) >= 0));
@@ -1248,6 +1253,15 @@ function saveExpense_(data, user) {
   return upsert_('Expenses', data, { Date: dateOf_(data.Date), Category: category, Description: desc || category, Amount: amount, Notes: clean_(data.Notes), Cashbox_ID: money.Cashbox_ID, Advance_Holder: money.Advance_Holder, Partner_ID: money.Partner_ID, Warehouse_ID: whId }, 'EXP', user);
 }
 
+function savePartyTransfer_(data, user) {
+  const from = clean_(data.From_Party), to = clean_(data.To_Party);
+  const amount = round_(num_(data.Amount), 2);
+  if (!from || !to) throw new Error('اختر الحسابين');
+  if (from === to) throw new Error('اختر حسابين مختلفين');
+  if (amount <= 0) throw new Error('أدخل المبلغ');
+  return upsert_('PartyTransfers', data, { Date: dateOf_(data.Date), From_Party: from, To_Party: to, Amount: amount, Notes: clean_(data.Notes) }, 'PT', user);
+}
+
 function saveCashTransfer_(data, user) {
   const from = clean_(data.From_Cashbox), to = clean_(data.To_Cashbox);
   const amount = round_(num_(data.Amount), 2);
@@ -1389,7 +1403,11 @@ function saveParty_(data) {
   if (all.some(p => clean_(p.Name) === name && (!existing || p.ID !== existing.ID))) throw new Error('الاسم موجود بالفعل');
   const obj = { Name: name, Phone: clean_(data.Phone), Kind: clean_(data.Kind) || 'عميل', Notes: clean_(data.Notes) };
   if (existing) {
-    if (clean_(existing.Name) !== name) renameColumnValue_(['Transactions', 'Payments'], 'Party', clean_(existing.Name), name);
+    if (clean_(existing.Name) !== name) {
+      renameColumnValue_(['Transactions', 'Payments', 'Expenses'], 'Party', clean_(existing.Name), name);
+      renameColumnValue_(['PartyTransfers'], 'From_Party', clean_(existing.Name), name);
+      renameColumnValue_(['PartyTransfers'], 'To_Party', clean_(existing.Name), name);
+    }
     updateRow_('Parties', existing._row, obj);
     return { success: true };
   }
@@ -1691,6 +1709,12 @@ function closePeriod_(data, user) {
     if (clean_(p.Partner_ID)) { if (p.Type === 'قبض') S.partners.collected += a; else S.partners.paidForCompany += a; }
     if (p.Type === 'قبض') { inn(p, a); add(partyD, p.Party, -a); S.payments.receiptsCount++; S.payments.receipts += a; }
     else { out(p, a); add(partyD, p.Party, a); S.payments.paymentsCount++; S.payments.payments += a; }
+  });
+  (old.PartyTransfers || []).forEach(t => {
+    seen(t.Date);
+    const a = num_(t.Amount);
+    add(partyD, t.From_Party, -a);
+    add(partyD, t.To_Party, a);
   });
   old.Expenses.forEach(e => {
     seen(e.Date);

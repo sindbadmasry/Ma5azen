@@ -22,7 +22,8 @@ window.KhordaParts.push(() => ({
         { label: 'مصروف', icon: 'fa-solid fa-receipt', run: () => this.openExpenseModal() },
         { label: 'نقل بين المخازن', icon: 'fa-solid fa-dolly', run: () => this.openMoveModal('نقل') },
         { label: 'هالك', icon: 'fa-solid fa-dumpster-fire', run: () => this.openMoveModal('هالك') },
-        { label: 'تحويل نقدية', icon: 'fa-solid fa-money-bill-transfer', run: () => this.openCashTransferModal() }
+        { label: 'تحويل نقدية', icon: 'fa-solid fa-money-bill-transfer', run: () => this.openCashTransferModal() },
+        { label: 'تحويل بين حسابين', icon: 'fa-solid fa-right-left', run: () => this.openPartyTransfer() }
       ];
     },
     /* ---------- استهلاك Firebase (خطة Spark المجانية) ---------- */

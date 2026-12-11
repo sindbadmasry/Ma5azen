@@ -51,6 +51,13 @@
         <button @click="openAudit()" class="w-full py-3 bg-slate-100 text-slate-700 rounded-2xl font-black text-sm"><i class="fa-solid fa-clock-rotate-left ml-1"></i> سجل التعديلات والحذف</button>
       </div>
 
+      <!-- تصدير Excel -->
+      <div x-show="seeAll" class="bg-white p-5 rounded-3xl shadow-sm space-y-3">
+        <p class="font-black"><i class="fa-solid fa-file-excel ml-1 text-emerald-700"></i> تصدير Excel</p>
+        <p class="text-[11px] font-bold text-slate-500">ملف Excel فيه كل الجداول (الفواتير، السندات، المصروفات، العملاء...) كل جدول في ورقة. ولتصدير جدول معيّن استخدم زر Excel في شاشته (الحركات، المخازن، الحسابات، كشف الحساب).</p>
+        <button @click="exportAllExcel()" class="w-full py-3 bg-emerald-700 text-white rounded-2xl font-black text-sm"><i class="fa-solid fa-file-excel ml-1"></i> تصدير كل البيانات</button>
+      </div>
+
       <!-- النسخ الاحتياطي -->
       <div x-show="isAdmin" class="bg-white p-5 rounded-3xl shadow-sm space-y-3">
         <p class="font-black"><i class="fa-solid fa-shield-halved ml-1 text-amber-600"></i> النسخ الاحتياطي والإقفال</p>

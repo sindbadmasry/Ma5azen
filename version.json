@@ -1,5 +1,5 @@
 {
-  "version": "6.3.0",
+  "version": "6.4.0",
   "apk": "https://github.com/sindbadmasry/Ma5azen/releases/latest/download/khorda.apk",
-  "notes": "صلاحية جديدة «مراقب»: يرى كل الحسابات والتقارير والأرباح بدون أي تعديل"
+  "notes": "تحويل بين حسابين (عميل يدفع لمورد عنّا) وتصدير Excel للحركات والمخزون والحسابات وكشوف الحساب وكل البيانات"
 }

@@ -8,6 +8,7 @@
         <button x-show="isAdmin" @click="openPriceBoard()" class="tbtn tbtn-pri"><i class="fa-solid fa-tags"></i> لوحة أسعار اليوم</button>
         <button @click="printStockCount()" class="tbtn"><i class="fa-solid fa-print text-slate-600"></i> طباعة كشف الجرد</button>
         <button @click="asPdf(() => printStockCount())" class="tbtn"><i class="fa-solid fa-file-pdf text-rose-600"></i> كشف الجرد PDF</button>
+        <button @click="exportStock()" class="tbtn" title="تصدير المخزون"><i class="fa-solid fa-file-excel text-emerald-700"></i> Excel</button>
       </div>
       <div class="panel p-3 space-y-2">
       <div class="flex gap-2 overflow-x-auto custom-scrollbar pb-1">
