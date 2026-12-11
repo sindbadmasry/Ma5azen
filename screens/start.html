@@ -25,7 +25,7 @@
       <h2 class="text-2xl font-black text-slate-800" x-text="company ? company.name : ''"></h2>
       <p class="text-[11px] font-black mt-1" :class="isOffline ? 'text-slate-500' : 'text-emerald-700'" x-text="isOffline ? 'وضع تجريبي — على هذا الجهاز' : 'أونلاين — تحديث لحظي'"></p>
     </div>
-    <div x-show="updateInfo" class="mb-4 p-3 bg-sky-50 rounded-2xl text-xs font-black text-sky-800 flex justify-between items-center"><span x-text="'تحديث جديد متاح: ' + (updateInfo ? updateInfo.version : '')"></span><button @click="openUpdate()" class="mini bg-white">تنزيل</button></div>
+    <div x-show="updateInfo" class="mb-4 p-3 bg-sky-50 rounded-2xl text-xs font-black text-sky-800 flex justify-between items-center"><span x-text="'تحديث جديد متاح: ' + (updateInfo ? updateInfo.version : '')"></span><button @click="openUpdate()" class="mini bg-white" x-text="isNative ? 'تنزيل' : 'تحديث الآن'"></button></div>
     <div class="space-y-4">
       <input type="text" x-model="loginForm.username" placeholder="اسم المستخدم" class="inp p-5 text-center">
       <input type="password" x-model="loginForm.password" @keyup.enter="login()" placeholder="كلمة المرور" class="inp p-5 text-center">

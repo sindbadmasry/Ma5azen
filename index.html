@@ -128,7 +128,7 @@
     <div class="alerts">
       <div x-show="updateInfo" x-cloak class="alert alert-info">
         <span><i class="fa-solid fa-circle-arrow-up ml-1"></i><span x-text="'تحديث جديد للتطبيق متاح: ' + (updateInfo ? updateInfo.version : '')"></span></span>
-        <button @click="openUpdate()" class="mini bg-white">تنزيل التحديث</button>
+        <button @click="openUpdate()" class="mini bg-white" x-text="isNative ? 'تنزيل التحديث' : 'تحديث الآن'"></button>
       </div>
       <div x-show="usageWarn" x-cloak class="alert alert-err">
         <span><i class="fa-solid fa-gauge-high ml-1"></i><span x-text="usageWarn"></span></span>

@@ -162,17 +162,26 @@ window.KhordaParts.push(() => ({
       catch (e) { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch (x) {} t.remove(); }
       this.notify(msg || 'تم النسخ');
     },
-    /* ---------- تحديثات التطبيق (APK) ---------- */
+    /* ---------- تحديثات التطبيق ---------- */
     async checkUpdate() {
-      if (!this.isNative) return;
+      if (location.protocol !== 'http:' && location.protocol !== 'https:' && !this.isNative) return;
       try {
-        const r = await fetch(APP_URL + 'version.json?t=' + Date.now(), { cache: 'no-store' });
+        const r = await fetch((this.isNative ? APP_URL : '') + 'version.json?t=' + Date.now(), { cache: 'no-store' });
         const v = await r.json();
         const newer = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
         if (v && v.version && newer(v.version, APP_VERSION)) this.updateInfo = v;
       } catch (e) {}
     },
-    openUpdate() { window.open(this.updateInfo && this.updateInfo.apk || 'https://github.com/sindbadmasry/Ma5azen/releases/latest/download/khorda.apk', '_system'); },
+    openUpdate() {
+      if (!this.isNative) return this.reloadApp();
+      window.open(this.updateInfo && this.updateInfo.apk || 'https://github.com/sindbadmasry/Ma5azen/releases/latest/download/khorda.apk', '_system');
+    },
+    /** تحديث نسخة الويب: مسح الكاش وتحديث الـ Service Worker ثم إعادة التحميل */
+    async reloadApp() {
+      try { const keys = await caches.keys(); await Promise.all(keys.map(k => caches.delete(k))); } catch (e) {}
+      try { const regs = await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map(r => r.update().catch(() => {}))); } catch (e) {}
+      location.reload();
+    },
 
     /* ---------- ملفات الجهاز (داخل تطبيق الأندرويد) ---------- */
     get fsPlugin() { return window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.Filesystem; },

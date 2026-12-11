@@ -2,7 +2,7 @@ const COMPANIES_KEY = 'khorda_companies', CURRENT_KEY = 'khorda_current';
 // رابط التطبيق على الويب (للدعوات وفحص التحديثات): من الإعدادات، أو الموقع المفتوح منه الآن، أو GitHub Pages
 const APP_URL = (window.KHORDA_CONFIG && KHORDA_CONFIG.appUrl) ||
   (location.protocol === 'https:' && !/^(localhost|127\.)/.test(location.hostname) ? location.origin + location.pathname.replace(/[^/]*$/, '') : 'https://sindbadmasry.github.io/Ma5azen/');
-const APP_VERSION = '6.7.1';
+const APP_VERSION = '6.7.2';
 const SESSION_KEY = 'scrap_session';
 const XLSX_URL = 'vendor/xlsx.full.min.js';
 const SHEET_LABELS = {
@@ -152,6 +152,8 @@ function scrapApp() {
       // شركة واحدة: لو فيه بقايا شركات قديمة على الجهاز (أوفلاين أو أكثر من شركة) نتجاهلها ونعتمد على شركة المشروع
       this.initCompany();
       this.checkUpdate();
+      // التطبيق المثبت بيفضل مفتوح فترات طويلة: نشيك على التحديث كل ما يرجع للشاشة
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') this.checkUpdate(); });
     },
   };
   for (const part of window.KhordaParts) Object.defineProperties(app, Object.getOwnPropertyDescriptors(part()));

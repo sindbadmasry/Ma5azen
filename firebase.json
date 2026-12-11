@@ -5,7 +5,7 @@
     "predeploy": ["node tools/build-www.js"],
     "ignore": ["firebase.json", "**/.*"],
     "headers": [
-      { "source": "**/@(sw.js|version.json|index.html|config.js)", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
+      { "source": "**/*.@(js|html|css|json)", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
     ]
   },
   "emulators": {
