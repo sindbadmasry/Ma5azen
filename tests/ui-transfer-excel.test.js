@@ -69,5 +69,18 @@ eq('no password hashes',JSON.stringify(r.book.o).includes('Password_Hash'),false
 // حذف التحويل (مدير)
 await app(async x=>{await x.run('deletePartyTransfer',{id:x.data.PartyTransfers[0].ID});});await p.waitForTimeout(400);
 eq('deleted → balances back',await app(x=>[x.partyBalance('مصنع'),x.partyBalance('سيد')]),[1200,-2000]);
+// الفرز: شيت في Excel + القيمة التلقائية في النموذج
+await app(async x=>{const mx=(await x.callApi('saveMaterial',{Name:'خلطة',Unit:'كجم',Buy_Price:10,Sell_Price:12})).id,fe=(await x.callApi('saveMaterial',{Name:'حديد',Unit:'كجم',Buy_Price:0,Sell_Price:0})).id;
+  await x.callApi('saveInvoice',{Type:'شراء',Party:'سيد',Paid:0,lines:[{Material_ID:mx,Qty:100,Unit_Price:10}]});
+  await x.callApi('saveSort',{Material_ID:mx,Qty:50,outputs:[{Material_ID:fe,Qty:40,Value:600}]});await x.fetchData();
+  x.openSortModal();x.sortForm.Material_ID=mx;x.sortForm.Qty=10;x.sortForm.outputs[0].Material_ID=fe;x.sortForm.outputs[0].Qty=8;});
+await p.waitForTimeout(150);
+eq('auto value hint (last price 15)',await app(x=>[x.sortValueHint(0),x.sortOutValue,x.sortInputCost]),['تلقائي: 120 (آخر سعر)',120,100]);
+await app(x=>{x.sortModal.show=false;x.go('moves');x.txFilter='sort'});await p.waitForTimeout(150);
+r=await readX(()=>p.locator('main .toolbar:visible button:has-text("Excel")').click());
+eq('sort sheets',Object.keys(r.book.o),['الفرز','نواتج الفرز']);
+eq('sort row',r.book.o['الفرز'].slice(4).map(x=>[x[2],x[3],x[5],x[6],x[7],x[8],x[9],x[10]]),[['خلطة',50,'حديد 40',10,80,500,600,100]]);
+eq('sort output row',r.book.o['نواتج الفرز'].slice(4).map(x=>[x[3],x[4],x[6],x[7]]),[['حديد',40,600,15]]);
+await app(x=>{x.txFilter='all'});
 eq('no errors',errs,[]);
 console.log(ok+' ok, '+fail+' failed');await b.close();srv.close();process.exit(fail?1:0);})().catch(e=>{console.error(e);process.exit(1)});

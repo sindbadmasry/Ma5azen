@@ -42,7 +42,32 @@ window.KhordaParts.push(() => ({
     get sortAutoWaste() { return Math.round((this.num(this.sortForm.Qty) - this.sortOutQty) * 1000) / 1000; },
     get sortWaste() { return this.sortForm.Waste_Qty === '' ? Math.max(this.sortAutoWaste, 0) : this.num(this.sortForm.Waste_Qty); },
     get sortInputCost() { return this.round(this.num(this.sortForm.Qty) * this.matAvg(this.sortForm.Material_ID)); },
-    get sortOutValue() { return this.round(this.sortForm.outputs.reduce((s, o) => s + this.num(o.Value), 0)); },
+    // آخر سعر وحدة مسجل لكل صنف ناتج (نفس منطق السيرفر للأسطر الفارغة)
+    get sortLastPrice() {
+      return memo('sortLast', this.data.Sorts, () => {
+        const m = {};
+        (this.data.Sorts || []).forEach(r => {
+          if (r.Role !== 'ناتج' || this.num(r.Qty) <= 0 || this.num(r.Value) <= 0) return;
+          const t = new Date(r.Date).getTime() || 0, p = m[r.Material_ID];
+          if (!p || t >= p.t) m[r.Material_ID] = { t, price: this.num(r.Value) / this.num(r.Qty) };
+        });
+        return m;
+      });
+    },
+    get sortLineValues() {
+      const f = this.sortForm, outs = f.outputs || [], last = this.sortLastPrice;
+      const isAuto = o => o.Value === '' || o.Value === null || o.Value === undefined;
+      const vals = outs.map(o => !isAuto(o) ? this.num(o.Value) : last[o.Material_ID] ? this.round(this.num(o.Qty) * last[o.Material_ID].price) : null);
+      const rest = Math.max(this.sortInputCost - vals.reduce((s, v) => s + (v || 0), 0), 0);
+      const autoQty = outs.reduce((s, o, i) => s + (vals[i] === null ? this.num(o.Qty) : 0), 0);
+      return vals.map((v, i) => v !== null ? v : autoQty ? this.round(rest * this.num(outs[i].Qty) / autoQty) : 0);
+    },
+    sortValueHint(i) {
+      const o = this.sortForm.outputs[i];
+      if (!o || !o.Material_ID || !this.num(o.Qty)) return 'تلقائي';
+      return 'تلقائي: ' + this.fmt(this.sortLineValues[i]) + (this.sortLastPrice[o.Material_ID] ? ' (آخر سعر)' : ' (بالتكلفة)');
+    },
+    get sortOutValue() { return this.round(this.sortLineValues.reduce((s, v) => s + v, 0)); },
     async saveSort() {
       const f = this.sortForm;
       if (!f.Material_ID) return this.notify('اختر الخام المراد فرزه', 'error');

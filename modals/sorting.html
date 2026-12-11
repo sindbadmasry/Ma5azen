@@ -37,7 +37,7 @@
           </div>
           <div class="grid gap-2" :class="isAdmin ? 'grid-cols-2' : 'grid-cols-1'">
             <div><label class="lbl" x-text="'الكمية (' + (unitOf(o.Material_ID) || 'وحدة') + ')'"></label><input type="number" step="any" x-model="o.Qty" class="inp"></div>
-            <div x-show="isAdmin"><label class="lbl">القيمة الإجمالية (ج)</label><input type="number" step="any" x-model="o.Value" class="inp"></div>
+            <div x-show="isAdmin"><label class="lbl">القيمة الإجمالية (ج)</label><input type="number" step="any" x-model="o.Value" class="inp" :placeholder="sortValueHint(i)"></div>
           </div>
         </div>
       </template>

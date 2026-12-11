@@ -100,6 +100,17 @@ window.KhordaParts.push(() => ({
         const pts = (this.data.PartyTransfers || []).filter(t => this.inRange(t.Date) && this.matchText(this.txSearch.trim().toLowerCase(), t.From_Party, t.To_Party, t.Notes)).sort(this.byDateDesc);
         if (pts.length) sheets.push({ name: 'تحويلات بين الحسابات', head: ['التاريخ', 'من حساب (له)', 'إلى حساب (عليه)', 'المبلغ', 'ملاحظات', 'المستخدم'], rows: pts.map(t => [this.xd(t.Date), t.From_Party, t.To_Party, this.xn(t.Amount), t.Notes || '', t.User || '']) });
       }
+      if (f === 'all' || f === 'sort') {
+        const srt = this.filteredSorts, money = this.seeAll;
+        if (srt.length || f === 'sort') {
+          sheets.push({ name: 'الفرز', head: ['التاريخ', 'المخزن', 'الخام', 'كمية الخام', 'الوحدة', 'النواتج', 'الهالك', 'نسبة التصافي %'].concat(money ? ['تكلفة الخام', 'قيمة النواتج', 'ربح / خسارة'] : [], ['ملاحظات', 'المستخدم']),
+            rows: srt.map(b => [this.xd(b.Date), this.whName(b.Warehouse_ID), b.raw.Material_Name, this.xn(b.raw.Qty), this.unitOf(b.raw.Material_ID), b.outputs.map(o => o.Material_Name + ' ' + this.fmt(o.Qty)).join('، '), this.xn(b.wasteQty), this.sortYield(b)]
+              .concat(money ? [this.xn(b.inputCost), this.xn(b.outputValue), this.xn(b.gain)] : [], [b.Notes || '', b.User || ''])) });
+          const lines = [];
+          srt.forEach(b => b.outputs.forEach(o => lines.push([this.xd(b.Date), this.whName(b.Warehouse_ID), b.raw.Material_Name, o.Material_Name, this.xn(o.Qty), this.unitOf(o.Material_ID)].concat(money ? [this.xn(o.Value), this.num(o.Qty) ? this.xn(this.num(o.Value) / this.num(o.Qty)) : 0] : []))));
+          sheets.push({ name: 'نواتج الفرز', head: ['التاريخ', 'المخزن', 'الخام', 'الصنف الناتج', 'الكمية', 'الوحدة'].concat(money ? ['القيمة', 'سعر الوحدة'] : []), rows: lines });
+        }
+      }
       if (!sheets.length) return this.notify('لا توجد بيانات للتصدير', 'error');
       return this.exportExcel('moves', sheets, 'الحركات' + (this.filter.from ? ' من ' + this.fmtDate(this.filter.from) : '') + (this.filter.to ? ' إلى ' + this.fmtDate(this.filter.to) : ''));
     },

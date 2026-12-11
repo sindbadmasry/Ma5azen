@@ -1096,9 +1096,10 @@ function createSort_(data, user, opts) {
     if (mat.ID === raw.ID) throw new Error('الناتج لا يكون نفس الخام');
     const q = round_(num_(o.Qty));
     if (q <= 0) throw new Error('الكمية في سطر الناتج ' + (i + 1) + ' (' + mat.Name + ') يجب أن تكون أكبر من صفر');
-    const v = round_(num_(o.Value), 2);
+    const auto = o.Value === '' || o.Value === undefined || o.Value === null;
+    const v = auto ? 0 : round_(num_(o.Value), 2);
     if (v < 0) throw new Error('القيمة غير صالحة في سطر الناتج ' + (i + 1));
-    return { mat: mat, qty: q, value: v };
+    return { mat: mat, qty: q, value: v, auto: auto };
   });
   if (!outs.length) throw new Error('أضف صنفاً ناتجاً واحداً على الأقل');
   const sameUnit = outs.filter(o => clean_(o.mat.Unit) === clean_(raw.Unit)).reduce((s, o) => s + o.qty, 0);
@@ -1108,6 +1109,22 @@ function createSort_(data, user, opts) {
   if (waste < 0) throw new Error('كمية الهالك غير صالحة');
 
   const avg = num_(raw.Avg_Cost) || num_(raw.Buy_Price);
+  // سطر بدون قيمة (الموظف لا يرى القيم): سعر الوحدة = آخر قيمة مسجلة لنفس الصنف في فرز سابق،
+  // ولو أول مرة يظهر الصنف كناتج: باقي تكلفة الخام موزعاً بالكمية
+  const lastPrice = {};
+  readSheet_('Sorts').forEach(r => {
+    if (r.Role !== 'ناتج' || num_(r.Qty) <= 0 || num_(r.Value) <= 0) return;
+    const t = new Date(r.Date).getTime() || 0, k = String(r.Material_ID), p = lastPrice[k];
+    if (!p || t >= p.t) lastPrice[k] = { t: t, price: num_(r.Value) / num_(r.Qty) };
+  });
+  outs.forEach(o => { if (o.auto && lastPrice[o.mat.ID]) { o.value = round_(o.qty * lastPrice[o.mat.ID].price, 2); o.auto = false; } });
+  const autos = outs.filter(o => o.auto);
+  if (autos.length) {
+    const rest = Math.max(round_(qty * avg, 2) - outs.reduce((s, o) => s + o.value, 0), 0);
+    const autoQty = autos.reduce((s, o) => s + o.qty, 0);
+    let left = rest;
+    autos.forEach((o, i) => { o.value = i === autos.length - 1 ? round_(left, 2) : round_(rest * o.qty / autoQty, 2); left -= o.value; });
+  }
   const batch = opts.id || newId_('SRT');
   const date = dateOf_(data.Date);
   const notes = clean_(data.Notes);
