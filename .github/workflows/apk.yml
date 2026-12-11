@@ -18,6 +18,31 @@ jobs:
   test:
     uses: ./.github/workflows/tests.yml
 
+  # نشر الموقع وقواعد Firestore على Firebase (web.app) تلقائياً بعد نجاح الاختبارات.
+  # يحتاج secret اسمه FIREBASE_SERVICE_ACCOUNT (ملف JSON لحساب خدمة بصلاحية Firebase Admin)، ولو مش موجود الخطوة تتخطّى.
+  web:
+    needs: test
+    runs-on: ubuntu-latest
+    env:
+      SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+    steps:
+      - uses: actions/checkout@v4
+        if: env.SA != ''
+      - uses: actions/setup-node@v4
+        if: env.SA != ''
+        with:
+          node-version: 22
+      - name: Deploy to Firebase Hosting + Firestore rules
+        if: env.SA != ''
+        run: |
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          npx --yes firebase-tools@14.27.0 deploy --only hosting,firestore:rules --project ma5azen-130f3 --non-interactive
+          rm -f "$RUNNER_TEMP/sa.json"
+      - name: Skipped (no FIREBASE_SERVICE_ACCOUNT secret)
+        if: env.SA == ''
+        run: echo "::notice::أضف secret اسمه FIREBASE_SERVICE_ACCOUNT لتفعيل النشر التلقائي على web.app"
+
   apk:
     needs: test
     runs-on: ubuntu-latest

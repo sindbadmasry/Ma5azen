@@ -53,6 +53,17 @@ firebase deploy --only hosting
 
 الرابط يكون `https://<project-id>.web.app`. روابط دعوة الموظفين تُبنى تلقائياً من الموقع المفتوح منه التطبيق، ولو عايزها ثابتة اكتب الرابط في `appUrl` داخل `config.js`. نطاقا `web.app` و`firebaseapp.com` مسموحان تلقائياً في Authentication.
 
+### النشر التلقائي من GitHub
+
+كل push على `main` بيشغّل الاختبارات، ولو نجحت بيرفع الموقع وقواعد Firestore على `ma5azen-130f3.web.app` لوحده (job اسمه `web` في `.github/workflows/apk.yml`). محتاج مرة واحدة:
+
+1. افتح Google Cloud Console للمشروع ← **IAM & Admin ← Service Accounts ← Create service account**، سمّيه `github-deploy`.
+2. اديله صلاحية **Firebase Admin** ← Done.
+3. افتحه ← **Keys ← Add key ← Create new key ← JSON**، هينزل ملف.
+4. في GitHub: ريبو Ma5azen ← **Settings ← Secrets and variables ← Actions ← New repository secret**، الاسم `FIREBASE_SERVICE_ACCOUNT` والقيمة محتوى ملف الـ JSON كله. بعدها امسح الملف من جهازك.
+
+لو الـ secret مش موجود، خطوة النشر بتتخطّى من غير ما توقف بناء الـ APK.
+
 ## حدود الخطة المجانية (Spark)
 
 | | الحد | في التطبيق |
