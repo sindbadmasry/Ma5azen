@@ -173,6 +173,25 @@
       }, () => {}));
       return d;
     }
+    /** زرار التحديث: قراءة كل البيانات من السيرفر مباشرة (مش من الذاكرة)، وإعادة تشغيل الاستماع لو كان واقف */
+    async pull() {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      const [snap, mem] = await Promise.all([this.store.get({ source: 'server' }), this.coRef.collection('members').get({ source: 'server' })]);
+      const buckets = {};
+      let meta = null;
+      snap.docs.forEach(doc => {
+        if (doc.id === '_meta') { meta = doc.data(); return; }
+        const x = doc.data(); let rows = {};
+        try { rows = JSON.parse(x.d || '{}'); } catch (e) { /* */ }
+        buckets[doc.id] = { s: x.s, v: x.v, rows, size: utf8(x.d || '') };
+      });
+      this.buckets = buckets;
+      if (meta) { this.meta = meta; this.counter = Number(meta.counter) || 0; } else if (this.counter < 0) this.counter = 0;
+      this.members = {};
+      mem.docs.forEach(x => { this.members[x.id] = x.data(); });
+      if (this.listenError) { this.listenError = null; await this.start(); await this.synced; }
+      this.waiters.splice(0).forEach(w => w());
+    }
     stop() { this.unsubs.forEach(f => { try { f(); } catch (e) { /* */ } }); this.unsubs = []; }
     notify(own) {
       this.waiters.splice(0).forEach(w => w());
@@ -369,6 +388,7 @@
       if (!this.me) return { success: false, authError: true, error: 'هذا الحساب موقوف أو محذوف' };
       if (USER_ACTIONS[action]) return this.userAction(action, data);
       await this.synced;
+      if (body.fresh) await this.pull();
       if (this.listenError && this.counter < 0) return friendly(this.listenError);
       for (let attempt = 0; attempt < 5; attempt++) {
         const base = this.counter < 0 ? 0 : this.counter;

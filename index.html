@@ -105,7 +105,7 @@
           </template>
         </div>
       </div>
-      <button @click="fetchData()" class="tb-btn" title="تحديث"><i class="fa-solid fa-rotate" :class="loading ? 'animate-spin' : ''"></i></button>
+      <button @click="fetchData(true)" class="tb-btn" title="تحديث"><i class="fa-solid fa-rotate" :class="loading ? 'animate-spin' : ''"></i></button>
       <button @click="go('settings')" :class="currentTab === 'settings' ? 'on' : ''" class="tb-btn" title="الإعدادات"><i class="fa-solid fa-gear"></i></button>
       <button @click="logout()" class="tb-btn hidden lg:inline-flex" title="خروج"><i class="fa-solid fa-arrow-right-from-bracket"></i></button>
     </header>

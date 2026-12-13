@@ -37,7 +37,7 @@ window.KhordaParts.push(() => ({
       if (!url && this.isCloud) {
         if (!this.cloudReady) return { success: false, error: 'إعدادات Firebase غير موجودة على هذا الجهاز. افتح رابط الدعوة مرة أخرى' };
         try {
-          const res = await this.cloudEngine().request({ action, data, token: this.token, ref: opts.ref || '', withData: !!opts.withData });
+          const res = await this.cloudEngine().request({ action, data, token: this.token, ref: opts.ref || '', withData: !!opts.withData, fresh: !!opts.fresh });
           this.online = !(res && res.offline);
           if (res && res.authError) { this.notify(res.error, 'error'); this.logout(); }
           return res;
@@ -125,11 +125,13 @@ window.KhordaParts.push(() => ({
       this.data = EMPTY_DATA();
       this.storageRemove(this.ck(CACHE_KEY));
     },
-    async fetchData() {
+    /* fresh: زرار التحديث — يقرأ من السيرفر مباشرة بدل نسخة الذاكرة */
+    async fetchData(fresh) {
+      if (fresh && this.loading) return;
       this.loading = true;
-      const res = await this.callApi('getAllData');
+      const res = await this.callApi('getAllData', {}, null, { fresh: !!fresh });
       this.loading = false;
-      if (res && res.success) this.applyData(res);
+      if (res && res.success) { this.applyData(res); if (fresh) this.notify('تم تحديث البيانات'); }
       else if (res && res.offline) this.notify('لا يوجد اتصال — يتم عرض آخر بيانات محفوظة', 'error');
       else if (res && !res.authError && res.error !== 'no url') this.notify(res.error || 'تعذر تحميل البيانات', 'error');
     },

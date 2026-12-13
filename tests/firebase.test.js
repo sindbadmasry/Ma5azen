@@ -51,6 +51,16 @@ await Bp.waitForTimeout(2500);console.log('BT',await Bp.app(x=>[x.toast.message,
 console.log('CC',JSON.stringify(x2)); eq('concurrent both ok',[x1.success,x2.success],[true,true]);
  await sleep(1500);
  eq('A sees 3 materials',await A.app(x=>{return x.callApi('getAllData').then(r=>r.Materials.map(m=>m.Name).sort())}),['ألومنيوم','حديد','نحاس'].sort());
+ // refresh button: a dead listener must not leave stale data
+ await A.app(x=>{const e=x.cloudEngine();e.stop();e.listenError={code:'unavailable'};});
+ await Bp.api('saveInvoice',{Type:'بيع',Party:'مصنع',lines:[{Material_ID:cu,Qty:10,Unit_Price:350}]});
+ await sleep(1500);
+ eq('A stale before refresh',await A.app((x,m)=>x.stockIn(m,'WH-MAIN'),cu),70);
+ await A.click('button[title="تحديث"]');
+ eq('A refreshed from server',await wait(()=>A.app((x,m)=>x.stockIn(m,'WH-MAIN')===60&&!x.loading,cu)),true);
+ eq('listeners restarted',await A.app(x=>[x.cloudEngine().unsubs.length,!x.cloudEngine().listenError,x.toast.message]),[3,true,'تم تحديث البيانات']);
+ await Bp.api('saveInvoice',{Type:'بيع',Party:'مصنع',lines:[{Material_ID:cu,Qty:5,Unit_Price:350}]});
+ eq('A realtime again',await wait(()=>A.app((x,m)=>x.stockIn(m,'WH-MAIN')===55,cu)),true);
  // photo
  const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
  const ph=await A.api('uploadPhoto',{data:png,name:'t'});
