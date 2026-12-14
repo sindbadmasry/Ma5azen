@@ -446,7 +446,7 @@ window.KhordaParts.push(() => ({
     partyRows(name) {
       name = String(name || '').trim(); if (!name) return [];
       const p = (this.data.Parties || []).find(x => String(x.Name).trim() === name);
-      const rows = this.openingRow(p && p.Opening_Balance, 'رصيد مُرحّل من فترة سابقة');
+      const rows = this.openingRow(p && p.Opening_Balance, 'رصيد سابق (افتتاحي)');
       this.invoices.filter(i => String(i.Party).trim() === name).forEach(i => {
         // كل الفواتير تظهر (حتى المدفوعة بالكامل): قيمة الفاتورة في عمود والمدفوع في العمود التاني
         const sale = i.Type === 'بيع', total = this.num(i.Total), paid = this.num(i.Paid);

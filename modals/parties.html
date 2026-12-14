@@ -6,6 +6,15 @@
       <div><label class="lbl">الاسم</label><input type="text" x-model="partyForm.Name" class="inp"></div>
       <div><label class="lbl">الهاتف</label><input type="tel" x-model="partyForm.Phone" class="inp"></div>
       <div><label class="lbl">النوع</label><select x-model="partyForm.Kind" class="inp"><option>مورد</option><option>عميل</option><option>مورد وعميل</option></select></div>
+      <div x-show="isAdmin">
+        <label class="lbl">رصيد افتتاحي (من قبل البرنامج)</label>
+        <div class="flex gap-2">
+          <input type="number" step="any" min="0" x-model="partyForm.OB" class="inp flex-1" id="party-ob" placeholder="0">
+          <button type="button" @click="partyForm.OB_Side = 'عليه'" class="px-3 rounded-xl text-sm font-black border-2" :class="partyForm.OB_Side === 'عليه' ? 'border-emerald-500 bg-emerald-50 text-emerald-700' : 'border-slate-100 text-slate-500'">عليه</button>
+          <button type="button" @click="partyForm.OB_Side = 'له'" class="px-3 rounded-xl text-sm font-black border-2" :class="partyForm.OB_Side === 'له' ? 'border-rose-500 bg-rose-50 text-rose-700' : 'border-slate-100 text-slate-500'">له</button>
+        </div>
+        <p class="text-[10px] font-bold text-slate-400 mt-1">«عليه» = فلوس لينا عنده ، «له» = فلوس ليه عندنا. بيظهر أول سطر في كشف حسابه. لو اعتمدت بداية رأس المال قبل كده، اعتمدها تاني بعد ما تسجل الأرصدة.</p>
+      </div>
       <div><label class="lbl">ملاحظات</label><input type="text" x-model="partyForm.Notes" class="inp"></div>
       <div class="flex gap-2">
         <button @click="partyModal.show = false" class="flex-1 py-3 bg-slate-100 rounded-2xl font-black">إلغاء</button>

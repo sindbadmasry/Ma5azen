@@ -454,12 +454,18 @@ window.KhordaParts.push(() => ({
 
     /* ---------- العملاء والموردين ---------- */
     openPartyModal(p) {
-      this.partyForm = p ? { ID: p.ID, Name: p.Name, Phone: p.Phone, Kind: p.Kind || 'عميل', Notes: p.Notes } : { ID: '', Name: '', Phone: '', Kind: 'مورد', Notes: '' };
+      const ob = p ? this.num(p.Opening_Balance) : 0;
+      this.partyForm = p ? { ID: p.ID, Name: p.Name, Phone: p.Phone, Kind: p.Kind || 'عميل', Notes: p.Notes, OB: ob ? Math.abs(ob) : '', OB_Side: ob < 0 ? 'له' : (ob > 0 ? 'عليه' : (String(p.Kind).includes('مورد') && !String(p.Kind).includes('عميل') ? 'له' : 'عليه')) }
+        : { ID: '', Name: '', Phone: '', Kind: 'مورد', Notes: '', OB: '', OB_Side: 'له' };
       this.partyModal.show = true;
     },
     async saveParty() {
-      if (!this.partyForm.Name) return this.notify('أدخل الاسم', 'error');
-      if (await this.run('saveParty', this.partyForm, 'تم الحفظ')) this.partyModal.show = false;
+      const f = this.partyForm;
+      if (!f.Name) return this.notify('أدخل الاسم', 'error');
+      if (this.num(f.OB) < 0) return this.notify('اكتب الرصيد الافتتاحي بالموجب واختار عليه أو له', 'error');
+      const data = { ID: f.ID, Name: f.Name, Phone: f.Phone, Kind: f.Kind, Notes: f.Notes };
+      if (this.isAdmin) data.Opening_Balance = this.round(this.num(f.OB) * (f.OB_Side === 'له' ? -1 : 1));
+      if (await this.run('saveParty', data, 'تم الحفظ')) this.partyModal.show = false;
     },
 
     /* ---------- الإعدادات ---------- */

@@ -19,5 +19,18 @@ await p.locator('button[title="كشف حساب"]').first().click();await p.waitF
 eq('all rows',await app(x=>x.ledgerRows.map(r=>[r.a,r.b,r.balance])),[[2000,2000,0],[1200,0,1200],[120,120,1200],[0,500,700]]);
 eq('rows visible',await p.locator('div[x-show="ledger.show"] tbody tr:visible').count(),4);
 eq('balance',await app(x=>x.partyBalance('مصنع')),700);
+// الرصيد الافتتاحي من نافذة العميل/المورد
+await p.keyboard.press('Escape');await app(x=>{x.ledger.show=false;});
+await app(x=>x.openPartyModal(x.allParties.find(q=>q.Name==='مصنع')));await p.waitForTimeout(200);
+const PM=p.locator('div[x-show="partyModal.show"]');
+await PM.locator('#party-ob').fill('300');await PM.locator('button:text-is("عليه")').click();
+await PM.locator('button:has-text("حفظ")').click();await p.waitForTimeout(500);
+eq('opening saved',await app(x=>[x.num(x.data.Parties.find(q=>q.Name==='مصنع').Opening_Balance),x.partyBalance('مصنع')]),[300,1000]);
+eq('opening first ledger row',await app(x=>{const r=x.partyRows('مصنع')[0];return [r.opening,r.a,r.desc]}),[true,300,'رصيد سابق (افتتاحي)']);
+await app(x=>x.openPartyModal(x.allParties.find(q=>q.Name==='مصنع')));await p.waitForTimeout(150);
+eq('form reloads side',await app(x=>[Number(x.partyForm.OB),x.partyForm.OB_Side]),[300,'عليه']);
+await app(x=>{x.partyForm.OB=150;x.partyForm.OB_Side='له';});await app(x=>x.saveParty());await p.waitForTimeout(400);
+eq('supplier side',await app(x=>[x.num(x.data.Parties.find(q=>q.Name==='مصنع').Opening_Balance),x.partyBalance('مصنع')]),[-150,550]);
+eq('capital still balanced',await app(x=>Math.abs(x.capital.diff)<1),true);
 eq('no errors',errs,[]);
 console.log(ok+' passed, '+fail+' failed');await b.close();process.exit(fail?1:0);})();

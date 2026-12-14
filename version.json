@@ -1,5 +1,5 @@
 {
-  "version": "6.9.0",
+  "version": "6.9.1",
   "apk": "https://github.com/sindbadmasry/Ma5azen/releases/latest/download/khorda.apk",
-  "notes": "حركة رأس المال (المتوقع مقابل الموجود فعلاً)، جرد الخزنة (عجز/زيادة)، وشطب الديون والخصومات"
+  "notes": "خانة الرصيد الافتتاحي (عليه / له) للعملاء والموردين"
 }

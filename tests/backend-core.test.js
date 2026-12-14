@@ -86,4 +86,10 @@ eq('partner balances',S.balances.partners,{'أحمد':36500,'محمود':-31800,
 eq('opening balances stored',rows('Partners').map(p=>p.Opening_Balance),[36500,-31800,45000]);
 eq('general cashbox (deposit+loan-repay)',S.balances.cashboxes['الخزنة العامة'],55000);
 eq('no distribution before close date',/تم توزيع أرباح حتى/.test(c('distributeProfit',{From:today,To:today,Profit:5}).error),true);
+// الرصيد الافتتاحي للعميل/المورد: المدير بس
+c('saveParty',{Name:'رصيد قديم',Kind:'عميل',Opening_Balance:1234});
+const ob=()=>rows('Parties').find(p=>p.Name==='رصيد قديم');
+eq('admin sets party opening',ob().Opening_Balance,1234);
+B.call('saveParty',{ID:ob().ID,Name:'رصيد قديم',Kind:'عميل',Opening_Balance:9},W);
+eq('worker cannot change opening',ob().Opening_Balance,1234);
 console.log('\n'+ok+' passed, '+fail+' failed');

@@ -141,7 +141,7 @@ function handle(req) {
       payPayroll:         admin(() => payPayroll_(data, user)),
       saveAttendance:     () => saveAttendance_(data, user),
       // العملاء والموردين
-      saveParty:          () => saveParty_(data),
+      saveParty:          () => saveParty_(data, user),
       deleteParty:        admin(() => deleteById_('Parties', data.id, user)),
       // النسخ الاحتياطي والإقفال والسجل
       exportAll:          admin(() => exportAll_()),
@@ -1555,13 +1555,18 @@ function ensureParty_(name, kind) {
   }
 }
 
-function saveParty_(data) {
+function saveParty_(data, user) {
   const name = clean_(data.Name);
   if (!name) throw new Error('أدخل الاسم');
   const all = readSheet_('Parties');
   const existing = data.ID ? all.find(p => p.ID === data.ID) : null;
   if (all.some(p => clean_(p.Name) === name && (!existing || p.ID !== existing.ID))) throw new Error('الاسم موجود بالفعل');
   const obj = { Name: name, Phone: clean_(data.Phone), Kind: clean_(data.Kind) || 'عميل', Notes: clean_(data.Notes) };
+  // الرصيد الافتتاحي (موجب = عليه لنا ، سالب = له علينا): المدير بس
+  if (user && user.role === 'admin' && data.Opening_Balance !== undefined && data.Opening_Balance !== null) {
+    obj.Opening_Balance = round_(num_(data.Opening_Balance), 2);
+    if (existing && num_(existing.Opening_Balance) !== obj.Opening_Balance) audit_(user, 'تعديل رصيد افتتاحي', 'Parties', existing.ID, { Opening_Balance: existing.Opening_Balance }, { Opening_Balance: obj.Opening_Balance });
+  }
   if (existing) {
     if (clean_(existing.Name) !== name) {
       renameColumnValue_(['Transactions', 'Payments', 'Expenses', 'WriteOffs'], 'Party', clean_(existing.Name), name);
