@@ -153,9 +153,15 @@
       this.unsubs.push(this.store.onSnapshot(snap => {
         snap.docChanges().forEach(ch => {
           const id = ch.doc.id;
-          if (id === '_meta') { this.meta = ch.doc.data(); this.counter = Number(this.meta.counter) || 0; return; }
+          if (id === '_meta') { const m = ch.doc.data(), c = Number(m.counter) || 0; if (c >= this.counter) { this.meta = m; this.counter = c; } return; }
           if (ch.type === 'removed') delete this.buckets[id];
-          else { const x = ch.doc.data(); let rows = {}; try { rows = JSON.parse(x.d || '{}'); } catch (e) { /* */ } this.buckets[id] = { s: x.s, v: x.v, rows, size: utf8(x.d || '') }; }
+          else {
+            const x = ch.doc.data(), cur = this.buckets[id];
+            // لقطة متأخرة من السيرفر ما تكتبش فوق نسخة أحدث اتحفظت من الجهاز ده
+            if (cur && Number(cur.v) > Number(x.v)) return;
+            let rows = {}; try { rows = JSON.parse(x.d || '{}'); } catch (e) { /* */ }
+            this.buckets[id] = { s: x.s, v: x.v, rows, size: utf8(x.d || '') };
+          }
         });
         if (!snap.docs.some(x => x.id === '_meta') && this.counter < 0) this.counter = 0;
         gotStore();
