@@ -7,7 +7,7 @@
  * الخدمات الخارجية (التخزين، التشفير، الملفات) يوفرها المحرك عبر الكائن HOST.
  */
 
-const SCHEMA_VERSION = '9';
+const SCHEMA_VERSION = '10';
 
 const SHEETS = {
   Warehouses:    ['ID', 'Name', 'Location', 'Cashbox_ID', 'Notes', 'Created_At'],
@@ -31,6 +31,10 @@ const SHEETS = {
   // الفرز المستمر: استخلاص نواتج من خلطة مخصصة للفرز (بسعر قائمة الاستخلاص)، ثم تصفية يدوية لكمية اتفرزت
   Extracts:      ['ID', 'Batch_ID', 'Date', 'Source_ID', 'Source_Name', 'Warehouse_ID', 'Material_ID', 'Material_Name', 'Qty', 'Price', 'Value', 'Gain', 'Settle_ID', 'Notes', 'User', 'Edited_By', 'Edited_At'],
   Settlements:   ['ID', 'Date', 'Source_ID', 'Source_Name', 'Warehouse_ID', 'Qty', 'Cost', 'Out_Qty', 'Out_Value', 'Early_Gain', 'Gain', 'Notes', 'User'],
+  // جرد الخزنة: Type = عجز / زيادة ، Amount موجب دائماً
+  CashCounts:    ['ID', 'Date', 'Cashbox_ID', 'Type', 'Amount', 'Book', 'Actual', 'Notes', 'User', 'Edited_By', 'Edited_At'],
+  // شطب وخصم: خصم مسموح / دين معدوم (يقلل اللي على العميل = خسارة) ، خصم مكتسب (يقلل اللي للمورد = مكسب)
+  WriteOffs:     ['ID', 'Date', 'Party', 'Type', 'Amount', 'Notes', 'User', 'Edited_By', 'Edited_At'],
   Partners:      ['ID', 'Name', 'Kind', 'Share', 'Phone', 'Opening_Balance', 'Notes', 'Created_At'],
   PartnerTx:     ['ID', 'Batch_ID', 'Date', 'Partner_ID', 'Type', 'Amount', 'Cashbox_ID', 'Material_ID', 'Material_Name', 'Qty', 'Warehouse_ID', 'Cost_Value', 'Period_From', 'Period_To', 'Notes', 'User', 'Edited_By', 'Edited_At'],
   Prices:        ['ID', 'Date', 'Material_ID', 'Buy_Price', 'Sell_Price', 'User'],
@@ -42,7 +46,7 @@ const SHEETS = {
 };
 
 /** الجداول التي تحتوي عمليات بتاريخ (تُمسح عند إقفال الفترة) */
-const PERIOD_SHEETS = ['Transactions', 'StockMoves', 'Payments', 'Expenses', 'Advances', 'CashTransfers', 'WorkerTx', 'Attendance', 'Sorts', 'PartnerTx', 'PartyTransfers', 'Extracts', 'Settlements'];
+const PERIOD_SHEETS = ['Transactions', 'StockMoves', 'Payments', 'Expenses', 'Advances', 'CashTransfers', 'WorkerTx', 'Attendance', 'Sorts', 'PartnerTx', 'PartyTransfers', 'Extracts', 'Settlements', 'CashCounts', 'WriteOffs'];
 const DATE_COLS = ['Date', 'Created_At', 'Edited_At', 'Closed_At', 'Cutoff', 'Period_From', 'Period_To'];
 const READ_ACTIONS = ['ping', 'login', 'getAllData', 'exportAll', 'requestCode', 'getAudit'];
 const TOKEN_DAYS = 30;
@@ -116,6 +120,11 @@ function handle(req) {
       // النقدية
       savePayment:        addOrAdminEdit(() => savePayment_(data, user)),
       deletePayment:      admin(() => deleteById_('Payments', data.id, user)),
+      saveCashCount:      admin(() => saveCashCount_(data, user)),
+      deleteCashCount:    admin(() => deleteById_('CashCounts', data.id, user)),
+      saveWriteOff:       admin(() => saveWriteOff_(data, user)),
+      deleteWriteOff:     admin(() => deleteById_('WriteOffs', data.id, user)),
+      setEquityBase:      admin(() => setEquityBase_(data, user)),
       saveExpense:        addOrAdminEdit(() => saveExpense_(data, user)),
       deleteExpense:      admin(() => { notLinked_(data.id); return deleteById_('Expenses', data.id, user); }),
       saveCashTransfer:   addOrAdminEdit(() => saveCashTransfer_(data, user)),
@@ -554,6 +563,8 @@ function getAllData_(user) {
   result.Sorts = strip_(readSheet_('Sorts').filter(r => inWh(r.Warehouse_ID)), ['Value']);
   result.Extracts = strip_(readSheet_('Extracts').filter(r => inWh(r.Warehouse_ID)), ['Price', 'Value', 'Gain']);
   result.Settlements = [];
+  result.CashCounts = strip_(readSheet_('CashCounts').filter(c => cashboxes.some(x => String(x.ID) === String(c.Cashbox_ID))), ['Book', 'Actual']);
+  result.WriteOffs = [];
   result.Partners = [];
   result.PartnerTx = [];
   result.Settings = strip_(readSheet_('Settings').filter(s => ['Shop_Name', 'Shop_Phone'].indexOf(s.Key) >= 0));
@@ -733,7 +744,11 @@ function saveMaterial_(data, user) {
   appendObj_('Materials', obj);
   logPrice_(obj.ID, obj.Buy_Price, obj.Sell_Price, user);
   const opening = num_(data.Stock);
-  if (opening) adjustStock_(obj.ID, resolveWarehouse_(data.Warehouse_ID).ID, opening);
+  if (opening) {
+    adjustStock_(obj.ID, resolveWarehouse_(data.Warehouse_ID).ID, opening);
+    // رصيد أول المدة من البضاعة: جزء من رأس المال الافتتاحي (لمراجعة حركة رأس المال)
+    saveSetting_('Opening_Stock_Value', round_(num_(settingValue_('Opening_Stock_Value')) + opening * obj.Avg_Cost, 2));
+  }
   return { success: true, id: obj.ID };
 }
 
@@ -1364,6 +1379,40 @@ function saveExpense_(data, user) {
   return upsert_('Expenses', data, { Date: dateOf_(data.Date), Category: category, Description: desc || category, Amount: amount, Notes: clean_(data.Notes), Cashbox_ID: money.Cashbox_ID, Advance_Holder: money.Advance_Holder, Partner_ID: money.Partner_ID, Warehouse_ID: whId }, 'EXP', user);
 }
 
+/** جرد الخزنة: الفرق بين الموجود فعلاً والرصيد الدفتري يدخل الخزنة والربح */
+function saveCashCount_(data, user) {
+  const cb = findById_('Cashboxes', clean_(data.Cashbox_ID));
+  if (!cb) throw new Error('اختر الخزنة');
+  const type = data.Type === 'زيادة' ? 'زيادة' : data.Type === 'عجز' ? 'عجز' : '';
+  if (!type) throw new Error('نوع الفرق غير صالح');
+  const amount = round_(num_(data.Amount), 2);
+  if (amount <= 0) throw new Error('الرصيد الفعلي مطابق للدفتري، مفيش فرق يتسجل');
+  return upsert_('CashCounts', data, { Date: dateOf_(data.Date), Cashbox_ID: cb.ID, Type: type, Amount: amount, Book: round_(num_(data.Book), 2), Actual: round_(num_(data.Actual), 2), Notes: clean_(data.Notes) }, 'CC', user);
+}
+
+const WRITE_OFF_TYPES = ['خصم مسموح', 'دين معدوم', 'خصم مكتسب'];
+/** شطب / خصم على حساب عميل أو مورد */
+function saveWriteOff_(data, user) {
+  const party = clean_(data.Party);
+  if (!party) throw new Error('اختر الطرف');
+  const type = WRITE_OFF_TYPES.indexOf(data.Type) >= 0 ? data.Type : '';
+  if (!type) throw new Error('اختر نوع الشطب');
+  const amount = round_(num_(data.Amount), 2);
+  if (amount <= 0) throw new Error('أدخل المبلغ');
+  ensureParty_(party, type === 'خصم مكتسب' ? 'مورد' : 'عميل');
+  return upsert_('WriteOffs', data, { Date: dateOf_(data.Date), Party: party, Type: type, Amount: amount, Notes: clean_(data.Notes) }, 'WO', user);
+}
+
+/** بداية مراجعة رأس المال: { date: يوم ، value: حقوق الملكية في نهاية اليوم ده } */
+function setEquityBase_(data, user) {
+  const date = dayKey_(data.date);
+  if (!date) throw new Error('حدد التاريخ');
+  const base = { date: date, value: round_(num_(data.value), 2), by: user.username, at: new Date().toISOString() };
+  saveSetting_('Equity_Base', JSON.stringify(base));
+  audit_(user, 'اعتماد رأس المال', 'Settings', 'Equity_Base', null, base);
+  return { success: true };
+}
+
 function savePartyTransfer_(data, user) {
   const from = clean_(data.From_Party), to = clean_(data.To_Party);
   const amount = round_(num_(data.Amount), 2);
@@ -1515,7 +1564,7 @@ function saveParty_(data) {
   const obj = { Name: name, Phone: clean_(data.Phone), Kind: clean_(data.Kind) || 'عميل', Notes: clean_(data.Notes) };
   if (existing) {
     if (clean_(existing.Name) !== name) {
-      renameColumnValue_(['Transactions', 'Payments', 'Expenses'], 'Party', clean_(existing.Name), name);
+      renameColumnValue_(['Transactions', 'Payments', 'Expenses', 'WriteOffs'], 'Party', clean_(existing.Name), name);
       renameColumnValue_(['PartyTransfers'], 'From_Party', clean_(existing.Name), name);
       renameColumnValue_(['PartyTransfers'], 'To_Party', clean_(existing.Name), name);
     }
@@ -1855,6 +1904,20 @@ function closePeriod_(data, user) {
     else if (a.Type === 'رد') { add(cbD, cb, amt); add(holderD, a.Holder, -amt); S.advances.returned += amt; }
     else add(holderD, a.Holder, amt);
   });
+  (old.CashCounts || []).forEach(c => {
+    seen(c.Date);
+    const a = num_(c.Amount) * (c.Type === 'زيادة' ? 1 : -1);
+    add(cbD, clean_(c.Cashbox_ID) || general, a);
+    S.adjustments = S.adjustments || { cash: 0, writeOffs: 0 };
+    S.adjustments.cash += a;
+  });
+  (old.WriteOffs || []).forEach(w => {
+    seen(w.Date);
+    const a = num_(w.Amount), earned = w.Type === 'خصم مكتسب';
+    add(partyD, w.Party, earned ? a : -a);
+    S.adjustments = S.adjustments || { cash: 0, writeOffs: 0 };
+    S.adjustments.writeOffs += earned ? a : -a;
+  });
   old.CashTransfers.forEach(t => {
     seen(t.Date);
     const a = num_(t.Amount);
@@ -1898,7 +1961,8 @@ function closePeriod_(data, user) {
     else if (r.Type === 'أرباح') { add(partnerD, r.Partner_ID, a); S.partners.distributed += a; const k = dayKey_(r.Period_To); if (k > distTo) distTo = k; }
   });
   S.sales.profit = S.sales.total - S.sales.cost;
-  S.netProfit = S.sales.profit - S.expenses.total - S.salaries.cost - S.waste.value + S.sorting.gain + S.partners.goodsValue - S.partners.goodsCost;
+  S.netProfit = S.sales.profit - S.expenses.total - S.salaries.cost - S.waste.value + S.sorting.gain + S.partners.goodsValue - S.partners.goodsCost
+    + (S.adjustments ? S.adjustments.cash + S.adjustments.writeOffs : 0);
 
   const balances = { cashboxes: {}, parties: {}, holders: {}, workers: {}, partners: {} };
   readSheet_('Cashboxes').slice().forEach(c => {
@@ -1922,6 +1986,8 @@ function closePeriod_(data, user) {
     if (bal || partnerD[p.ID]) balances.partners[p.Name] = bal;
   });
   if (distTo) saveSetting_('Profit_Closed_To', distTo);
+  // التطبيق بيحسب رأس المال المتوقع في تاريخ الإقفال، فيبقى بداية المراجعة الجديدة
+  if (data.equityBase && dayKey_(data.equityBase.date)) saveSetting_('Equity_Base', JSON.stringify({ date: dayKey_(data.equityBase.date), value: round_(num_(data.equityBase.value), 2), by: user.username, at: new Date().toISOString(), closed: true }));
 
   PERIOD_SHEETS.forEach(n => {
     if (old[n].length) rewriteRows_(n, all[n].filter(r => old[n].indexOf(r) < 0));

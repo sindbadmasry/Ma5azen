@@ -1,5 +1,5 @@
 {
-  "version": "6.8.0",
+  "version": "6.9.0",
   "apk": "https://github.com/sindbadmasry/Ma5azen/releases/latest/download/khorda.apk",
-  "notes": "تقرير توزيع الأرباح: نصيب كل شريك، كل توزيع بفترته، والربح اللي لسه ما اتوزعش — طباعة وPDF وExcel وواتساب"
+  "notes": "حركة رأس المال (المتوقع مقابل الموجود فعلاً)، جرد الخزنة (عجز/زيادة)، وشطب الديون والخصومات"
 }

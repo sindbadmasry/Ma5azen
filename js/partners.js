@@ -99,7 +99,7 @@ window.KhordaParts.push(() => ({
     },
     get firstDataDay() {
       let first = '';
-      ['Transactions', 'StockMoves', 'Payments', 'Expenses', 'WorkerTx', 'Sorts', 'PartnerTx', 'Extracts', 'Settlements'].forEach(k => (this.data[k] || []).forEach(r => { const d = this.dateKey(r.Date); if (d && (!first || d < first)) first = d; }));
+      ['Transactions', 'StockMoves', 'Payments', 'Expenses', 'WorkerTx', 'Sorts', 'PartnerTx', 'Extracts', 'Settlements', 'CashCounts', 'WriteOffs'].forEach(k => (this.data[k] || []).forEach(r => { const d = this.dateKey(r.Date); if (d && (!first || d < first)) first = d; }));
       return first || this.today();
     },
     nextDay(k) { const d = new Date(k + 'T12:00:00'); d.setDate(d.getDate() + 1); return this.dateKey(d); },
@@ -159,7 +159,7 @@ window.KhordaParts.push(() => ({
       return { batches, parts, total, count: batches.length, und, undProfit: und ? this.round(und.netProfit) : 0 };
     },
     distBreakdown(s) {
-      return [['مجمل ربح المبيعات', s.grossProfit], ['ربح الفرز', s.sortGain], ['ربح بضاعة الشركاء', s.partnerGoods], ['المصروفات', -s.expenses], ['الرواتب', -s.salaries], ['الهالك', -s.wasteLoss]].map(([l, v]) => [l, this.round(v) || 0]);
+      return [['مجمل ربح المبيعات', s.grossProfit], ['ربح الفرز', s.sortGain], ['ربح بضاعة الشركاء', s.partnerGoods], ['المصروفات', -s.expenses], ['الرواتب', -s.salaries], ['الهالك', -s.wasteLoss], ['فروق جرد الخزن', s.cashDiff], ['الشطب والخصومات', s.writeOffs]].map(([l, v]) => [l, this.round(v) || 0]);
     },
     deleteDistribution(b) {
       this.confirmAction('حذف توزيع الفترة ' + b.from + ' إلى ' + b.to + '؟ هيتشال نصيب كل الشركاء من الفترة دي', async () => {

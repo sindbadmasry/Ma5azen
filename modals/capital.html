@@ -1,0 +1,105 @@
+<!-- ===================== جرد الخزنة ===================== -->
+<div x-show="ccModal.show" x-cloak class="fixed inset-0 z-[500] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="bg-white w-full max-w-md rounded-lg p-6 max-h-[92vh] overflow-y-auto custom-scrollbar space-y-3">
+    <h3 class="font-black text-xl"><i class="fa-solid fa-calculator ml-1 text-amber-600"></i> <span x-text="ccForm.ID ? 'تعديل جرد الخزنة' : 'جرد الخزنة'"></span></h3>
+    <p class="text-[11px] font-bold text-slate-400">عِدّ الفلوس واكتب الموجود فعلاً. الفرق بيتسجل عجز أو زيادة، وبيدخل الخزنة وصافي الربح.</p>
+    <div class="grid grid-cols-2 gap-2">
+      <div><label class="lbl">الخزنة</label>
+        <select x-model="ccForm.Cashbox_ID" :disabled="!!ccForm.ID" class="inp text-sm"><template x-for="c in cashboxes" :key="c.ID"><option :value="c.ID" x-text="c.Name" :selected="c.ID === ccForm.Cashbox_ID"></option></template></select></div>
+      <div><label class="lbl">التاريخ</label><input type="date" x-model="ccForm.Date" class="inp"></div>
+    </div>
+    <div class="p-3 bg-slate-50 rounded-2xl flex justify-between text-sm font-black"><span>الرصيد الدفتري</span><span class="tabular-nums" x-text="fmt(ccBook)"></span></div>
+    <div><label class="lbl">الموجود فعلاً</label><input type="number" step="any" x-model="ccForm.Actual" class="inp" id="cc-actual"></div>
+    <div x-show="ccForm.Actual !== ''" class="p-3 rounded-2xl flex justify-between text-sm font-black" :class="Math.abs(ccDiff) < 0.01 ? 'bg-emerald-50 text-emerald-700' : (ccDiff > 0 ? 'bg-sky-50 text-sky-700' : 'bg-rose-50 text-rose-700')">
+      <span x-text="Math.abs(ccDiff) < 0.01 ? 'مطابقة ✓' : (ccDiff > 0 ? 'زيادة' : 'عجز')"></span><span class="tabular-nums" x-text="fmt(Math.abs(ccDiff))"></span>
+    </div>
+    <div><label class="lbl">ملاحظات</label><input type="text" x-model="ccForm.Notes" class="inp"></div>
+    <div class="flex gap-2">
+      <button @click="ccModal.show = false" class="flex-1 py-3 bg-slate-100 rounded-2xl font-black">إلغاء</button>
+      <button @click="saveCashCount()" class="flex-1 py-3 bg-amber-600 text-white rounded-2xl font-black" x-text="ccForm.ID ? 'حفظ التعديل' : 'تسجيل الفرق'"></button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== شطب / خصم ===================== -->
+<div x-show="woModal.show" x-cloak class="fixed inset-0 z-[500] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="bg-white w-full max-w-md rounded-lg p-6 max-h-[92vh] overflow-y-auto custom-scrollbar space-y-3">
+    <h3 class="font-black text-xl"><i class="fa-solid fa-eraser ml-1 text-rose-600"></i> <span x-text="(woForm.ID ? 'تعديل ' : '') + 'شطب / خصم: ' + woForm.Party"></span></h3>
+    <div class="p-3 bg-slate-50 rounded-2xl flex justify-between text-sm font-black"><span>رصيد الحساب</span><span class="tabular-nums" x-text="balanceText(woBalance)"></span></div>
+    <div class="grid gap-2" :class="woTypes.length > 1 ? 'grid-cols-2' : 'grid-cols-1'">
+      <template x-for="t in woTypes" :key="t">
+        <button @click="woForm.Type = t" class="py-2 rounded-xl text-sm font-black border-2" :class="woForm.Type === t ? 'border-rose-500 bg-rose-50 text-rose-700' : 'border-slate-100 text-slate-500'" x-text="t"></button>
+      </template>
+    </div>
+    <p class="text-[11px] font-bold text-slate-500" x-text="woForm.Type === 'خصم مكتسب' ? 'المورد سامحك في جزء من حسابه: الرصيد اللي ليه يقل، والمبلغ يدخل الربح كمكسب.' : (woForm.Type === 'دين معدوم' ? 'فلوس على العميل مش هترجع: تتشال من حسابه وتتحسب خسارة في الربح.' : 'خصم اتفقت عليه مع العميل: يتشال من حسابه ويتحسب خسارة في الربح.')"></p>
+    <div class="grid grid-cols-2 gap-2">
+      <div><label class="lbl">المبلغ</label><input type="number" step="any" x-model="woForm.Amount" class="inp" id="wo-amount"></div>
+      <div><label class="lbl">التاريخ</label><input type="date" x-model="woForm.Date" class="inp"></div>
+    </div>
+    <div><label class="lbl">ملاحظات</label><input type="text" x-model="woForm.Notes" class="inp"></div>
+    <div class="flex gap-2">
+      <button @click="woModal.show = false" class="flex-1 py-3 bg-slate-100 rounded-2xl font-black">إلغاء</button>
+      <button @click="saveWriteOff()" class="flex-1 py-3 bg-rose-600 text-white rounded-2xl font-black" x-text="woForm.ID ? 'حفظ التعديل' : 'تسجيل'"></button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== حركة رأس المال ===================== -->
+<div x-show="capReport" x-cloak class="fixed inset-0 z-[500] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4">
+  <template x-if="capReport">
+    <div class="bg-white w-full max-w-2xl rounded-t-lg sm:rounded-lg p-5 max-h-[94vh] overflow-y-auto custom-scrollbar space-y-4" x-data="{ get c() { return capital; }, get r() { return capRows(); } }">
+      <div class="flex justify-between items-center gap-2">
+        <h3 class="font-black text-xl"><i class="fa-solid fa-building-columns ml-1 text-indigo-600"></i> حركة رأس المال</h3>
+        <div class="flex gap-2">
+          <button @click="printCapReport()" class="p-2 bg-slate-100 rounded-xl text-slate-600" title="طباعة"><i class="fa-solid fa-print"></i></button>
+          <button @click="asPdf(() => printCapReport())" class="p-2 bg-rose-50 rounded-xl text-rose-700" title="مشاركة PDF"><i class="fa-solid fa-file-pdf"></i></button>
+          <button @click="exportCapReport()" class="p-2 bg-emerald-50 rounded-xl text-emerald-700" title="تصدير Excel"><i class="fa-solid fa-file-excel"></i></button>
+          <button @click="capReport = false" class="p-2 text-slate-400 text-xl"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+      </div>
+
+      <div class="p-4 rounded-2xl font-black" :class="Math.abs(c.diff) < 1 ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800'">
+        <p class="text-lg" x-text="Math.abs(c.diff) < 1 ? 'الحسابات متطابقة ✓' : 'فيه فرق مش متفسّر: ' + capSign(c.diff)"></p>
+        <p class="text-[11px] font-bold opacity-80" x-text="Math.abs(c.diff) < 1 ? 'رأس المال المتوقع من الأرباح وحركات الشركاء = الموجود فعلاً من الأصول والالتزامات' : (c.diff > 0 ? 'الموجود فعلاً أكتر من المتوقع' : 'الموجود فعلاً أقل من المتوقع')"></p>
+      </div>
+
+      <div class="grid sm:grid-cols-2 gap-3 text-xs font-bold">
+        <div class="p-4 bg-slate-50 rounded-2xl space-y-1">
+          <p class="font-black text-sm mb-1">المتوقع</p>
+          <template x-for="([l, v], i) in r.flow" :key="l">
+            <div x-show="i < 2 || Math.abs(v) >= 0.01" class="flex justify-between gap-2"><span x-text="l"></span><span class="tabular-nums whitespace-nowrap" :class="v < 0 ? 'text-rose-600' : ''" x-text="capSign(v)"></span></div>
+          </template>
+          <div class="flex justify-between font-black text-sm border-t pt-1"><span>= رأس المال المتوقع</span><span class="tabular-nums" x-text="capSign(c.exp.value)"></span></div>
+        </div>
+        <div class="p-4 bg-slate-50 rounded-2xl space-y-1">
+          <p class="font-black text-sm mb-1">الموجود فعلاً</p>
+          <template x-for="[l, v] in r.now" :key="l">
+            <div x-show="Math.abs(v) >= 0.01 || l.startsWith('النقدية') || l.startsWith('البضاعة')" class="flex justify-between gap-2"><span x-text="l"></span><span class="tabular-nums whitespace-nowrap" :class="v < 0 ? 'text-rose-600' : ''" x-text="capSign(v)"></span></div>
+          </template>
+          <div class="flex justify-between font-black text-sm border-t pt-1"><span>= حقوق الملكية الفعلية</span><span class="tabular-nums" x-text="capSign(c.now.total)"></span></div>
+        </div>
+      </div>
+
+      <div class="p-4 bg-indigo-50 rounded-2xl text-xs font-bold space-y-1">
+        <div class="flex justify-between"><span>أرصدة الشركاء الجارية (أرباح موزعة وإيداعات ومسحوبات)</span><span class="tabular-nums" x-text="capSign(c.partnersBal)"></span></div>
+        <div class="flex justify-between font-black text-indigo-800"><span>رأس المال والأرباح اللي ما اتوزعتش</span><span class="tabular-nums" x-text="capSign(c.retained)"></span></div>
+      </div>
+
+      <div x-show="Math.abs(c.diff) >= 1" class="p-4 bg-amber-50 rounded-2xl text-xs font-bold text-amber-900 space-y-1">
+        <p class="font-black text-sm">أسباب الفرق المحتملة</p>
+        <ul class="list-disc pr-5 space-y-1">
+          <li x-show="c.exp.base.auto">بضاعة أول المدة أو أرصدة افتتاحية اتسجلت قبل التحديث ده (البرنامج مكانش بيحفظ قيمتها). لو متأكد من الأرصدة اعتمد البداية تحت.</li>
+          <li>رصيد افتتاحي لخزنة أو عميل أو مورد أو عامل أو مُقرض اتعدّل أو ناقص.</li>
+          <li x-show="!c.exp.base.auto" x-text="'حركة اتسجلت أو اتعدلت بتاريخ ' + c.exp.base.date + ' أو قبله بعد اعتماد البداية.'"></li>
+          <li>بضاعة مخزنها رصيدها بالسالب (البيع أكتر من الموجود).</li>
+          <li>إقفال فترة قبل التحديث ده.</li>
+        </ul>
+      </div>
+
+      <div class="flex justify-between items-center gap-2 text-[11px] font-bold text-slate-500">
+        <span x-text="c.exp.base.auto ? 'بداية المراجعة: الأرصدة الافتتاحية' : 'بداية المراجعة: نهاية ' + c.exp.base.date + (c.exp.base.closed ? ' (إقفال فترة)' : (c.exp.base.by ? ' — اعتمدها ' + c.exp.base.by : ''))"></span>
+        <button x-show="isAdmin" @click="certifyEquity()" class="mini bg-indigo-50 text-indigo-700 whitespace-nowrap">اعتماد الأرصدة الحالية كبداية</button>
+      </div>
+    </div>
+  </template>
+</div>

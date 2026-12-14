@@ -23,6 +23,7 @@
             </div>
             <div class="flex gap-2 mt-3">
               <button x-show="seeAll" @click="openLedger('cashbox', c.ID)" class="flex-1 py-2 bg-slate-100 text-slate-700 rounded-xl text-[11px] font-black"><i class="fa-solid fa-file-lines ml-1"></i> كشف الخزنة</button>
+              <button x-show="isAdmin" @click="openCashCount(c.ID)" class="px-3 py-2 bg-amber-50 text-amber-700 rounded-xl text-[11px] font-black" title="جرد الخزنة"><i class="fa-solid fa-calculator ml-1"></i> جرد</button>
               <button x-show="isAdmin" @click="openCashboxModal(c)" class="px-3 py-2 bg-slate-100 text-slate-600 rounded-xl text-[11px]"><i class="fa-solid fa-pen"></i></button>
               <button x-show="isAdmin && c.Is_General !== 'نعم'" @click="confirmDelete('deleteCashbox', c.ID, 'حذف ' + c.Name + '؟')" class="px-3 py-2 bg-rose-50 text-rose-600 rounded-xl text-[11px]"><i class="fa-solid fa-trash"></i></button>
             </div>
@@ -68,6 +69,7 @@
             <p class="text-[10px] font-bold text-slate-400">ما دفعه الشريك من جيبه أو استلمه لحسابه، والقروض من الغير</p>
           </div>
           <div class="flex gap-1">
+            <button @click="capReport = true" class="mini bg-slate-100 text-slate-700 whitespace-nowrap"><i class="fa-solid fa-building-columns ml-1"></i> رأس المال</button>
             <button @click="distReport = true" class="mini bg-emerald-50 text-emerald-700 whitespace-nowrap"><i class="fa-solid fa-scale-balanced ml-1"></i> تقرير التوزيع</button>
             <button @click="partnersReport = true" class="mini bg-indigo-50 text-indigo-700 whitespace-nowrap"><i class="fa-solid fa-chart-pie ml-1"></i> التقرير</button>
           </div>

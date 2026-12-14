@@ -90,6 +90,7 @@
       <div class="flex justify-between"><span>ربح الفرز</span><span x-text="fmt(distStats.sortGain)"></span></div>
       <div class="flex justify-between"><span>ربح بضاعة الشركاء</span><span x-text="fmt(distStats.partnerGoods)"></span></div>
       <div class="flex justify-between text-rose-600"><span>المصروفات + الرواتب + الهالك</span><span x-text="'- ' + fmt(distStats.expenses + distStats.salaries + distStats.wasteLoss)"></span></div>
+      <div x-show="distStats.cashDiff || distStats.writeOffs" class="flex justify-between"><span>فروق جرد الخزن + الشطب والخصومات</span><span x-text="fmt(distStats.cashDiff + distStats.writeOffs)"></span></div>
       <div class="flex justify-between font-black text-sm border-t pt-1"><span x-text="distProfit >= 0 ? 'صافي الربح' : 'صافي الخسارة'"></span><span :class="distProfit >= 0 ? 'text-emerald-600' : 'text-rose-600'" x-text="fmt(Math.abs(distProfit)) + ' ج'"></span></div>
     </div>
     <div class="space-y-1">

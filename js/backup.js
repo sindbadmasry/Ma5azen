@@ -316,7 +316,9 @@ window.KhordaParts.push(() => ({
     },
     async runClose() {
       this.loading = true; this.loadingText = 'جاري إقفال الفترة...';
-      const res = await this.callApi('closePeriod', { cutoff: this.cutoffEnd.toISOString(), code: this.closeW.input.trim(), backupHash: this.closeW.hash });
+      // رأس المال المتوقع في تاريخ الإقفال يبقى بداية مراجعة رأس المال بعد الإقفال
+      const equityBase = this.closeEquityBase(this.dateKey(this.cutoffEnd));
+      const res = await this.callApi('closePeriod', { cutoff: this.cutoffEnd.toISOString(), code: this.closeW.input.trim(), backupHash: this.closeW.hash, equityBase });
       this.loading = false; this.loadingText = '';
       if (!res || !res.success) {
         this.notify(res && res.error || 'فشل الإقفال', 'error');
