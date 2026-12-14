@@ -442,9 +442,10 @@ window.KhordaParts.push(() => ({
       const p = (this.data.Parties || []).find(x => String(x.Name).trim() === name);
       const rows = this.openingRow(p && p.Opening_Balance, 'رصيد مُرحّل من فترة سابقة');
       this.invoices.filter(i => String(i.Party).trim() === name).forEach(i => {
-        const due = i.Total - i.Paid;
-        if (Math.abs(due) < 0.001) return;
-        rows.push({ date: i.Date, desc: 'فاتورة ' + i.Type + ': ' + this.invSummary(i) + ' = ' + this.fmt(i.Total) + ' (مدفوع ' + this.fmt(i.Paid) + ')', a: i.Type === 'بيع' ? due : 0, b: i.Type === 'شراء' ? due : 0, ref: { type: 'inv', rec: i } });
+        // كل الفواتير تظهر (حتى المدفوعة بالكامل): قيمة الفاتورة في عمود والمدفوع في العمود التاني
+        const sale = i.Type === 'بيع', total = this.num(i.Total), paid = this.num(i.Paid);
+        if (Math.abs(total) < 0.001 && Math.abs(paid) < 0.001) return;
+        rows.push({ date: i.Date, desc: 'فاتورة ' + i.Type + ': ' + this.invSummary(i) + ' = ' + this.fmt(total) + ' (مدفوع ' + this.fmt(paid) + ')', a: sale ? total : paid, b: sale ? paid : total, ref: { type: 'inv', rec: i } });
       });
       (this.data.Payments || []).filter(p => String(p.Party).trim() === name).forEach(p => {
         rows.push({ date: p.Date, desc: 'سند ' + p.Type + (p.Notes ? ' - ' + p.Notes : ''), a: p.Type === 'صرف' ? this.num(p.Amount) : 0, b: p.Type === 'قبض' ? this.num(p.Amount) : 0, ref: { type: 'pay', rec: p } });

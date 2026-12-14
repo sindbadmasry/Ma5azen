@@ -1,5 +1,5 @@
 {
-  "version": "6.7.3",
+  "version": "6.7.4",
   "apk": "https://github.com/sindbadmasry/Ma5azen/releases/latest/download/khorda.apk",
-  "notes": "زرار التحديث (المزامنة) يقرأ البيانات من السيرفر مباشرة ويعيد تشغيل المزامنة اللحظية لو كانت واقفة"
+  "notes": "كشف حساب العميل/المورد بيعرض كل الفواتير حتى المدفوعة كاش بالكامل"
 }
