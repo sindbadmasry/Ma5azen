@@ -71,7 +71,8 @@ window.KhordaParts.push(() => ({
         holders: sum((this.data.Advances || []).filter(a => a.Type === 'افتتاحي'), a => a.Amount),
         workers: -sum(this.data.Workers, w => w.Opening_Balance),
         loans: -sum(this.lenders, p => p.Opening_Balance),
-        stock: this.num(this.setting('Opening_Stock_Value', 0))
+        stock: this.num(this.setting('Opening_Stock_Value', 0)),
+        assets: sum(this.assets.filter(a => a.Opening === 'نعم'), a => a.Cost)
       };
       return { date: '', value: this.round(Object.values(parts).reduce((a, b) => a + b, 0)), parts, auto: true };
     },
@@ -83,6 +84,7 @@ window.KhordaParts.push(() => ({
       this.invoices.filter(i => isP(i.Partner_ID) && inR(i.Date)).forEach(i => { if (i.Type === 'شراء') f.paidFor += i.Paid; else f.collected += i.Paid; });
       (this.data.Payments || []).filter(r => isP(r.Partner_ID) && inR(r.Date)).forEach(r => { if (r.Type === 'صرف') f.paidFor += this.num(r.Amount); else f.collected += this.num(r.Amount); });
       (this.data.Expenses || []).filter(e => isP(e.Partner_ID) && inR(e.Date)).forEach(e => { f.paidFor += this.num(e.Amount); });
+      (this.data.AssetTx || []).filter(t => isP(t.Partner_ID) && inR(t.Date)).forEach(t => { if (t.Type === 'شراء') f.paidFor += this.num(t.Amount); else f.collected += this.num(t.Amount); });
       (this.data.PartnerTx || []).filter(r => isP(r.Partner_ID) && inR(r.Date)).forEach(r => {
         const v = this.num(r.Amount);
         if (r.Type === 'إيداع') f.deposits += v; else if (r.Type === 'سحب') f.withdrawals += v; else if (r.Type === 'بضاعة') f.goods += v;
@@ -99,6 +101,7 @@ window.KhordaParts.push(() => ({
       const p = {
         cash: this.round(this.totalCash),
         stock: this.round(this.stockValue('')),
+        assets: this.round(this.assets.filter(a => this.dateKey(a.Purchase_Date) <= this.today()).reduce((s, a) => s + this.assetBook(a), 0)),
         parties: this.round(sum(b.party)),
         holders: this.round(sum(b.holder)),
         workers: this.round(-sum(b.worker)),
@@ -136,7 +139,7 @@ window.KhordaParts.push(() => ({
         flow: [['رأس المال أول المدة' + (c.exp.base.date ? ' (نهاية ' + c.exp.base.date + ')' : ' (الأرصدة الافتتاحية)'), c.exp.base.value],
           ['+ صافي الربح', c.exp.profit], ['+ إيداعات الشركاء', f.deposits], ['+ دفعه الشركاء عن الشركة', f.paidFor],
           ['− سحب الشركاء النقدي', -f.withdrawals], ['− بضاعة سحبها الشركاء (بالقيمة)', -f.goods], ['− حصّله الشركاء لحسابهم', -f.collected]],
-        now: [['النقدية في الخزن', n.cash], ['البضاعة بالتكلفة', n.stock], ['العملاء والموردين (صافي)', n.parties], ['السلف والعهد', n.holders],
+        now: [['النقدية في الخزن', n.cash], ['البضاعة بالتكلفة', n.stock], ['الأصول الثابتة (بعد الإهلاك)', n.assets], ['العملاء والموردين (صافي)', n.parties], ['السلف والعهد', n.holders],
           ['العمال (صافي)', n.workers], ['القروض', n.loans], ['مكسب فرز مؤجل لحد التصفية', n.deferred]]
       };
     },

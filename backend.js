@@ -7,7 +7,7 @@
  * الخدمات الخارجية (التخزين، التشفير، الملفات) يوفرها المحرك عبر الكائن HOST.
  */
 
-const SCHEMA_VERSION = '10';
+const SCHEMA_VERSION = '11';
 
 const SHEETS = {
   Warehouses:    ['ID', 'Name', 'Location', 'Cashbox_ID', 'Notes', 'Created_At'],
@@ -35,6 +35,10 @@ const SHEETS = {
   CashCounts:    ['ID', 'Date', 'Cashbox_ID', 'Type', 'Amount', 'Book', 'Actual', 'Notes', 'User', 'Edited_By', 'Edited_At'],
   // شطب وخصم: خصم مسموح / دين معدوم (يقلل اللي على العميل = خسارة) ، خصم مكتسب (يقلل اللي للمورد = مكسب)
   WriteOffs:     ['ID', 'Date', 'Party', 'Type', 'Amount', 'Notes', 'User', 'Edited_By', 'Edited_At'],
+  // الأصول الثابتة: الإهلاك قسط ثابت شهري = (التكلفة − الخردة) ÷ العمر بالشهور ، من تاريخ الشراء لحد البيع
+  Assets:        ['ID', 'Name', 'Category', 'Purchase_Date', 'Cost', 'Salvage', 'Life_Months', 'Warehouse_ID', 'Opening', 'Status', 'Disposal_Date', 'Disposal_Price', 'Notes', 'Created_At'],
+  // فلوس الأصول: شراء (خارج) / بيع (داخل) — من خزنة أو سلفة أو شريك أو آجل على طرف
+  AssetTx:       ['ID', 'Date', 'Asset_ID', 'Asset_Name', 'Type', 'Amount', 'Cashbox_ID', 'Advance_Holder', 'Partner_ID', 'Party', 'Credit', 'Notes', 'User', 'Edited_By', 'Edited_At'],
   Partners:      ['ID', 'Name', 'Kind', 'Share', 'Phone', 'Opening_Balance', 'Notes', 'Created_At'],
   PartnerTx:     ['ID', 'Batch_ID', 'Date', 'Partner_ID', 'Type', 'Amount', 'Cashbox_ID', 'Material_ID', 'Material_Name', 'Qty', 'Warehouse_ID', 'Cost_Value', 'Period_From', 'Period_To', 'Notes', 'User', 'Edited_By', 'Edited_At'],
   Prices:        ['ID', 'Date', 'Material_ID', 'Buy_Price', 'Sell_Price', 'User'],
@@ -46,7 +50,7 @@ const SHEETS = {
 };
 
 /** الجداول التي تحتوي عمليات بتاريخ (تُمسح عند إقفال الفترة) */
-const PERIOD_SHEETS = ['Transactions', 'StockMoves', 'Payments', 'Expenses', 'Advances', 'CashTransfers', 'WorkerTx', 'Attendance', 'Sorts', 'PartnerTx', 'PartyTransfers', 'Extracts', 'Settlements', 'CashCounts', 'WriteOffs'];
+const PERIOD_SHEETS = ['Transactions', 'StockMoves', 'Payments', 'Expenses', 'Advances', 'CashTransfers', 'WorkerTx', 'Attendance', 'Sorts', 'PartnerTx', 'PartyTransfers', 'Extracts', 'Settlements', 'CashCounts', 'WriteOffs', 'AssetTx'];
 const DATE_COLS = ['Date', 'Created_At', 'Edited_At', 'Closed_At', 'Cutoff', 'Period_From', 'Period_To'];
 const READ_ACTIONS = ['ping', 'login', 'getAllData', 'exportAll', 'requestCode', 'getAudit'];
 const TOKEN_DAYS = 30;
@@ -125,6 +129,11 @@ function handle(req) {
       saveWriteOff:       admin(() => saveWriteOff_(data, user)),
       deleteWriteOff:     admin(() => deleteById_('WriteOffs', data.id, user)),
       setEquityBase:      admin(() => setEquityBase_(data, user)),
+      saveAsset:          admin(() => saveAsset_(data, user)),
+      sellAsset:          admin(() => sellAsset_(data, user)),
+      deleteAsset:        admin(() => deleteAsset_(data.id, user)),
+      deleteAssetTx:      admin(() => deleteAssetTx_(data.id, user)),
+      unsellAsset:        admin(() => unsellAsset_(data.id, user)),
       saveExpense:        addOrAdminEdit(() => saveExpense_(data, user)),
       deleteExpense:      admin(() => { notLinked_(data.id); return deleteById_('Expenses', data.id, user); }),
       saveCashTransfer:   addOrAdminEdit(() => saveCashTransfer_(data, user)),
@@ -565,6 +574,8 @@ function getAllData_(user) {
   result.Settlements = [];
   result.CashCounts = strip_(readSheet_('CashCounts').filter(c => cashboxes.some(x => String(x.ID) === String(c.Cashbox_ID))), ['Book', 'Actual']);
   result.WriteOffs = [];
+  result.Assets = [];
+  result.AssetTx = [];
   result.Partners = [];
   result.PartnerTx = [];
   result.Settings = strip_(readSheet_('Settings').filter(s => ['Shop_Name', 'Shop_Phone'].indexOf(s.Key) >= 0));
@@ -1390,6 +1401,123 @@ function saveCashCount_(data, user) {
   return upsert_('CashCounts', data, { Date: dateOf_(data.Date), Cashbox_ID: cb.ID, Type: type, Amount: amount, Book: round_(num_(data.Book), 2), Actual: round_(num_(data.Actual), 2), Notes: clean_(data.Notes) }, 'CC', user);
 }
 
+/* ====================== الأصول الثابتة ====================== */
+
+/** الإهلاك المتراكم للأصل لحد يوم (yyyy-MM-dd) — نفس الحساب في التطبيق */
+function assetAccum_(a, day) {
+  const start = dayKey_(a.Purchase_Date);
+  if (!start || !day || day < start) return 0;
+  const disp = a.Status === 'مباع' ? dayKey_(a.Disposal_Date) : '';
+  const end = disp && disp < day ? disp : day;
+  const base = Math.max(num_(a.Cost) - num_(a.Salvage), 0), life = num_(a.Life_Months);
+  if (!base || life <= 0) return 0;
+  const days = (Date.UTC(+end.slice(0, 4), +end.slice(5, 7) - 1, +end.slice(8, 10)) - Date.UTC(+start.slice(0, 4), +start.slice(5, 7) - 1, +start.slice(8, 10))) / 86400000;
+  return Math.min(base, round_(base / life * days / 30.4375, 2));
+}
+
+function assetInput_(data) {
+  const name = clean_(data.Name);
+  if (!name) throw new Error('اكتب اسم الأصل');
+  const cost = round_(num_(data.Cost), 2);
+  if (cost <= 0) throw new Error('أدخل تكلفة الأصل');
+  const salvage = round_(num_(data.Salvage), 2);
+  if (salvage < 0 || salvage >= cost) throw new Error('قيمة الخردة في آخر العمر لازم تكون أقل من التكلفة');
+  const life = Math.round(num_(data.Life_Months));
+  if (life <= 0) throw new Error('أدخل العمر الإنتاجي');
+  const date = dateOf_(data.Purchase_Date);
+  return { Name: name, Category: clean_(data.Category), Purchase_Date: date, Cost: cost, Salvage: salvage, Life_Months: life, Warehouse_ID: clean_(data.Warehouse_ID), Opening: data.Opening ? 'نعم' : '', Notes: clean_(data.Notes) };
+}
+
+/** فلوس الشراء/البيع: من خزنة أو سلفة أو شريك، أو آجل على طرف */
+function assetMoney_(data, user, type) {
+  if (data.Credit) {
+    const party = clean_(data.Party);
+    if (!party) throw new Error('اكتب اسم ' + (type === 'شراء' ? 'البائع' : 'المشتري') + ' للآجل');
+    ensureParty_(party, type === 'شراء' ? 'مورد' : 'عميل');
+    return { Cashbox_ID: '', Advance_Holder: '', Partner_ID: '', Party: party, Credit: 'نعم' };
+  }
+  const m = resolveMoney_(data, null, true, true);
+  checkMoney_(user, m);
+  return Object.assign(m, { Party: clean_(data.Party), Credit: '' });
+}
+
+function saveAsset_(data, user) {
+  const obj = assetInput_(data);
+  const existing = data.ID ? findById_('Assets', data.ID) : null;
+  if (data.ID && !existing) throw new Error('الأصل غير موجود');
+  if (existing && existing.Status === 'مباع') throw new Error('الأصل اتباع، الغي البيع الأول لو عايز تعدله');
+  const buy = existing ? readSheet_('AssetTx').find(t => String(t.Asset_ID) === existing.ID && t.Type === 'شراء') : null;
+  if (existing && existing.Opening !== 'نعم' && !buy && (num_(existing.Cost) !== obj.Cost || dayKey_(existing.Purchase_Date) !== dayKey_(obj.Purchase_Date)))
+    throw new Error('حركة شراء الأصل في فترة مقفلة، مينفعش تغيّر التكلفة أو التاريخ');
+  if (existing) {
+    updateRow_('Assets', existing._row, obj);
+    audit_(user, 'تعديل', 'Assets', existing.ID, existing, findById_('Assets', existing.ID));
+  } else {
+    obj.ID = newId_('FA'); obj.Status = ''; obj.Created_At = new Date();
+    appendObj_('Assets', obj);
+  }
+  const id = existing ? existing.ID : obj.ID;
+  // أصل مملوك قبل البرنامج: من غير فلوس (يدخل رأس المال الافتتاحي)
+  if (obj.Opening === 'نعم') { if (buy) deleteRow_('AssetTx', findById_('AssetTx', buy.ID)._row); return { success: true, id: id }; }
+  if (buy || !existing || existing.Opening === 'نعم') {
+    const money = assetMoney_(data, user, 'شراء');
+    const tx = Object.assign({ Date: obj.Purchase_Date, Asset_ID: id, Asset_Name: obj.Name, Type: 'شراء', Amount: obj.Cost, Notes: obj.Notes }, money);
+    if (buy) { tx.Edited_By = user.username; tx.Edited_At = new Date(); updateRow_('AssetTx', findById_('AssetTx', buy.ID)._row, tx); }
+    else { tx.ID = newId_('FAT'); tx.User = user.username; appendObj_('AssetTx', tx); }
+  }
+  return { success: true, id: id };
+}
+
+function sellAsset_(data, user) {
+  const a = findById_('Assets', data.Asset_ID);
+  if (!a) throw new Error('الأصل غير موجود');
+  if (a.Status === 'مباع') throw new Error('الأصل اتباع قبل كده');
+  const price = round_(num_(data.Amount), 2);
+  if (price < 0) throw new Error('سعر البيع غير صالح');
+  const date = dateOf_(data.Date);
+  if (dayKey_(date) < dayKey_(a.Purchase_Date)) throw new Error('تاريخ البيع قبل تاريخ الشراء');
+  const money = price ? assetMoney_(data, user, 'بيع') : { Cashbox_ID: '', Advance_Holder: '', Partner_ID: '', Party: '', Credit: '' };
+  updateRow_('Assets', a._row, { Status: 'مباع', Disposal_Date: date, Disposal_Price: price });
+  if (price) appendObj_('AssetTx', Object.assign({ ID: newId_('FAT'), Date: date, Asset_ID: a.ID, Asset_Name: a.Name, Type: 'بيع', Amount: price, Notes: clean_(data.Notes), User: user.username }, money));
+  audit_(user, price ? 'بيع أصل' : 'تكهين أصل', 'Assets', a.ID, null, { date: dayKey_(date), price: price });
+  return { success: true, id: a.ID };
+}
+
+/** إلغاء البيع (حذف حركة البيع) أو حذف الأصل كله مع حركة شرائه */
+function deleteAssetTx_(id, user) {
+  const t = findById_('AssetTx', id);
+  if (!t) throw new Error('الحركة غير موجودة');
+  if (t.Type === 'شراء') return deleteAsset_(t.Asset_ID, user);
+  return unsellAsset_(t.Asset_ID, user);
+}
+
+/** إلغاء بيع / تكهين الأصل */
+function unsellAsset_(id, user) {
+  const a = findById_('Assets', id);
+  if (!a) throw new Error('الأصل غير موجود');
+  if (a.Status !== 'مباع') throw new Error('الأصل مش مباع');
+  let lastCut = '';
+  readSheet_('Periods').forEach(p => { const k = dayKey_(p.Cutoff); if (k > lastCut) lastCut = k; });
+  if (lastCut && dayKey_(a.Disposal_Date) <= lastCut) throw new Error('البيع في فترة مقفلة، مينفعش يتلغي');
+  const sale = readSheet_('AssetTx').find(t => String(t.Asset_ID) === a.ID && t.Type === 'بيع');
+  audit_(user, 'إلغاء بيع أصل', 'Assets', a.ID, { Disposal_Date: a.Disposal_Date, Disposal_Price: a.Disposal_Price }, null);
+  if (sale) deleteRow_('AssetTx', findById_('AssetTx', sale.ID)._row);
+  updateRow_('Assets', findById_('Assets', a.ID)._row, { Status: '', Disposal_Date: '', Disposal_Price: '' });
+  return { success: true };
+}
+
+function deleteAsset_(id, user) {
+  const a = findById_('Assets', id);
+  if (!a) throw new Error('الأصل غير موجود');
+  const txs = readSheet_('AssetTx').filter(t => String(t.Asset_ID) === a.ID);
+  if (a.Status === 'مباع') throw new Error('الغي البيع الأول');
+  if (a.Opening !== 'نعم' && !txs.some(t => t.Type === 'شراء')) throw new Error('شراء الأصل في فترة مقفلة، مينفعش يتحذف (بيعه أو كهّنه)');
+  audit_(user, 'حذف', 'Assets', a.ID, a, null);
+  txs.slice().reverse().forEach(t => deleteRow_('AssetTx', findById_('AssetTx', t.ID)._row));
+  deleteRow_('Assets', findById_('Assets', a.ID)._row);
+  return { success: true };
+}
+
 const WRITE_OFF_TYPES = ['خصم مسموح', 'دين معدوم', 'خصم مكتسب'];
 /** شطب / خصم على حساب عميل أو مورد */
 function saveWriteOff_(data, user) {
@@ -1569,7 +1697,7 @@ function saveParty_(data, user) {
   }
   if (existing) {
     if (clean_(existing.Name) !== name) {
-      renameColumnValue_(['Transactions', 'Payments', 'Expenses', 'WriteOffs'], 'Party', clean_(existing.Name), name);
+      renameColumnValue_(['Transactions', 'Payments', 'Expenses', 'WriteOffs', 'AssetTx'], 'Party', clean_(existing.Name), name);
       renameColumnValue_(['PartyTransfers'], 'From_Party', clean_(existing.Name), name);
       renameColumnValue_(['PartyTransfers'], 'To_Party', clean_(existing.Name), name);
     }
@@ -1916,6 +2044,25 @@ function closePeriod_(data, user) {
     S.adjustments = S.adjustments || { cash: 0, writeOffs: 0 };
     S.adjustments.cash += a;
   });
+  (old.AssetTx || []).forEach(t => {
+    seen(t.Date);
+    const a = num_(t.Amount), buy = t.Type === 'شراء';
+    if (t.Credit === 'نعم') add(partyD, t.Party, buy ? -a : a);
+    else if (buy) { out(t, a); if (clean_(t.Partner_ID)) S.partners.paidForCompany += a; }
+    else { inn(t, a); if (clean_(t.Partner_ID)) S.partners.collected += a; }
+  });
+  {
+    // إهلاك الأصول وأرباح/خسائر بيعها من آخر إقفال لحد تاريخ الإقفال ده
+    const cutKey = dayKey_(cutoff);
+    let prev = '';
+    readSheet_('Periods').forEach(p => { const k = dayKey_(p.Cutoff); if (k > prev) prev = k; });
+    S.assets = { depreciation: 0, disposalGain: 0 };
+    readSheet_('Assets').forEach(a => {
+      S.assets.depreciation += assetAccum_(a, cutKey) - (prev ? assetAccum_(a, prev) : 0);
+      const dd = a.Status === 'مباع' ? dayKey_(a.Disposal_Date) : '';
+      if (dd && dd <= cutKey && (!prev || dd > prev)) S.assets.disposalGain += num_(a.Disposal_Price) - (num_(a.Cost) - assetAccum_(a, dd));
+    });
+  }
   (old.WriteOffs || []).forEach(w => {
     seen(w.Date);
     const a = num_(w.Amount), earned = w.Type === 'خصم مكتسب';
@@ -1967,7 +2114,8 @@ function closePeriod_(data, user) {
   });
   S.sales.profit = S.sales.total - S.sales.cost;
   S.netProfit = S.sales.profit - S.expenses.total - S.salaries.cost - S.waste.value + S.sorting.gain + S.partners.goodsValue - S.partners.goodsCost
-    + (S.adjustments ? S.adjustments.cash + S.adjustments.writeOffs : 0);
+    + (S.adjustments ? S.adjustments.cash + S.adjustments.writeOffs : 0)
+    - S.assets.depreciation + S.assets.disposalGain;
 
   const balances = { cashboxes: {}, parties: {}, holders: {}, workers: {}, partners: {} };
   readSheet_('Cashboxes').slice().forEach(c => {

@@ -1,5 +1,5 @@
 {
-  "version": "6.9.1",
+  "version": "6.10.0",
   "apk": "https://github.com/sindbadmasry/Ma5azen/releases/latest/download/khorda.apk",
-  "notes": "خانة الرصيد الافتتاحي (عليه / له) للعملاء والموردين"
+  "notes": "الأصول الثابتة والإهلاك: تسجيل الأصل، إهلاك شهري من الربح، بيع أو تكهين بمكسب أو خسارة"
 }

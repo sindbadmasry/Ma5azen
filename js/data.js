@@ -182,6 +182,7 @@ window.KhordaParts.push(() => ({
         (this.data.PartyTransfers || []).forEach(t => { names.add(String(t.From_Party).trim()); names.add(String(t.To_Party).trim()); });
         (this.data.Expenses || []).forEach(e => { if (e.Credit === 'نعم') names.add(String(e.Party || '').trim()); });
         (this.data.WriteOffs || []).forEach(w => names.add(String(w.Party).trim()));
+        (this.data.AssetTx || []).forEach(t => { if (t.Credit === 'نعم') names.add(String(t.Party || '').trim()); });
         names.forEach(n => { if (n) b.party[n] = last(this.partyRows(n)); });
         (this.data.Cashboxes || []).forEach(c => { b.cash[c.ID] = last(this.cashboxRows(c.ID)); });
         this.holders.forEach(h => { b.holder[h] = last(this.holderRows(h)); });
@@ -359,7 +360,10 @@ window.KhordaParts.push(() => ({
       const cbWh = id => { const c = (this.data.Cashboxes || []).find(x => String(x.ID) === String(id)); return c ? c.Warehouse_ID : ''; };
       s.cashDiff = (this.data.CashCounts || []).filter(c => inR(c.Date) && inW(cbWh(c.Cashbox_ID))).reduce((a, c) => a + (c.Type === 'زيادة' ? 1 : -1) * this.num(c.Amount), 0);
       s.writeOffs = wh ? 0 : (this.data.WriteOffs || []).filter(w => inR(w.Date)).reduce((a, w) => a + (w.Type === 'خصم مكتسب' ? 1 : -1) * this.num(w.Amount), 0);
-      s.netProfit = s.grossProfit - s.expenses - s.salaries - s.wasteLoss + s.sortGain + s.partnerGoods + s.cashDiff + s.writeOffs;
+      // الأصول الثابتة: الإهلاك مصروف، وبيع الأصل بأكتر/أقل من قيمته الدفترية مكسب/خسارة
+      const fa = this.assetStats(from, to, wh);
+      s.depreciation = fa.depreciation; s.assetGain = fa.gain;
+      s.netProfit = s.grossProfit - s.expenses - s.salaries - s.wasteLoss + s.sortGain + s.partnerGoods + s.cashDiff + s.writeOffs - s.depreciation + s.assetGain;
       return s;
     },
     get materialReport() {
@@ -464,6 +468,7 @@ window.KhordaParts.push(() => ({
       (this.data.Expenses || []).filter(e => e.Credit === 'نعم' && String(e.Party || '').trim() === name).forEach(e => {
         rows.push({ date: e.Date, desc: 'مصاريف ' + (e.Description || e.Category), a: 0, b: this.num(e.Amount), ref: { type: 'exp', rec: e } });
       });
+      (this.data.AssetTx || []).filter(t => t.Credit === 'نعم' && String(t.Party || '').trim() === name).forEach(t => rows.push(this.assetTxRow(t, t.Type === 'شراء' ? 'b' : 'a')));
       (this.data.WriteOffs || []).filter(w => String(w.Party).trim() === name).forEach(w => {
         const earned = w.Type === 'خصم مكتسب';
         rows.push({ date: w.Date, desc: w.Type + (w.Notes ? ' - ' + w.Notes : ''), a: earned ? this.num(w.Amount) : 0, b: earned ? 0 : this.num(w.Amount), ref: { type: 'wo', rec: w } });
@@ -490,6 +495,7 @@ window.KhordaParts.push(() => ({
         rows.push({ date: r.Date, desc: (r.Type === 'إيداع' ? (lender ? 'استلام قرض من ' : 'إيداع من الشريك ') : (lender ? 'سداد قرض لـ ' : 'سحب للشريك ')) + this.partnerName(r.Partner_ID), a: r.Type === 'إيداع' ? this.num(r.Amount) : 0, b: r.Type === 'سحب' ? this.num(r.Amount) : 0, ref: { type: 'ptx', rec: r } });
       });
       (this.data.WorkerTx || []).filter(t => (t.Type === 'سلفة' || t.Type === 'راتب') && this.moneyCb(t) === id && this.num(t.Amount)).forEach(t => rows.push({ date: t.Date, desc: (t.Type === 'راتب' ? 'راتب ' + t.Period + ': ' : 'سلفة عامل: ') + this.workerName(t.Worker_ID), a: 0, b: this.num(t.Amount), ref: { type: 'wtx', rec: t } }));
+      (this.data.AssetTx || []).filter(t => this.moneyCb(t) === id).forEach(t => rows.push(this.assetTxRow(t, t.Type === 'بيع' ? 'a' : 'b')));
       (this.data.CashCounts || []).filter(c => String(c.Cashbox_ID) === String(id)).forEach(c => rows.push({ date: c.Date, desc: 'جرد خزنة: ' + c.Type + (c.Notes ? ' - ' + c.Notes : ''), a: c.Type === 'زيادة' ? this.num(c.Amount) : 0, b: c.Type === 'عجز' ? this.num(c.Amount) : 0, ref: { type: 'cc', rec: c } }));
       return this.finishRows(rows);
     },
@@ -506,6 +512,7 @@ window.KhordaParts.push(() => ({
       this.invoices.filter(i => mine(i) && i.Paid).forEach(i => rows.push({ date: i.Date, desc: 'فاتورة شراء - ' + i.Party + ' (' + this.invSummary(i) + ')', a: 0, b: i.Paid, ref: { type: 'inv', rec: i } }));
       (this.data.Payments || []).filter(mine).forEach(p => rows.push({ date: p.Date, desc: 'دفع لـ ' + p.Party, a: 0, b: this.num(p.Amount), ref: { type: 'pay', rec: p } }));
       (this.data.WorkerTx || []).filter(t => mine(t) && this.num(t.Amount)).forEach(t => rows.push({ date: t.Date, desc: (t.Type === 'راتب' ? 'راتب ' : 'سلفة ') + this.workerName(t.Worker_ID), a: 0, b: this.num(t.Amount), ref: { type: 'wtx', rec: t } }));
+      (this.data.AssetTx || []).filter(mine).forEach(t => rows.push(this.assetTxRow(t, t.Type === 'بيع' ? 'a' : 'b')));
       return this.finishRows(rows);
     },
     /* عامل: a = مستحق له ، b = مصروف له / عليه */

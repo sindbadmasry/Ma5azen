@@ -1,6 +1,6 @@
 window.KhordaParts.push(() => ({
     /* ---------- تعديل أي سجل (للمدير) ---------- */
-    deleteActionOf(type) { return { inv: 'deleteInvoice', tx: 'deleteTransaction', move: 'deleteStockMove', pay: 'deletePayment', exp: 'deleteExpense', adv: 'deleteAdvance', ct: 'deleteCashTransfer', pt: 'deletePartyTransfer', wtx: 'deleteWorkerTx', sort: 'deleteSort', ex: 'deleteExtract', ptx: 'deletePartnerTx', cc: 'deleteCashCount', wo: 'deleteWriteOff' }[type]; },
+    deleteActionOf(type) { return { inv: 'deleteInvoice', tx: 'deleteTransaction', move: 'deleteStockMove', pay: 'deletePayment', exp: 'deleteExpense', adv: 'deleteAdvance', ct: 'deleteCashTransfer', pt: 'deletePartyTransfer', wtx: 'deleteWorkerTx', sort: 'deleteSort', ex: 'deleteExtract', ptx: 'deletePartnerTx', cc: 'deleteCashCount', wo: 'deleteWriteOff', fat: 'deleteAssetTx' }[type]; },
     openEdit(ref) {
       const r = ref.rec;
       this.ledger.show = false;
@@ -19,6 +19,7 @@ window.KhordaParts.push(() => ({
       else if (ref.type === 'ptx') this.openPtxModal(null, r.Type, r);
       else if (ref.type === 'cc') this.openCashCount(r.Cashbox_ID, r);
       else if (ref.type === 'wo') this.openWriteOff(r.Party, r);
+      else if (ref.type === 'fat') { const a = this.assetById(r.Asset_ID); if (a && r.Type === 'شراء') this.openAssetModal(a); else if (a) this.notify('لتعديل البيع: الغي البيع من كارت الأصل وسجله تاني', 'error'); }
       else if (ref.type === 'wtx') { const w = this.workerById(r.Worker_ID); if (r.Type === 'راتب') this.openSalaryModal(w, r); else this.openWtxModal(w, r.Type, r); }
     },
 

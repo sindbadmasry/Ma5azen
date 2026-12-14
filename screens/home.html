@@ -94,6 +94,15 @@
             <p class="text-xl font-black tabular-nums" :class="stats.sortGain + stats.partnerGoods >= 0 ? 'text-teal-600' : 'text-rose-600'" x-text="fmt(stats.sortGain + stats.partnerGoods)"></p>
           </div>
         </template>
+        <template x-if="seeAll && (stats.depreciation || stats.assetGain)">
+          <div class="col-span-2 kpi border-t-4 border-slate-400 shadow-sm flex justify-between items-center">
+            <div>
+              <p class="text-[10px] font-black text-slate-400">الأصول الثابتة</p>
+              <p class="text-[10px] font-bold text-slate-400" x-text="'إهلاك ' + fmt(stats.depreciation) + (stats.assetGain ? ' — بيع أصول ' + fmt(stats.assetGain) : '')"></p>
+            </div>
+            <p class="text-xl font-black tabular-nums" :class="stats.assetGain - stats.depreciation >= 0 ? 'text-teal-600' : 'text-rose-600'" x-text="fmt(stats.assetGain - stats.depreciation)"></p>
+          </div>
+        </template>
         <template x-if="seeAll && (stats.cashDiff || stats.writeOffs)">
           <div class="col-span-2 kpi border-t-4 border-rose-400 shadow-sm flex justify-between items-center">
             <div>

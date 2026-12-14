@@ -26,6 +26,7 @@ window.KhordaParts.push(() => ({
       this.invoices.filter(i => mine(i) && i.Paid).forEach(i => rows.push({ date: i.Date, desc: (i.Type === 'شراء' ? 'دفع فاتورة شراء - ' : 'استلم ثمن فاتورة بيع - ') + i.Party + ' (' + this.invSummary(i) + ')', a: i.Type === 'شراء' ? i.Paid : 0, b: i.Type === 'بيع' ? i.Paid : 0, ref: { type: 'inv', rec: i } }));
       (this.data.Payments || []).filter(mine).forEach(r => rows.push({ date: r.Date, desc: (r.Type === 'صرف' ? 'دفع لـ ' : 'استلم من ') + r.Party + (r.Notes ? ' - ' + r.Notes : ''), a: r.Type === 'صرف' ? this.num(r.Amount) : 0, b: r.Type === 'قبض' ? this.num(r.Amount) : 0, ref: { type: 'pay', rec: r } }));
       (this.data.Expenses || []).filter(mine).forEach(e => rows.push({ date: e.Date, desc: 'دفع مصروف: ' + (e.Category || e.Description), a: this.num(e.Amount), b: 0, ref: { type: 'exp', rec: e } }));
+      (this.data.AssetTx || []).filter(mine).forEach(t => rows.push(this.assetTxRow(t, t.Type === 'شراء' ? 'a' : 'b')));
       (this.data.PartnerTx || []).filter(mine).forEach(r => {
         const v = this.num(r.Amount);
         const credit = r.Type === 'إيداع' || (r.Type === 'أرباح' && v > 0);
@@ -41,6 +42,7 @@ window.KhordaParts.push(() => ({
       this.invoices.filter(mine).forEach(i => { if (i.Type === 'شراء') s.paidFor += i.Paid; else s.collected += i.Paid; });
       (this.data.Payments || []).filter(mine).forEach(r => { if (r.Type === 'صرف') s.paidFor += this.num(r.Amount); else s.collected += this.num(r.Amount); });
       (this.data.Expenses || []).filter(mine).forEach(e => { s.paidFor += this.num(e.Amount); });
+      (this.data.AssetTx || []).filter(mine).forEach(t => { if (t.Type === 'شراء') s.paidFor += this.num(t.Amount); else s.collected += this.num(t.Amount); });
       (this.data.PartnerTx || []).filter(mine).forEach(r => {
         const v = this.num(r.Amount);
         if (r.Type === 'إيداع') s.deposits += v; else if (r.Type === 'سحب') s.withdrawals += v; else if (r.Type === 'بضاعة') s.goods += v; else if (r.Type === 'أرباح') s.profits += v;
@@ -99,7 +101,7 @@ window.KhordaParts.push(() => ({
     },
     get firstDataDay() {
       let first = '';
-      ['Transactions', 'StockMoves', 'Payments', 'Expenses', 'WorkerTx', 'Sorts', 'PartnerTx', 'Extracts', 'Settlements', 'CashCounts', 'WriteOffs'].forEach(k => (this.data[k] || []).forEach(r => { const d = this.dateKey(r.Date); if (d && (!first || d < first)) first = d; }));
+      ['Transactions', 'StockMoves', 'Payments', 'Expenses', 'WorkerTx', 'Sorts', 'PartnerTx', 'Extracts', 'Settlements', 'CashCounts', 'WriteOffs', 'AssetTx'].forEach(k => (this.data[k] || []).forEach(r => { const d = this.dateKey(r.Date); if (d && (!first || d < first)) first = d; }));
       return first || this.today();
     },
     nextDay(k) { const d = new Date(k + 'T12:00:00'); d.setDate(d.getDate() + 1); return this.dateKey(d); },
@@ -159,7 +161,7 @@ window.KhordaParts.push(() => ({
       return { batches, parts, total, count: batches.length, und, undProfit: und ? this.round(und.netProfit) : 0 };
     },
     distBreakdown(s) {
-      return [['مجمل ربح المبيعات', s.grossProfit], ['ربح الفرز', s.sortGain], ['ربح بضاعة الشركاء', s.partnerGoods], ['المصروفات', -s.expenses], ['الرواتب', -s.salaries], ['الهالك', -s.wasteLoss], ['فروق جرد الخزن', s.cashDiff], ['الشطب والخصومات', s.writeOffs]].map(([l, v]) => [l, this.round(v) || 0]);
+      return [['مجمل ربح المبيعات', s.grossProfit], ['ربح الفرز', s.sortGain], ['ربح بضاعة الشركاء', s.partnerGoods], ['المصروفات', -s.expenses], ['الرواتب', -s.salaries], ['الهالك', -s.wasteLoss], ['فروق جرد الخزن', s.cashDiff], ['الشطب والخصومات', s.writeOffs], ['إهلاك الأصول', -s.depreciation], ['مكسب/خسارة بيع أصول', s.assetGain]].map(([l, v]) => [l, this.round(v) || 0]);
     },
     deleteDistribution(b) {
       this.confirmAction('حذف توزيع الفترة ' + b.from + ' إلى ' + b.to + '؟ هيتشال نصيب كل الشركاء من الفترة دي', async () => {

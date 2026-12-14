@@ -62,6 +62,45 @@
         <p x-show="!holders.length" class="text-center text-slate-400 text-xs font-bold">لا توجد سلف مسجلة</p>
       </div>
 
+      <div x-show="seeAll" class="bg-white p-5 rounded-3xl shadow-sm space-y-3" id="assets-card">
+        <div class="flex justify-between items-start gap-2">
+          <div>
+            <p class="font-black"><i class="fa-solid fa-truck-pickup ml-1 text-slate-600"></i> الأصول الثابتة</p>
+            <p class="text-[10px] font-bold text-slate-400">موازين، عربيات، ونش، مكابس… قيمتها بتقل كل شهر بالإهلاك، والإهلاك بيتخصم من الربح</p>
+          </div>
+          <button x-show="isAdmin" @click="openAssetModal(null)" class="mini bg-slate-800 text-white whitespace-nowrap">+ أصل</button>
+        </div>
+        <div x-show="assets.length" class="grid grid-cols-3 gap-2 text-center">
+          <div class="p-2 bg-slate-50 rounded-xl"><p class="text-[10px] font-bold text-slate-500">التكلفة</p><p class="font-black tabular-nums text-sm" x-text="fmt(assetTotals.cost)"></p></div>
+          <div class="p-2 bg-slate-50 rounded-xl"><p class="text-[10px] font-bold text-slate-500">الإهلاك المتراكم</p><p class="font-black tabular-nums text-sm text-rose-600" x-text="fmt(assetTotals.accum)"></p></div>
+          <div class="p-2 bg-slate-50 rounded-xl"><p class="text-[10px] font-bold text-slate-500">القيمة الدفترية</p><p class="font-black tabular-nums text-sm" x-text="fmt(assetTotals.book)"></p></div>
+        </div>
+        <p x-show="assetTotals.monthly" class="text-[11px] font-bold text-slate-500" x-text="'الإهلاك الشهري الحالي: ' + fmt(assetTotals.monthly) + ' ج'"></p>
+        <template x-for="a in sortedAssets" :key="a.ID">
+          <div class="p-3 bg-slate-50 rounded-2xl" :class="a.Status === 'مباع' ? 'opacity-60' : ''">
+            <div class="flex justify-between items-start gap-2">
+              <div>
+                <p class="font-black text-sm"><span x-text="a.Name"></span>
+                  <span x-show="a.Category" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-200 text-slate-600" x-text="a.Category"></span>
+                  <span x-show="a.Status === 'مباع'" class="text-[10px] px-2 py-0.5 rounded-full bg-rose-100 text-rose-700" x-text="num(a.Disposal_Price) ? 'اتباع ' + fmtDate(a.Disposal_Date) : 'اتكهّن ' + fmtDate(a.Disposal_Date)"></span></p>
+                <p class="text-[10px] font-bold text-slate-400" x-text="'من ' + fmtDate(a.Purchase_Date) + ' — عمر ' + fmt(num(a.Life_Months) / 12) + ' سنة — إهلاك ' + fmt(assetMonthly(a)) + ' / شهر' + (a.Opening === 'نعم' ? ' — مملوك قبل البرنامج' : '')"></p>
+              </div>
+              <div class="text-left">
+                <p class="font-black tabular-nums text-sm" x-text="fmt(assetBook(a))"></p>
+                <p class="text-[10px] font-bold text-slate-400 whitespace-nowrap" x-text="'من ' + fmt(a.Cost)"></p>
+              </div>
+            </div>
+            <div x-show="isAdmin" class="flex gap-2 mt-2">
+              <button x-show="a.Status !== 'مباع'" @click="openSellAsset(a)" class="flex-1 py-1.5 bg-white text-emerald-700 rounded-lg text-[10px] font-black">بيع / تكهين</button>
+              <button x-show="a.Status === 'مباع'" @click="unsellAsset(a)" class="flex-1 py-1.5 bg-white text-amber-700 rounded-lg text-[10px] font-black">إلغاء البيع</button>
+              <button x-show="a.Status !== 'مباع'" @click="openAssetModal(a)" class="px-2 py-1.5 bg-white text-slate-500 rounded-lg text-[10px]" title="تعديل"><i class="fa-solid fa-pen"></i></button>
+              <button x-show="a.Status !== 'مباع'" @click="deleteAsset(a)" class="px-2 py-1.5 bg-white text-rose-500 rounded-lg text-[10px]" title="حذف"><i class="fa-solid fa-trash"></i></button>
+            </div>
+          </div>
+        </template>
+        <p x-show="!assets.length" class="text-center text-slate-400 text-xs font-bold">لا توجد أصول مسجلة</p>
+      </div>
+
       <div x-show="seeAll" class="bg-white p-5 rounded-3xl shadow-sm space-y-3">
         <div class="flex justify-between items-start gap-2">
           <div>

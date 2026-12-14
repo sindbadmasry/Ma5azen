@@ -1,0 +1,65 @@
+<!-- ===================== أصل ثابت ===================== -->
+<div x-show="faModal.show" x-cloak class="fixed inset-0 z-[500] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="bg-white w-full max-w-md rounded-lg p-6 max-h-[92vh] overflow-y-auto custom-scrollbar space-y-3">
+    <h3 class="font-black text-xl"><i class="fa-solid fa-truck-pickup ml-1 text-slate-600"></i> <span x-text="faForm.ID ? 'تعديل أصل' : 'إضافة أصل ثابت'"></span></h3>
+    <div class="grid grid-cols-2 gap-2">
+      <div><label class="lbl">الاسم</label><input type="text" x-model="faForm.Name" class="inp" id="fa-name" placeholder="ميزان بسكول"></div>
+      <div><label class="lbl">النوع</label><input type="text" x-model="faForm.Category" class="inp" list="fa-cats" placeholder="معدات"><datalist id="fa-cats"><option>معدات</option><option>عربيات</option><option>موازين</option><option>مباني وتجهيزات</option><option>أجهزة</option></datalist></div>
+    </div>
+    <label class="flex items-center gap-2 text-sm font-bold"><input type="checkbox" x-model="faForm.Opening" :disabled="faForm.locked"> مملوك قبل البرنامج (من غير دفع دلوقتي)</label>
+    <p x-show="faForm.Opening" class="text-[10px] font-bold text-amber-700">اكتب قيمته الحالية كتكلفة، والعمر اللي فاضل له، وتاريخ النهارده (أو تاريخ بداية البرنامج).</p>
+    <div class="grid grid-cols-2 gap-2">
+      <div><label class="lbl" x-text="faForm.Opening ? 'التاريخ' : 'تاريخ الشراء'"></label><input type="date" x-model="faForm.Purchase_Date" :disabled="faForm.locked" class="inp"></div>
+      <div><label class="lbl" x-text="faForm.Opening ? 'قيمته الحالية' : 'التكلفة'"></label><input type="number" step="any" x-model="faForm.Cost" :disabled="faForm.locked" class="inp" id="fa-cost"></div>
+      <div><label class="lbl">العمر الإنتاجي (سنين)</label><input type="number" step="any" x-model="faForm.Years" class="inp" id="fa-years"></div>
+      <div><label class="lbl">قيمته خردة في الآخر</label><input type="number" step="any" x-model="faForm.Salvage" class="inp"></div>
+    </div>
+    <div class="p-3 bg-slate-50 rounded-2xl flex justify-between text-sm font-black"><span>الإهلاك الشهري</span><span class="tabular-nums" x-text="fmt(faMonthly) + ' ج'"></span></div>
+    <template x-if="!faForm.Opening && !faForm.locked">
+      <div class="space-y-2">
+        <div><label class="lbl">الدفع</label>
+          <select x-model="faForm.Source" class="inp text-sm">
+            <template x-for="o in moneyOptions(true, 'pay')" :key="o.v"><option :value="o.v" x-text="o.n" :selected="o.v === faForm.Source"></option></template>
+            <option value="CREDIT" :selected="faForm.Source === 'CREDIT'">آجل على البائع</option>
+          </select></div>
+        <div x-show="faForm.Source === 'CREDIT'"><label class="lbl">البائع</label><input type="text" x-model="faForm.Party" class="inp"></div>
+      </div>
+    </template>
+    <p x-show="faForm.locked" class="text-[10px] font-bold text-slate-500">شراء الأصل في فترة مقفلة: تقدر تعدّل الاسم والعمر بس.</p>
+    <div><label class="lbl">المخزن (اختياري، لربح كل مخزن)</label>
+      <select x-model="faForm.Warehouse_ID" class="inp text-sm"><option value="">كل الشركة</option><template x-for="w in warehouses" :key="w.ID"><option :value="w.ID" x-text="w.Name" :selected="w.ID === faForm.Warehouse_ID"></option></template></select></div>
+    <div><label class="lbl">ملاحظات</label><input type="text" x-model="faForm.Notes" class="inp"></div>
+    <div class="flex gap-2">
+      <button @click="faModal.show = false" class="flex-1 py-3 bg-slate-100 rounded-2xl font-black">إلغاء</button>
+      <button @click="saveAsset()" class="flex-1 py-3 bg-slate-800 text-white rounded-2xl font-black" x-text="faForm.ID ? 'حفظ التعديل' : 'حفظ'"></button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== بيع / تكهين أصل ===================== -->
+<div x-show="faSell.show" x-cloak class="fixed inset-0 z-[500] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="bg-white w-full max-w-md rounded-lg p-6 max-h-[92vh] overflow-y-auto custom-scrollbar space-y-3">
+    <h3 class="font-black text-xl" x-text="'بيع / تكهين: ' + (faSell.name || '')"></h3>
+    <div class="grid grid-cols-2 gap-2">
+      <div><label class="lbl">التاريخ</label><input type="date" x-model="faSell.Date" class="inp"></div>
+      <div><label class="lbl">سعر البيع (صفر = تكهين)</label><input type="number" step="any" x-model="faSell.Amount" class="inp" id="fa-price"></div>
+    </div>
+    <div class="p-3 bg-slate-50 rounded-2xl text-sm font-black space-y-1">
+      <div class="flex justify-between"><span>القيمة الدفترية في التاريخ ده</span><span class="tabular-nums" x-text="fmt(faSellBook)"></span></div>
+      <div x-show="faSell.Amount !== ''" class="flex justify-between" :class="num(faSell.Amount) - faSellBook >= 0 ? 'text-emerald-700' : 'text-rose-700'"><span x-text="num(faSell.Amount) - faSellBook >= 0 ? 'مكسب' : 'خسارة'"></span><span class="tabular-nums" x-text="fmt(Math.abs(num(faSell.Amount) - faSellBook))"></span></div>
+    </div>
+    <div x-show="num(faSell.Amount) > 0" class="space-y-2">
+      <div><label class="lbl">الفلوس</label>
+        <select x-model="faSell.Source" class="inp text-sm">
+          <template x-for="o in moneyOptions(true, 'get')" :key="o.v"><option :value="o.v" x-text="o.n" :selected="o.v === faSell.Source"></option></template>
+          <option value="CREDIT">آجل على المشتري</option>
+        </select></div>
+      <div x-show="faSell.Source === 'CREDIT'"><label class="lbl">المشتري</label><input type="text" x-model="faSell.Party" class="inp"></div>
+    </div>
+    <div><label class="lbl">ملاحظات</label><input type="text" x-model="faSell.Notes" class="inp"></div>
+    <div class="flex gap-2">
+      <button @click="faSell.show = false" class="flex-1 py-3 bg-slate-100 rounded-2xl font-black">إلغاء</button>
+      <button @click="sellAsset()" class="flex-1 py-3 bg-emerald-600 text-white rounded-2xl font-black">تسجيل</button>
+    </div>
+  </div>
+</div>
