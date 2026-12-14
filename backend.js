@@ -1702,7 +1702,10 @@ function deletePartnerTx_(id, user) {
   const r = findById_('PartnerTx', id);
   if (!r) throw new Error('الحركة غير موجودة');
   if (r.Type === 'أرباح') {
-    const rows = readSheet_('PartnerTx').filter(x => x.Type === 'أرباح' && String(x.Batch_ID) === String(r.Batch_ID));
+    const all = readSheet_('PartnerTx').filter(x => x.Type === 'أرباح');
+    const rows = all.filter(x => String(x.Batch_ID) === String(r.Batch_ID));
+    // التوزيعات متتالية: لو اتمسح توزيع في النص الفترة بتاعته متتوزعش تاني
+    if (all.some(x => String(x.Batch_ID) !== String(r.Batch_ID) && dayKey_(x.Period_To) > dayKey_(r.Period_To))) throw new Error('امسح التوزيعات اللي بعده الأول (آخر توزيع بس اللي يتمسح)');
     audit_(user, 'حذف', 'PartnerTx', r.Batch_ID, rows, null);
     rows.slice().reverse().forEach(x => deleteRow_('PartnerTx', findById_('PartnerTx', x.ID)._row));
     saveSetting_('Profit_Distributed_To', lastDistribution_());

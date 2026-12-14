@@ -163,3 +163,81 @@
     </div>
   </template>
 </div>
+
+<!-- ===================== تقرير توزيع الأرباح ===================== -->
+<div x-show="distReport" x-cloak class="fixed inset-0 z-[500] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4">
+  <template x-if="distReport">
+    <div class="bg-white w-full max-w-3xl rounded-t-lg sm:rounded-lg p-5 max-h-[94vh] overflow-y-auto custom-scrollbar space-y-4" x-data="{ get t() { return distTotals; } }">
+      <div class="flex justify-between items-center gap-2">
+        <h3 class="font-black text-xl"><i class="fa-solid fa-scale-balanced ml-1 text-indigo-600"></i> تقرير توزيع الأرباح</h3>
+        <div class="flex gap-2">
+          <button @click="printDistReport()" class="p-2 bg-slate-100 rounded-xl text-slate-600" title="طباعة"><i class="fa-solid fa-print"></i></button>
+          <button @click="asPdf(() => printDistReport())" class="p-2 bg-rose-50 rounded-xl text-rose-700" title="مشاركة PDF"><i class="fa-solid fa-file-pdf"></i></button>
+          <button @click="exportDistReport()" class="p-2 bg-emerald-50 rounded-xl text-emerald-700" title="تصدير Excel"><i class="fa-solid fa-file-excel"></i></button>
+          <button @click="waDistReport()" class="p-2 bg-green-50 rounded-xl text-green-700" title="واتساب"><i class="fa-brands fa-whatsapp"></i></button>
+          <button @click="distReport = false" class="p-2 text-slate-400 text-xl"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+        <div class="p-3 bg-indigo-50 rounded-2xl"><p class="text-[10px] font-bold text-indigo-700">إجمالي الموزع</p><p class="font-black text-indigo-800 tabular-nums" x-text="fmt(t.total)"></p></div>
+        <div class="p-3 bg-slate-50 rounded-2xl"><p class="text-[10px] font-bold text-slate-500">عدد التوزيعات</p><p class="font-black tabular-nums" x-text="t.count"></p></div>
+        <div class="p-3 bg-slate-50 rounded-2xl"><p class="text-[10px] font-bold text-slate-500">آخر توزيع حتى</p><p class="font-black tabular-nums" x-text="lastDistributed || '—'"></p></div>
+        <div class="p-3 bg-emerald-50 rounded-2xl"><p class="text-[10px] font-bold text-emerald-700">لم يوزع بعد</p><p class="font-black tabular-nums" :class="t.undProfit >= 0 ? 'text-emerald-700' : 'text-rose-600'" x-text="fmt(t.undProfit)"></p></div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-[11px] min-w-[480px]">
+          <thead class="bg-slate-50 text-slate-500"><tr><th class="p-2 text-right">الشريك</th><th class="p-2">النسبة</th><th class="p-2">إجمالي أرباحه</th><th class="p-2">سحب نقدي</th><th class="p-2">بضاعة</th><th class="p-2">رصيده</th></tr></thead>
+          <tbody>
+            <template x-for="p in t.parts" :key="p.id">
+              <tr class="border-t font-bold text-center">
+                <td class="p-2 text-right" x-text="p.name"></td><td class="p-2" x-text="fmt(p.share) + '%'"></td>
+                <td class="p-2 text-emerald-600" x-text="fmt(p.profits)"></td><td class="p-2 text-rose-600" x-text="fmt(p.withdrawals)"></td><td class="p-2 text-rose-600" x-text="fmt(p.goods)"></td>
+                <td class="p-2 font-black" :class="p.balance >= 0 ? 'text-indigo-700' : 'text-rose-700'" x-text="partnerText(p.balance)"></td>
+              </tr>
+            </template>
+            <tr x-show="!t.parts.length"><td colspan="6" class="p-4 text-center text-slate-400">لا يوجد شركاء</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div x-show="t.und" class="p-4 bg-emerald-50 rounded-2xl text-xs font-bold space-y-1">
+        <div class="flex justify-between items-center gap-2">
+          <p class="font-black text-emerald-800">أرباح لم توزع بعد <span class="whitespace-nowrap" x-text="'من ' + undistributedFrom"></span> <span class="whitespace-nowrap" x-text="'إلى ' + today()"></span></p>
+          <button x-show="isAdmin && t.undProfit" @click="distReport = false; openDistribute()" class="mini bg-emerald-600 text-white whitespace-nowrap">توزيع الآن</button>
+        </div>
+        <template x-for="[l, v] in (t.und ? distBreakdown(t.und) : [])" :key="l">
+          <div class="flex justify-between"><span x-text="l"></span><span class="tabular-nums" :class="v < 0 ? 'text-rose-600' : ''" x-text="v < 0 ? '- ' + fmt(-v) : fmt(v)"></span></div>
+        </template>
+        <div class="flex justify-between font-black text-sm border-t pt-1"><span>صافي الربح</span><span class="tabular-nums" x-text="fmt(t.undProfit)"></span></div>
+        <template x-for="p in t.parts.filter(x => x.share > 0)" :key="p.id">
+          <div class="flex justify-between text-emerald-800"><span x-text="'نصيب ' + p.name + ' (' + fmt(p.share) + '%)'"></span><span class="tabular-nums" x-text="fmt(round(t.undProfit * p.share / 100))"></span></div>
+        </template>
+      </div>
+
+      <div class="space-y-2">
+        <p class="font-black text-sm">التوزيعات</p>
+        <template x-for="b in t.batches" :key="b.id">
+          <div class="p-3 bg-slate-50 rounded-2xl text-xs font-bold space-y-1">
+            <div class="flex justify-between items-center gap-2">
+              <span class="font-black text-sm"><span class="whitespace-nowrap" x-text="b.from"></span> ← <span class="whitespace-nowrap" x-text="b.to"></span></span>
+              <span class="flex items-center gap-3">
+                <span class="font-black tabular-nums" :class="b.profit >= 0 ? 'text-emerald-700' : 'text-rose-600'" x-text="(b.profit >= 0 ? 'ربح ' : 'خسارة ') + fmt(Math.abs(b.profit))"></span>
+                <button x-show="isAdmin && b.last" @click="deleteDistribution(b)" class="text-slate-400 hover:text-rose-600" title="حذف التوزيع"><i class="fa-solid fa-trash"></i></button>
+              </span>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <template x-for="r in b.rows" :key="r.pid">
+                <span class="px-2 py-1 bg-white rounded-lg"><span x-text="r.name"></span>: <span class="tabular-nums text-indigo-700" x-text="fmt(r.amount)"></span></span>
+              </template>
+            </div>
+            <p x-show="b.notes" class="text-slate-500" x-text="b.notes"></p>
+            <p x-show="b.changed" class="text-amber-700" x-text="'تنبيه: الحركات اتعدلت بعد التوزيع — الربح المحسوب دلوقتي ' + fmt(b.now) + ' (فرق ' + fmt(b.changed) + '). لو عايز تصلحه امسح التوزيع وأعده.'"></p>
+          </div>
+        </template>
+        <p x-show="!t.batches.length" class="text-center text-slate-400 text-xs font-bold p-3">لم يتم توزيع أرباح بعد</p>
+      </div>
+    </div>
+  </template>
+</div>

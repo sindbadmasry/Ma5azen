@@ -120,6 +120,84 @@ window.KhordaParts.push(() => ({
       });
     },
 
+    /* ---------- تقرير توزيع الأرباح ---------- */
+    get distBatches() {
+      const map = {}, list = [];
+      (this.data.PartnerTx || []).filter(r => r.Type === 'أرباح').forEach(r => {
+        const id = String(r.Batch_ID || r.ID);
+        let b = map[id];
+        if (!b) {
+          const custom = r.Notes && !/^صافي ربح /.test(String(r.Notes)) ? String(r.Notes) : '';
+          const m = /= (-?[\d.]+) ×/.exec(String(r.Notes || ''));
+          b = map[id] = { id, firstId: r.ID, from: this.dateKey(r.Period_From), to: this.dateKey(r.Period_To), date: r.Date, notes: custom, user: r.User || '', profit: m ? Number(m[1]) : null, rows: [], total: 0 };
+          list.push(b);
+        }
+        b.rows.push({ pid: r.Partner_ID, name: this.partnerName(r.Partner_ID), share: this.num((this.partnerById(r.Partner_ID) || {}).Share), amount: this.num(r.Amount) });
+        b.total += this.num(r.Amount);
+      });
+      const first = this.firstDataDay;
+      list.forEach(b => {
+        b.total = this.round(b.total);
+        if (b.profit === null) b.profit = b.total;
+        // لو البيانات اتعدلت بعد التوزيع: الربح المحسوب دلوقتي للفترة نفسها
+        b.now = b.from >= first ? this.round(this.profitStats(b.from, b.to, '').netProfit) : null;
+        b.changed = b.now !== null && Math.abs(b.now - b.profit) >= 1 ? this.round(b.now - b.profit) : 0;
+      });
+      list.sort((a, b) => b.to.localeCompare(a.to));
+      if (list[0]) list[0].last = true;
+      return list;
+    },
+    get distTotals() { return memo('distTotals', this.data, () => this.calcDistTotals()); },
+    calcDistTotals() {
+      const batches = this.distBatches;
+      const parts = this.partnersOnly.map(p => {
+        const s = this.partnerSummary(p.ID);
+        return { id: p.ID, name: p.Name, share: this.num(p.Share), profits: this.round(s.profits), withdrawals: this.round(s.withdrawals), goods: this.round(s.goods), balance: this.round(s.balance) };
+      });
+      const total = this.round(batches.reduce((a, b) => a + b.total, 0));
+      const und = this.undistributedFrom > this.today() ? null : this.profitStats(this.undistributedFrom, this.today(), '');
+      return { batches, parts, total, count: batches.length, und, undProfit: und ? this.round(und.netProfit) : 0 };
+    },
+    distBreakdown(s) {
+      return [['مجمل ربح المبيعات', s.grossProfit], ['ربح الفرز', s.sortGain], ['ربح بضاعة الشركاء', s.partnerGoods], ['المصروفات', -s.expenses], ['الرواتب', -s.salaries], ['الهالك', -s.wasteLoss]].map(([l, v]) => [l, this.round(v) || 0]);
+    },
+    deleteDistribution(b) {
+      this.confirmAction('حذف توزيع الفترة ' + b.from + ' إلى ' + b.to + '؟ هيتشال نصيب كل الشركاء من الفترة دي', async () => {
+        await this.run('deletePartnerTx', { id: b.firstId }, 'تم حذف التوزيع');
+      });
+    },
+    printDistReport() {
+      const e = s => this.escape(s), t = this.distTotals;
+      const parts = t.parts.map(p => `<tr><td>${e(p.name)}</td><td>${this.fmt(p.share)}%</td><td>${this.fmt(p.profits)}</td><td>${this.fmt(p.withdrawals)}</td><td>${this.fmt(p.goods)}</td><td><b>${e(this.partnerText(p.balance))}</b></td></tr>`).join('');
+      const batches = t.batches.map(b => `<tr><td>${e(b.from)} إلى ${e(b.to)}</td><td>${this.fmt(b.profit)}</td>${t.parts.map(p => { const r = b.rows.find(x => String(x.pid) === String(p.id)); return `<td>${r ? this.fmt(r.amount) : '—'}</td>`; }).join('')}<td>${e(b.notes)}${b.changed ? ' (الربح اتغير بعد التوزيع: ' + this.fmt(b.now) + ')' : ''}</td></tr>`).join('');
+      const und = t.und ? `<h3>أرباح لم توزع بعد (من ${e(this.undistributedFrom)} إلى ${e(this.today())})</h3><table>${this.distBreakdown(t.und).map(([l, v]) => `<tr><td>${l}</td><td>${v < 0 ? '- ' + this.fmt(-v) : this.fmt(v)}</td></tr>`).join('')}<tr><th>صافي الربح</th><th>${this.fmt(t.undProfit)}</th></tr>${t.parts.filter(p => p.share > 0).map(p => `<tr><td>نصيب ${e(p.name)} (${this.fmt(p.share)}%)</td><td>${this.fmt(this.round(t.undProfit * p.share / 100))}</td></tr>`).join('')}</table>` : '';
+      const body = `${this.printHeader()}<h3>تقرير توزيع الأرباح حتى ${e(this.today())}</h3>
+        <p class="muted">إجمالي الموزع: ${this.fmt(t.total)} — عدد التوزيعات: ${t.count}${this.lastDistributed ? ' — آخر توزيع حتى ' + e(this.lastDistributed) : ''}</p>
+        <table><tr><th>الشريك</th><th>النسبة</th><th>إجمالي أرباحه</th><th>سحب نقدي</th><th>بضاعة</th><th>رصيده</th></tr>${parts}</table>
+        <h3>التوزيعات</h3><table><tr><th>الفترة</th><th>صافي الربح</th>${t.parts.map(p => `<th>${e(p.name)}</th>`).join('')}<th>ملاحظات</th></tr>${batches || '<tr><td colspan="9">لا توجد توزيعات</td></tr>'}</table>${und}`;
+      this.printHtml('تقرير توزيع الأرباح', body);
+    },
+    exportDistReport() {
+      const t = this.distTotals;
+      const sheets = [
+        { name: 'الشركاء', head: ['الشريك', 'النسبة %', 'إجمالي أرباحه', 'سحب نقدي', 'بضاعة', 'الرصيد', 'الحالة'], rows: t.parts.map(p => [p.name, p.share, this.xn(p.profits), this.xn(p.withdrawals), this.xn(p.goods), this.xn(p.balance), this.partnerText(p.balance)]) },
+        { name: 'التوزيعات', head: ['من', 'إلى', 'تاريخ التوزيع', 'صافي الربح'].concat(t.parts.map(p => p.name)).concat(['الربح المحسوب الآن', 'ملاحظات', 'المستخدم']),
+          rows: t.batches.map(b => [b.from, b.to, this.xd(b.date), this.xn(b.profit)].concat(t.parts.map(p => { const r = b.rows.find(x => String(x.pid) === String(p.id)); return r ? this.xn(r.amount) : ''; })).concat([b.now === null ? '' : this.xn(b.now), b.notes, b.user])) }
+      ];
+      if (t.und) sheets.push({ name: 'لم يوزع بعد', head: ['البند', 'القيمة'], rows: [['من', this.undistributedFrom], ['إلى', this.today()]].concat(this.distBreakdown(t.und).map(([l, v]) => [l, this.xn(v)])).concat([['صافي الربح', this.xn(t.undProfit)]]).concat(t.parts.filter(p => p.share > 0).map(p => ['نصيب ' + p.name + ' (' + p.share + '%)', this.xn(t.undProfit * p.share / 100)])) });
+      return this.exportExcel('profit-distribution', sheets, 'توزيع الأرباح');
+    },
+    waDistReport() {
+      const t = this.distTotals, L = [this.shopName, '📊 تقرير توزيع الأرباح حتى ' + this.today(), ''];
+      t.parts.forEach(p => L.push('👤 ' + p.name + ' (' + this.fmt(p.share) + '%): أرباح ' + this.fmt(p.profits) + ' — سحب ' + this.fmt(p.withdrawals + p.goods) + ' — الرصيد ' + this.partnerText(p.balance)));
+      if (t.batches.length) {
+        L.push('', '🗓️ آخر التوزيعات:');
+        t.batches.slice(0, 12).forEach(b => L.push('• ' + b.from + ' ← ' + b.to + ': ' + this.fmt(b.profit) + ' (' + b.rows.map(r => r.name + ' ' + this.fmt(r.amount)).join('، ') + ')'));
+      }
+      L.push('', 'إجمالي الموزع: ' + this.fmt(t.total));
+      if (t.und) L.push('لم يوزع بعد (من ' + this.undistributedFrom + '): ' + this.fmt(t.undProfit));
+      this.waOpen('', L.join('\n'));
+    },
     /* ---------- مركز الشركة (الأصول والالتزامات) ---------- */
     get companyPosition() {
       const stock = this.stockValue('');

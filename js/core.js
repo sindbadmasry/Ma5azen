@@ -2,7 +2,7 @@ const COMPANIES_KEY = 'khorda_companies', CURRENT_KEY = 'khorda_current';
 // رابط التطبيق على الويب (للدعوات وفحص التحديثات): من الإعدادات، أو الموقع المفتوح منه الآن، أو GitHub Pages
 const APP_URL = (window.KHORDA_CONFIG && KHORDA_CONFIG.appUrl) ||
   (location.protocol === 'https:' && !/^(localhost|127\.)/.test(location.hostname) ? location.origin + location.pathname.replace(/[^/]*$/, '') : 'https://sindbadmasry.github.io/Ma5azen/');
-const APP_VERSION = '6.7.4';
+const APP_VERSION = '6.8.0';
 const SESSION_KEY = 'scrap_session';
 const XLSX_URL = 'vendor/xlsx.full.min.js';
 const SHEET_LABELS = {
@@ -116,7 +116,7 @@ function scrapApp() {
     moveModal: { show: false }, moveForm: { Pack_Name: '', T: { on: false, Mode: 'fixed', Rate: '', Amount: '', Party: '', Pay: 'now', In_Cost: false, Source: '' } },
     exModal: { show: false }, exForm: { outputs: [] }, stModal: { show: false }, stForm: {}, srep: { show: false, id: '' },
     partnerModal: { show: false }, partnerForm: {}, ptxModal: { show: false }, ptxForm: {},
-    distW: { show: false, from: '', to: '', notes: '' }, partnersReport: false,
+    distW: { show: false, from: '', to: '', notes: '' }, partnersReport: false, distReport: false,
     matModal: { show: false }, matForm: { Packages: [] },
     whModal: { show: false }, whForm: {},
     cbModal: { show: false }, cbForm: {},
