@@ -237,3 +237,46 @@ thead th { background: #f4f6f9; color: #3e556c; font-weight: 700; }
   .page-modal .pm-body.inv-body { margin-top: 12px; padding: 20px 24px 0; }
   .page-modal .save-row { margin: 0 -24px; padding: 12px 24px; border-radius: 0 0 6px 6px; }
 }
+
+/* ================= المراجعة (المدير) ================= */
+.rev-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rev-head h2 { font-size: 18px; font-weight: 700; color: #1f2d3d; line-height: 1.3; }
+.rev-head small { display: block; font-size: 12px; color: #71879e; font-weight: 600; }
+.rev-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.rev-kpi { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; text-align: right; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rev-kpi:hover { border-color: #b5d2f6; }
+.rev-kpi small { font-size: 11px; color: #526b84; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rev-kpi b { text-align: right; font-size: 17px; font-weight: 700; color: #1f2d3d; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rev-kpi b.neg { color: #d92d20; }
+.rev-kpi em { font-style: normal; font-size: 10px; font-weight: 700; color: #d92d20; line-height: 1.4; }
+.cnt { min-width: 22px; height: 22px; border-radius: 11px; background: #e5484d; color: #fff; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; padding: 0 6px; }
+.rev-row { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-bottom: 1px solid #eef1f5; }
+.rev-row:last-child { border-bottom: 0; }
+.rev-row b { display: block; font-size: 14px; font-weight: 700; color: #1f2d3d; line-height: 1.5; }
+.rev-row small { display: block; font-size: 12px; color: #71879e; font-weight: 600; line-height: 1.6; }
+.ricon { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 15px; }
+.c-r { background: #fdeeee; color: #d92d20; } .c-a { background: #fff4e0; color: #b45309; }
+.rev-acts { display: flex; flex-direction: column; gap: 4px; align-items: stretch; flex-shrink: 0; }
+.rev .mini { padding: 5px 12px; font-size: 12px; font-weight: 700; background: #fff; white-space: nowrap; }
+.rev .mini-pri { background: var(--brand); color: #fff; border-color: var(--brand); }
+.rev .mini-ok { background: #e9f8ef; color: #137a47; border-color: #a7e3bf; }
+.rev .mini-ghost { color: #8fa2b6; border-color: transparent; background: transparent; padding: 2px 8px; }
+.feed { display: flex; gap: 10px; padding: 12px 14px; border-bottom: 1px solid #eef1f5; }
+.feed-del .what { color: #8a2a2a; }
+.avs { width: 32px; height: 32px; border-radius: 50%; background: #eef5fd; color: #1a59ac; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.feed .who { font-size: 11px; color: #71879e; font-weight: 700; }
+.feed .what { font-size: 14px; color: #2a3a4a; font-weight: 600; line-height: 1.75; }
+.feed .what b { color: #1f2d3d; font-weight: 700; }
+.rv-dim { color: #8fa2b6; font-weight: 600; font-size: 12px; }
+.diff { font-size: 12px; font-weight: 700; color: #526b84; margin-top: 4px; line-height: 1.9; }
+.diff s { background: #fdeeee; color: #a3262b; padding: 1px 6px; border-radius: 3px; }
+.diff ins { background: #e9f8ef; color: #137a47; padding: 1px 6px; border-radius: 3px; text-decoration: none; }
+.fx { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.rbadge { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 4px; }
+.rb-r { background: #fdeeee; color: #b42318; } .rb-a { background: #fff4d6; color: #8a5a00; } .rb-s { background: #eef1f5; color: #526b84; }
+.rev-more { width: 100%; padding: 10px; font-size: 13px; font-weight: 700; color: var(--brand); border-bottom: 1px solid #eef1f5; }
+.rev-empty { padding: 22px 14px; text-align: center; font-size: 13px; font-weight: 700; color: #20a464; }
+.rev-quiet { padding: 10px 14px; font-size: 12px; color: #71879e; font-weight: 600; }
+.rev-quiet > button { width: 100%; display: flex; align-items: center; gap: 8px; text-align: right; }
+.rev-quiet p { padding: 5px 0; border-top: 1px dashed #e1e6ed; line-height: 1.7; }
+@media (max-width: 400px) { .rev-kpi b { font-size: 15px; } .rev-kpi { padding: 8px 9px; } }
