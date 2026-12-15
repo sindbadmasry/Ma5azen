@@ -34,7 +34,7 @@
     <p class="text-[11px] font-bold text-slate-500" x-text="woForm.Type === 'خصم مكتسب' ? 'المورد سامحك في جزء من حسابه: الرصيد اللي ليه يقل، والمبلغ يدخل الربح كمكسب.' : (woForm.Type === 'دين معدوم' ? 'فلوس على العميل مش هترجع: تتشال من حسابه وتتحسب خسارة في الربح.' : 'خصم اتفقت عليه مع العميل: يتشال من حسابه ويتحسب خسارة في الربح.')"></p>
     <div class="grid grid-cols-2 gap-2">
       <div><label class="lbl">المبلغ</label><input type="number" step="any" x-model="woForm.Amount" class="inp" id="wo-amount"></div>
-      <div><label class="lbl">التاريخ</label><input type="date" x-model="woForm.Date" class="inp"></div>
+      <div><label class="lbl">التاريخ</label><input type="date" x-model="woForm.Date" :class="dateCls(woForm.Date)" class="inp"><small x-show="woForm.Date && woForm.Date !== today()" class="date-note" x-text="relDay(woForm.Date) + ' — ' + dayLabel(woForm.Date)"></small></div>
     </div>
     <div><label class="lbl">ملاحظات</label><input type="text" x-model="woForm.Notes" class="inp"></div>
     <div class="flex gap-2">

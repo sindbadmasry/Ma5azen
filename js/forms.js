@@ -27,7 +27,7 @@ window.KhordaParts.push(() => ({
     openTxModal(type, mat, rec) { this.openInvoice(type, mat, rec); },
     invSummary(i) { return i.lines.map(l => l.Material_Name + ' ' + this.txQtyText(l)).join('، '); },
     newLine(mat) {
-      const l = { key: ++this.lineKey, Material_ID: mat ? mat.ID : '', Pack_Name: '', useScale: false, Gross: '', Tare: '', Qty: '', Unit_Price: '' };
+      const l = { key: ++this.lineKey, Material_ID: mat ? mat.ID : '', Pack_Name: '', useScale: false, Gross: '', Tare: '', Qty: '', Unit_Price: '', ton: false };
       if (mat) this.onLineMaterial(l);
       return l;
     },
@@ -38,12 +38,13 @@ window.KhordaParts.push(() => ({
           ID: inv.ID, orig: inv.Date, Type: inv.Type, Warehouse_ID: this.txWh(inv), Party: cash ? '' : inv.Party,
           Paid: Math.abs(inv.Paid - inv.Total) < 0.01 ? '' : inv.Paid, Source: this.srcOf(inv), Date: this.dateKey(inv.Date), Notes: inv.Notes || '',
           Truck_No: inv.Truck_No || '', Driver: inv.Driver || '', Photos: this.photoIds(inv.Photos), newPhotos: [],
-          lines: inv.lines.map(t => ({ key: ++this.lineKey, Material_ID: t.Material_ID, Pack_Name: t.Pack_Name || '', useScale: !!t.Gross, Gross: t.Gross, Tare: t.Tare, Qty: t.Pack_Name ? t.Pack_Qty : t.Qty, Unit_Price: t.Unit_Price })),
-          T: this.newTransport(inv, this.txWh(inv), inv.Type === 'شراء')
+          lines: inv.lines.map(t => ({ key: ++this.lineKey, Material_ID: t.Material_ID, Pack_Name: t.Pack_Name || '', useScale: !!t.Gross, Gross: t.Gross, Tare: t.Tare, Qty: t.Pack_Name ? t.Pack_Qty : t.Qty, Unit_Price: t.Unit_Price, ton: false })),
+          T: this.newTransport(inv, this.txWh(inv), inv.Type === 'شراء'), part: false, ackSig: '', prevParty: '', savedMsg: '',
+          more: !!(inv.Truck_No || inv.Driver || inv.Notes || this.photoIds(inv.Photos).length)
         };
       } else {
         const wh = this.myWarehouses.some(w => w.ID === this.workWh) ? this.workWh : (this.myWarehouses[0] || {}).ID;
-        this.invForm = { ID: '', Type: type, Warehouse_ID: wh, Party: '', Paid: '', Source: 'CB:' + this.whCashbox(wh), Date: this.today(), Notes: '', Truck_No: '', Driver: '', Photos: [], newPhotos: [], lines: [], T: this.newTransport(null, wh, type === 'شراء') };
+        this.invForm = { ID: '', Type: type, Warehouse_ID: wh, Party: '', Paid: '', Source: this.entrySrc(wh, type === 'شراء' ? 'pay' : 'get'), Date: this.entryDate, Notes: '', Truck_No: '', Driver: '', Photos: [], newPhotos: [], lines: [], T: this.newTransport(null, wh, type === 'شراء'), part: false, ackSig: '', prevParty: '', savedMsg: '', more: false };
         this.invForm.lines.push(this.newLine(mat));
       }
       this.invModal.show = true;
@@ -100,7 +101,7 @@ window.KhordaParts.push(() => ({
     },
     setInvType(type) {
       this.invForm.Type = type;
-      if (type === 'بيع' && this.invForm.Source.startsWith('ADV:')) this.invForm.Source = 'CB:' + this.whCashbox(this.invForm.Warehouse_ID);
+      if (type === 'بيع' && /^(ADV|PRT):/.test(this.invForm.Source)) this.invForm.Source = 'CB:' + this.whCashbox(this.invForm.Warehouse_ID);
       this.invForm.lines.forEach(l => this.onLineMaterial(l));
     },
     onInvWarehouseChange() { if (!/^(ADV|PRT):/.test(this.invForm.Source)) this.invForm.Source = 'CB:' + this.whCashbox(this.invForm.Warehouse_ID); },
@@ -109,13 +110,23 @@ window.KhordaParts.push(() => ({
     lineUnitName(l) { return l.Pack_Name || (this.lineMat(l) ? this.lineMat(l).Unit : 'وحدة'); },
     lineUnits(l) { return l.useScale && !l.Pack_Name ? Math.round((this.num(l.Gross) - this.num(l.Tare)) * 1000) / 1000 : this.num(l.Qty); },
     lineBase(l) { return Math.round(this.lineUnits(l) * this.lineFactor(l) * 1000) / 1000; },
-    lineTotal(l) { return this.round(this.lineUnits(l) * this.num(l.Unit_Price)); },
+    lineTotal(l) { return this.round(this.lineUnits(l) * this.lineUnitPrice(l)); },
+    /* السعر المقترح: سعر الصنف لو متسجل، وإلا آخر سعر اتعامل بيه (للعميل/المورد ده الأول). مفيش سعر = الخانة فاضية مش صفر */
     onLineMaterial(l) {
       const m = this.lineMat(l);
       if (!m) return;
+      const buy = this.invForm.Type === 'شراء', ref = this.refPrice(m.ID, this.invForm.Type, String(this.invForm.Party || '').trim());
       const p = this.packOf(m, l.Pack_Name);
-      if (p) { l.useScale = false; l.Unit_Price = this.round(this.invForm.Type === 'شراء' ? (this.num(p.Buy_Price) || this.num(m.Buy_Price) * this.num(p.Factor)) : p.Sell_Price); }
-      else { l.Pack_Name = ''; l.Unit_Price = this.invForm.Type === 'شراء' ? m.Buy_Price : m.Sell_Price; }
+      if (p) {
+        l.useScale = false; l.ton = false;
+        const v = buy ? (this.num(p.Buy_Price) || this.num(m.Buy_Price) * this.num(p.Factor)) : this.num(p.Sell_Price);
+        l.Unit_Price = v > 0 ? this.round(v) : (ref ? this.round(ref.p * this.num(p.Factor)) : '');
+      } else {
+        l.Pack_Name = '';
+        const v = this.num(buy ? m.Buy_Price : m.Sell_Price) || (ref ? ref.p : 0);
+        l.ton = !!this.priceTon && this.isKgMat(m);
+        l.Unit_Price = v > 0 ? (l.ton ? this.rnd(v * 1000, 4) : v) : '';
+      }
     },
     get invTotal() { return this.round(this.invForm.lines.reduce((s, l) => s + this.lineTotal(l), 0)); },
     /* تحذير لو الكمية المطلوبة أكبر من المتاح (مع احتساب الفاتورة القديمة عند التعديل) */
@@ -132,17 +143,21 @@ window.KhordaParts.push(() => ({
         return need[id] > avail + 0.0001 ? 'الكمية المطلوبة من ' + m.Name + ' (' + this.fmt(need[id]) + ') أكبر من المتاح (' + this.fmt(avail) + ' ' + m.Unit + ')' : '';
       }).filter(Boolean);
     },
-    async saveInvoice() {
-      const f = this.invForm;
+    async saveInvoice(next) {
+      const f = this.invForm, sale = f.Type === 'بيع';
       for (const [i, l] of f.lines.entries()) {
         if (!l.Material_ID) return this.notify('اختر الصنف في السطر ' + (i + 1), 'error');
         if (this.lineUnits(l) <= 0) return this.notify('الكمية في السطر ' + (i + 1) + ' يجب أن تكون أكبر من صفر', 'error');
-        if (l.Unit_Price === '' || this.num(l.Unit_Price) < 0) return this.notify('أدخل السعر في السطر ' + (i + 1), 'error');
+        if (l.Unit_Price === '' || l.Unit_Price === null || this.num(l.Unit_Price) < 0) return this.notify('اكتب السعر في السطر ' + (i + 1), 'error');
       }
       if (this.invShortages.length) return this.notify(this.invShortages[0], 'error');
+      const mode = this.invPayMode;
+      if (mode !== 'full' && !String(f.Party || '').trim()) return this.notify('اكتب اسم ' + (sale ? 'العميل' : 'المورد') + ' — الباقي هيتسجل آجل عليه', 'error');
+      if (mode === 'part' && !(this.num(f.Paid) > 0)) return this.notify('اكتب المبلغ ' + (sale ? 'المحصّل' : 'المدفوع'), 'error');
       if (f.Paid !== '' && this.num(f.Paid) > this.invTotal + 0.001) return this.notify('المدفوع أكبر من إجمالي الفاتورة', 'error');
       const trErr = this.trCheck(f.T, this.invQty);
       if (trErr) return this.notify(trErr, 'error');
+      if (!this.invAcked) return this.notify('فيه تنبيه أحمر — راجعه وعلّم «متأكد» قبل الحفظ', 'error');
       const photos = f.Photos.slice();
       if (f.newPhotos.length) {
         this.loading = true; this.loadingText = 'جاري رفع الصور...';
@@ -155,15 +170,35 @@ window.KhordaParts.push(() => ({
         f.Photos = photos; f.newPhotos = [];
       }
       const payload = {
-        ID: f.ID || '', Type: f.Type, Warehouse_ID: f.Warehouse_ID, Party: f.Party, Paid: f.Paid, Notes: f.Notes, Truck_No: f.Truck_No, Driver: f.Driver, Photos: photos.join(','),
+        ID: f.ID || '', Type: f.Type, Warehouse_ID: f.Warehouse_ID, Party: f.Party, Paid: mode === 'credit' ? 0 : (mode === 'full' ? '' : f.Paid), Notes: f.Notes, Truck_No: f.Truck_No, Driver: f.Driver, Photos: photos.join(','),
         Date: f.ID ? this.editDate(f.orig, f.Date) : this.dateParam(f.Date), ...this.parseSource(f.Source), Transport: this.trPayload(f.T, this.invQty, f.Type === 'شراء'),
         lines: f.lines.map(l => {
           const scale = l.useScale && !l.Pack_Name;
           return { Material_ID: l.Material_ID, Gross: scale ? l.Gross : '', Tare: scale ? l.Tare : '', Qty: l.Pack_Name ? '' : this.lineUnits(l),
-            Pack_Name: l.Pack_Name, Pack_Factor: l.Pack_Name ? this.lineFactor(l) : '', Pack_Qty: l.Pack_Name ? this.lineUnits(l) : '', Unit_Price: l.Unit_Price };
+            Pack_Name: l.Pack_Name, Pack_Factor: l.Pack_Name ? this.lineFactor(l) : '', Pack_Qty: l.Pack_Name ? this.lineUnits(l) : '', Unit_Price: this.rnd(this.lineUnitPrice(l), 6) };
         })
       };
-      if (await this.run('saveInvoice', payload, f.ID ? 'تم حفظ التعديل' : 'تم حفظ الفاتورة', { queue: true, label: 'فاتورة ' + f.Type + (f.Party ? ' - ' + f.Party : '') + ' (' + this.fmt(this.invTotal) + ' ج)' })) this.invModal.show = false;
+      if (f.lines.some(l => this.num(l.Unit_Price) === 0)) payload.Zero_OK = true;
+      const label = 'فاتورة ' + f.Type + (f.Party ? ' - ' + f.Party : '') + ' (' + this.fmt(this.invTotal) + ' ج)';
+      if (!await this.run('saveInvoice', payload, f.ID ? 'تم حفظ التعديل' : 'تم حفظ الفاتورة', { queue: true, label })) return;
+      if (f.ID) { this.invModal.show = false; return; }
+      this.rememberCtx(f.Warehouse_ID, f.Date, f.Source);
+      if (next) this.nextInvoice(f, mode, this.invDoneText(f)); else this.invModal.show = false;
+    },
+    /* «حفظ واللي بعده»: فاتورة جديدة بنفس المخزن والتاريخ والخزنة والصنف والسعر — الاسم والوزن فاضيين */
+    invDoneText(f) {
+      const ls = f.lines.filter(l => l.Material_ID), buy = f.Type === 'شراء', party = String(f.Party || '').trim() || (buy ? 'مورد نقدي' : 'عميل نقدي');
+      const what = ls.length === 1 ? this.qtyNice(this.lineMat(ls[0]), this.lineBase(ls[0]), ls[0]) + ' ' + this.lineMat(ls[0]).Name : ls.length + ' أصناف';
+      return 'اتسجلت: ' + (buy ? 'شراء ' : 'بيع ') + what + (buy ? ' من ' : ' لـ ') + party + ' — ' + this.fmt(this.invTotal) + ' ج';
+    },
+    nextInvoice(prev, mode, done) {
+      const l0 = prev.lines[0];
+      this.openInvoice(prev.Type);
+      const f = this.invForm;
+      Object.assign(f, { Warehouse_ID: prev.Warehouse_ID, Date: prev.Date, Source: prev.Source, prevParty: String(prev.Party || '').trim(), Paid: mode === 'credit' ? 0 : '', savedMsg: done || '' });
+      const l = f.lines[0];
+      if (l0 && l0.Material_ID) Object.assign(l, { Material_ID: l0.Material_ID, Pack_Name: l0.Pack_Name, useScale: l0.useScale, ton: l0.ton, Unit_Price: l0.Unit_Price });
+      setTimeout(() => { const sh = document.querySelector('.inv-sheet'); if (sh) sh.scrollTop = 0; const el = document.getElementById('inv-party'); if (el) el.focus({ preventScroll: true }); }, 60);
     },
 
     /* ---------- الصور ---------- */
@@ -245,7 +280,7 @@ window.KhordaParts.push(() => ({
         };
       } else {
         const from = this.myWarehouses.some(w => w.ID === (this.stockWh || this.workWh)) ? (this.stockWh || this.workWh) : (this.myWarehouses[0] || {}).ID;
-        this.moveForm = { ID: '', Type: type, Material_ID: mat ? mat.ID : '', From_Warehouse: from, To_Warehouse: '', Pack_Name: '', Qty_Sent: '', Qty_Received: '', Waste_Qty: '', Actual_Qty: '', Date: this.today(), Notes: '', T: this.newTransport(null, from) };
+        this.moveForm = { ID: '', Type: type, Material_ID: mat ? mat.ID : '', From_Warehouse: from, To_Warehouse: '', Pack_Name: '', Qty_Sent: '', Qty_Received: '', Waste_Qty: '', Actual_Qty: '', Date: this.entryDate, Notes: '', T: this.newTransport(null, from) };
       }
       this.moveModal.show = true;
     },
@@ -268,7 +303,7 @@ window.KhordaParts.push(() => ({
       if (trErr) return this.notify(trErr, 'error');
       const payload = { ...f, Pack_Factor: f.Pack_Name ? this.moveFactor : '', Date: f.ID ? this.editDate(f.orig, f.Date) : this.dateParam(f.Date), Transport: f.Type === 'نقل' ? this.trPayload(f.T, this.moveQty, false) : null };
       delete payload.orig; delete payload.T;
-      if (await this.run('saveStockMove', payload, f.ID ? 'تم حفظ التعديل' : 'تم الحفظ', { queue: true, label: f.Type + ' ' + this.unitOf(f.Material_ID) + ' ' + ((this.materialById(f.Material_ID) || {}).Name || '') })) this.moveModal.show = false;
+      if (await this.run('saveStockMove', payload, f.ID ? 'تم حفظ التعديل' : 'تم الحفظ', { queue: true, label: f.Type + ' ' + this.unitOf(f.Material_ID) + ' ' + ((this.materialById(f.Material_ID) || {}).Name || '') })) { this.keepDate(f); this.moveModal.show = false; }
     },
 
     /* ---------- الأصناف والمخازن والخزائن ---------- */
@@ -304,7 +339,7 @@ window.KhordaParts.push(() => ({
       if (rec) { this.ctForm = { ID: rec.ID, orig: rec.Date, From_Cashbox: rec.From_Cashbox, To_Cashbox: rec.To_Cashbox, Amount: rec.Amount, Date: this.dateKey(rec.Date), Notes: rec.Notes }; }
       else {
         const from = this.whCashbox(this.workWh);
-        this.ctForm = { ID: '', From_Cashbox: from, To_Cashbox: from === this.generalCb ? '' : this.generalCb, Amount: '', Date: this.today(), Notes: '' };
+        this.ctForm = { ID: '', From_Cashbox: from, To_Cashbox: from === this.generalCb ? '' : this.generalCb, Amount: '', Date: this.entryDate, Notes: '' };
       }
       this.ctModal.show = true;
     },
@@ -312,12 +347,12 @@ window.KhordaParts.push(() => ({
       const f = this.ctForm;
       if (!f.To_Cashbox || f.To_Cashbox === f.From_Cashbox) return this.notify('اختر خزنتين مختلفتين', 'error');
       if (this.num(f.Amount) <= 0) return this.notify('أدخل المبلغ', 'error');
-      if (await this.run('saveCashTransfer', { ID: f.ID, From_Cashbox: f.From_Cashbox, To_Cashbox: f.To_Cashbox, Amount: f.Amount, Notes: f.Notes, Date: f.ID ? this.editDate(f.orig, f.Date) : this.dateParam(f.Date) }, f.ID ? 'تم حفظ التعديل' : 'تم التحويل', { queue: true, label: 'تحويل ' + this.fmt(f.Amount) + ' ج' })) this.ctModal.show = false;
+      if (await this.run('saveCashTransfer', { ID: f.ID, From_Cashbox: f.From_Cashbox, To_Cashbox: f.To_Cashbox, Amount: f.Amount, Notes: f.Notes, Date: f.ID ? this.editDate(f.orig, f.Date) : this.dateParam(f.Date) }, f.ID ? 'تم حفظ التعديل' : 'تم التحويل', { queue: true, label: 'تحويل ' + this.fmt(f.Amount) + ' ج' })) { this.keepDate(f); this.ctModal.show = false; }
     },
     /* تحويل بين حسابين: المحوِّل (له) ← المحوَّل إليه (عليه)، بدون خزنة */
     openPartyTransfer(from = '', rec) {
       this.ptForm = rec ? { ID: rec.ID, orig: rec.Date, From_Party: rec.From_Party, To_Party: rec.To_Party, Amount: rec.Amount, Date: this.dateKey(rec.Date), Notes: rec.Notes || '' }
-        : { ID: '', From_Party: from || '', To_Party: '', Amount: '', Date: this.today(), Notes: '' };
+        : { ID: '', From_Party: from || '', To_Party: '', Amount: '', Date: this.entryDate, Notes: '' };
       this.ptModal.show = true;
     },
     async savePartyTransfer() {
@@ -325,24 +360,24 @@ window.KhordaParts.push(() => ({
       if (!from || !to) return this.notify('اختر الحسابين', 'error');
       if (from === to) return this.notify('اختر حسابين مختلفين', 'error');
       if (this.num(f.Amount) <= 0) return this.notify('أدخل المبلغ', 'error');
-      if (await this.run('savePartyTransfer', { ID: f.ID, From_Party: from, To_Party: to, Amount: f.Amount, Notes: f.Notes, Date: f.ID ? this.editDate(f.orig, f.Date) : this.dateParam(f.Date) }, f.ID ? 'تم حفظ التعديل' : 'تم التحويل', { queue: true, label: 'تحويل ' + this.fmt(f.Amount) + ' ج' })) this.ptModal.show = false;
+      if (await this.run('savePartyTransfer', { ID: f.ID, From_Party: from, To_Party: to, Amount: f.Amount, Notes: f.Notes, Date: f.ID ? this.editDate(f.orig, f.Date) : this.dateParam(f.Date) }, f.ID ? 'تم حفظ التعديل' : 'تم التحويل', { queue: true, label: 'تحويل ' + this.fmt(f.Amount) + ' ج' })) { this.keepDate(f); this.ptModal.show = false; }
     },
     openAdvanceModal(type, holder = '', amount = '', rec) {
       if (rec) this.advForm = { ID: rec.ID, orig: rec.Date, Type: rec.Type, Holder: rec.Holder, Cashbox_ID: rec.Cashbox_ID || this.generalCb, Amount: rec.Amount, Date: this.dateKey(rec.Date), Notes: rec.Notes };
-      else this.advForm = { ID: '', Type: this.isAdmin ? type : 'رد', Holder: holder, Cashbox_ID: this.generalCb, Amount: amount || '', Date: this.today(), Notes: '' };
+      else this.advForm = { ID: '', Type: this.isAdmin ? type : 'رد', Holder: holder, Cashbox_ID: this.generalCb, Amount: amount || '', Date: this.entryDate, Notes: '' };
       this.advModal.show = true;
     },
     async saveAdvance() {
       const f = this.advForm;
       if (!f.Holder) return this.notify('أدخل اسم المحاسب', 'error');
       if (this.num(f.Amount) <= 0) return this.notify('أدخل المبلغ', 'error');
-      if (await this.run('saveAdvance', { ID: f.ID, Type: f.Type, Holder: f.Holder, Cashbox_ID: f.Cashbox_ID, Amount: f.Amount, Notes: f.Notes, Date: f.ID ? this.editDate(f.orig, f.Date) : this.dateParam(f.Date) }, 'تم الحفظ', { queue: true, label: (f.Type === 'صرف' ? 'صرف سلفة لـ ' : 'رد سلفة من ') + f.Holder })) this.advModal.show = false;
+      if (await this.run('saveAdvance', { ID: f.ID, Type: f.Type, Holder: f.Holder, Cashbox_ID: f.Cashbox_ID, Amount: f.Amount, Notes: f.Notes, Date: f.ID ? this.editDate(f.orig, f.Date) : this.dateParam(f.Date) }, 'تم الحفظ', { queue: true, label: (f.Type === 'صرف' ? 'صرف سلفة لـ ' : 'رد سلفة من ') + f.Holder })) { this.keepDate(f); this.advModal.show = false; }
     },
 
     /* ---------- السندات والمصروفات ---------- */
     openPaymentModal(type, party = '', amount = '', rec) {
       if (rec) this.payForm = { ID: rec.ID, orig: rec.Date, Type: rec.Type, Party: rec.Party, Amount: rec.Amount, Source: this.srcOf(rec), Date: this.dateKey(rec.Date), Notes: rec.Notes };
-      else this.payForm = { ID: '', Type: type, Party: party, Amount: amount || '', Source: 'CB:' + this.whCashbox(this.workWh), Date: this.today(), Notes: '' };
+      else this.payForm = { ID: '', Type: type, Party: party, Amount: amount || '', Source: 'CB:' + this.whCashbox(this.workWh), Date: this.entryDate, Notes: '' };
       this.payModal.show = true;
     },
     setPayType(type) {
@@ -352,20 +387,23 @@ window.KhordaParts.push(() => ({
     async savePayment() {
       const f = this.payForm;
       if (!f.Party || this.num(f.Amount) <= 0) return this.notify('أدخل الاسم والمبلغ', 'error');
+      if (this.guardOnce(f, 'dup', this.payDup, 'فيه سند ' + f.Type + ' لـ ' + f.Party + ' بنفس المبلغ (' + this.fmt(f.Amount) + ' ج) في نفس اليوم — تسجله تاني؟', () => this.savePayment())) return;
       const p = { ID: f.ID, Type: f.Type, Party: f.Party, Amount: f.Amount, Notes: f.Notes, Date: f.ID ? this.editDate(f.orig, f.Date) : this.dateParam(f.Date), ...this.parseSource(f.Source) };
-      if (await this.run('savePayment', p, f.ID ? 'تم حفظ التعديل' : 'تم حفظ السند', { queue: true, label: 'سند ' + f.Type + ' - ' + f.Party + ' (' + this.fmt(f.Amount) + ' ج)' })) this.payModal.show = false;
+      if (await this.run('savePayment', p, f.ID ? 'تم حفظ التعديل' : 'تم حفظ السند', { queue: true, label: 'سند ' + f.Type + ' - ' + f.Party + ' (' + this.fmt(f.Amount) + ' ج)' })) { this.keepDate(f); this.payModal.show = false; }
     },
     openExpenseModal(source, rec) {
       if (rec) this.expForm = { ID: rec.ID, orig: rec.Date, Category: rec.Category || '', Description: rec.Description === rec.Category ? '' : rec.Description, Amount: rec.Amount, Source: this.srcOf(rec), Warehouse_ID: rec.Warehouse_ID || '', Date: this.dateKey(rec.Date), Notes: rec.Notes };
-      else this.expForm = { ID: '', Category: this.expFilter.cat || '', Description: '', Amount: '', Source: source || ('CB:' + this.whCashbox(this.workWh)), Warehouse_ID: this.defaultWh || '', Date: this.today(), Notes: '' };
+      else this.expForm = { ID: '', Category: this.expFilter.cat || '', Description: '', Amount: '', Source: source || ('CB:' + this.whCashbox(this.workWh)), Warehouse_ID: this.defaultWh || '', Date: this.entryDate, Notes: '' };
       this.expModal.show = true;
     },
     async saveExpense() {
       const f = this.expForm;
       if ((!f.Category && !f.Description) || this.num(f.Amount) <= 0) return this.notify('أدخل التصنيف أو البيان والمبلغ', 'error');
+      if (this.numericText(f.Description) && !(f.okd || {}).num) return this.confirmAction('البيان «' + f.Description + '» رقم بس — البيان هو وصف المصروف (بنزين، أكل، صيانة...) والمبلغ في خانته. تسجله كده؟', () => { f.okd = Object.assign({}, f.okd, { num: true }); this.saveExpense(); }, 'أيوه، سجّله');
+      if (this.guardOnce(f, 'dup', this.expDup, 'فيه مصروف ' + (f.Category || f.Description) + ' بنفس المبلغ (' + this.fmt(f.Amount) + ' ج) في نفس اليوم — تسجله تاني؟', () => this.saveExpense())) return;
       const src = this.parseSource(f.Source);
       const p = { ID: f.ID, Category: f.Category, Description: f.Description, Amount: f.Amount, Notes: f.Notes, Date: f.ID ? this.editDate(f.orig, f.Date) : this.dateParam(f.Date), Warehouse_ID: src.Advance_Holder ? f.Warehouse_ID : '', ...src };
-      if (await this.run('saveExpense', p, f.ID ? 'تم حفظ التعديل' : 'تم تسجيل المصروف', { queue: true, label: 'مصروف ' + (f.Category || f.Description) + ' (' + this.fmt(f.Amount) + ' ج)' })) this.expModal.show = false;
+      if (await this.run('saveExpense', p, f.ID ? 'تم حفظ التعديل' : 'تم تسجيل المصروف', { queue: true, label: 'مصروف ' + (f.Category || f.Description) + ' (' + this.fmt(f.Amount) + ' ج)' })) { this.keepDate(f); this.expModal.show = false; }
     },
 
     /* ---------- العمال والرواتب ---------- */
@@ -380,14 +418,15 @@ window.KhordaParts.push(() => ({
     },
     openWtxModal(w, type, rec) {
       if (rec) this.wtxForm = { ID: rec.ID, orig: rec.Date, Worker_ID: rec.Worker_ID, Type: rec.Type, Amount: rec.Amount, Source: this.srcOf(rec), Date: this.dateKey(rec.Date), Notes: rec.Notes };
-      else this.wtxForm = { ID: '', Worker_ID: w.ID, Type: this.isAdmin ? type : 'سلفة', Amount: '', Source: 'CB:' + this.whCashbox(w.Warehouse_ID || this.workWh), Date: this.today(), Notes: '' };
+      else this.wtxForm = { ID: '', Worker_ID: w.ID, Type: this.isAdmin ? type : 'سلفة', Amount: '', Source: 'CB:' + this.whCashbox(w.Warehouse_ID || this.workWh), Date: this.entryDate, Notes: '' };
       this.wtxModal.show = true;
     },
     async saveWtx() {
       const f = this.wtxForm;
       if (this.num(f.Amount) <= 0) return this.notify('أدخل المبلغ', 'error');
+      if (this.guardOnce(f, 'dup', this.wtxDup, 'فيه ' + f.Type + ' للعامل ' + this.workerName(f.Worker_ID) + ' بنفس المبلغ (' + this.fmt(f.Amount) + ' ج) في نفس اليوم — تسجلها تاني؟', () => this.saveWtx())) return;
       const p = { ID: f.ID, Worker_ID: f.Worker_ID, Type: f.Type, Amount: f.Amount, Notes: f.Notes, Date: f.ID ? this.editDate(f.orig, f.Date) : this.dateParam(f.Date), ...(f.Type === 'سلفة' ? this.parseSource(f.Source) : {}) };
-      if (await this.run('saveWorkerTx', p, 'تم الحفظ', { queue: true, label: f.Type + ' للعامل ' + this.workerName(f.Worker_ID) + ' (' + this.fmt(f.Amount) + ' ج)' })) this.wtxModal.show = false;
+      if (await this.run('saveWorkerTx', p, 'تم الحفظ', { queue: true, label: f.Type + ' للعامل ' + this.workerName(f.Worker_ID) + ' (' + this.fmt(f.Amount) + ' ج)' })) { this.keepDate(f); this.wtxModal.show = false; }
     },
     get salWorker() { return this.workerById(this.salForm.Worker_ID); },
     /* الرصيد السابق بدون حركة الراتب نفسها (عند التعديل) */
@@ -405,7 +444,7 @@ window.KhordaParts.push(() => ({
       if (rec) this.salForm = { ID: rec.ID, orig: rec.Date, Worker_ID: rec.Worker_ID, Period: rec.Period, WeekDay: String(rec.Period).startsWith('W') ? String(rec.Period).slice(1) : '', byAtt: false, Days: rec.Days, Gross: rec.Gross, Amount: rec.Amount, Source: this.srcOf(rec), Date: this.dateKey(rec.Date), Notes: rec.Notes };
       else {
         const weekly = w.Pay_Type === 'أسبوعي';
-        this.salForm = { ID: '', Worker_ID: w.ID, Period: weekly ? this.weekPeriod(this.today()) : this.thisMonth(), WeekDay: this.today(), byAtt: false, Days: '', Gross: w.Pay_Type === 'يومي' ? 0 : this.num(w.Rate), Amount: 0, Source: 'CB:' + this.whCashbox(w.Warehouse_ID || this.workWh), Date: this.today(), Notes: '' };
+        this.salForm = { ID: '', Worker_ID: w.ID, Period: weekly ? this.weekPeriod(this.today()) : this.thisMonth(), WeekDay: this.today(), byAtt: false, Days: '', Gross: w.Pay_Type === 'يومي' ? 0 : this.num(w.Rate), Amount: 0, Source: 'CB:' + this.whCashbox(w.Warehouse_ID || this.workWh), Date: this.entryDate, Notes: '' };
         this.salFromAttendance();
       }
       this.salModal.show = true;
@@ -422,11 +461,12 @@ window.KhordaParts.push(() => ({
     async saveSalary() {
       const f = this.salForm;
       if (!f.Period) return this.notify('حدد الشهر', 'error');
+      if (this.guardOnce(f, 'dup', this.salAlreadyPaid, 'راتب ' + this.periodLabel(f.Period) + ' للعامل ' + this.workerName(f.Worker_ID) + ' متسجل قبل كده — تسجله مرة تانية؟', () => this.saveSalary())) return;
       const p = { ID: f.ID, Worker_ID: f.Worker_ID, Type: 'راتب', Period: f.Period, Days: f.Days, Gross: f.Gross, Amount: f.Amount, Notes: f.Notes, Date: f.ID ? this.editDate(f.orig, f.Date) : this.dateParam(f.Date), ...this.parseSource(f.Source) };
-      if (await this.run('saveWorkerTx', p, 'تم حفظ الراتب')) this.salModal.show = false;
+      if (await this.run('saveWorkerTx', p, 'تم حفظ الراتب')) { this.keepDate(f); this.salModal.show = false; }
     },
     openPayroll(kind) {
-      this.payroll = { show: true, kind: kind || 'monthly', Period: kind === 'weekly' ? this.weekPeriod(this.today()) : this.thisMonth(), WeekDay: this.today(), Source: 'CB:' + this.generalCb, Date: this.today(), rows: [] };
+      this.payroll = { show: true, kind: kind || 'monthly', Period: kind === 'weekly' ? this.weekPeriod(this.today()) : this.thisMonth(), WeekDay: this.today(), Source: 'CB:' + this.generalCb, Date: this.entryDate, rows: [] };
       this.buildPayrollRows();
     },
     setPayrollKind(kind) {

@@ -19,7 +19,7 @@
       <p x-show="isAdmin && ctForm.From_Cashbox" class="text-[11px] font-black text-slate-500" x-text="'رصيد الخزنة المحوِّلة: ' + fmt(cashboxBalance(ctForm.From_Cashbox))"></p>
       <div class="grid grid-cols-2 gap-2">
         <div><label class="lbl">المبلغ</label><input type="number" step="any" x-model="ctForm.Amount" class="inp"></div>
-        <div><label class="lbl">التاريخ</label><input type="date" x-model="ctForm.Date" class="inp"></div>
+        <div><label class="lbl">التاريخ</label><input type="date" x-model="ctForm.Date" :class="dateCls(ctForm.Date)" class="inp"><small x-show="ctForm.Date && ctForm.Date !== today()" class="date-note" x-text="relDay(ctForm.Date) + ' — ' + dayLabel(ctForm.Date)"></small></div>
       </div>
       <div><label class="lbl">ملاحظات</label><input type="text" x-model="ctForm.Notes" class="inp"></div>
       <div class="flex gap-2">
@@ -48,7 +48,7 @@
       </div>
       <div class="grid grid-cols-2 gap-2">
         <div><label class="lbl">المبلغ</label><input type="number" step="any" x-model="advForm.Amount" class="inp"></div>
-        <div><label class="lbl">التاريخ</label><input type="date" x-model="advForm.Date" class="inp"></div>
+        <div><label class="lbl">التاريخ</label><input type="date" x-model="advForm.Date" :class="dateCls(advForm.Date)" class="inp"><small x-show="advForm.Date && advForm.Date !== today()" class="date-note" x-text="relDay(advForm.Date) + ' — ' + dayLabel(advForm.Date)"></small></div>
       </div>
       <div><label class="lbl">الغرض / ملاحظات</label><input type="text" x-model="advForm.Notes" class="inp"></div>
       <div class="flex gap-2">
@@ -77,7 +77,7 @@
       </div>
       <div class="grid grid-cols-2 gap-2">
         <div><label class="lbl">المبلغ</label><input type="number" step="any" x-model="payForm.Amount" class="inp"></div>
-        <div><label class="lbl">التاريخ</label><input type="date" x-model="payForm.Date" class="inp"></div>
+        <div><label class="lbl">التاريخ</label><input type="date" x-model="payForm.Date" :class="dateCls(payForm.Date)" class="inp"><small x-show="payForm.Date && payForm.Date !== today()" class="date-note" x-text="relDay(payForm.Date) + ' — ' + dayLabel(payForm.Date)"></small></div>
       </div>
       <div><label class="lbl">ملاحظات</label><input type="text" x-model="payForm.Notes" class="inp"></div>
       <div class="flex gap-2">
@@ -111,7 +111,7 @@
       </div>
       <div class="grid grid-cols-2 gap-2">
         <div><label class="lbl">المبلغ</label><input type="number" step="any" x-model="expForm.Amount" class="inp"></div>
-        <div><label class="lbl">التاريخ</label><input type="date" x-model="expForm.Date" class="inp"></div>
+        <div><label class="lbl">التاريخ</label><input type="date" x-model="expForm.Date" :class="dateCls(expForm.Date)" class="inp"><small x-show="expForm.Date && expForm.Date !== today()" class="date-note" x-text="relDay(expForm.Date) + ' — ' + dayLabel(expForm.Date)"></small></div>
       </div>
       <div><label class="lbl">ملاحظات</label><input type="text" x-model="expForm.Notes" class="inp"></div>
       <div class="flex gap-2">
@@ -140,7 +140,7 @@
       </div>
       <div class="grid grid-cols-2 gap-2">
         <div><label class="lbl">المبلغ</label><input type="number" step="any" x-model="ptForm.Amount" class="inp"></div>
-        <div><label class="lbl">التاريخ</label><input type="date" x-model="ptForm.Date" class="inp"></div>
+        <div><label class="lbl">التاريخ</label><input type="date" x-model="ptForm.Date" :class="dateCls(ptForm.Date)" class="inp"><small x-show="ptForm.Date && ptForm.Date !== today()" class="date-note" x-text="relDay(ptForm.Date) + ' — ' + dayLabel(ptForm.Date)"></small></div>
       </div>
       <div><label class="lbl">ملاحظات</label><input type="text" x-model="ptForm.Notes" class="inp"></div>
       <div class="flex gap-2">

@@ -21,7 +21,7 @@ await pw.locator('select:visible').first().selectOption('بالة');await pw.loc
 await p.screenshot({path:require('os').tmpdir()+'/picker.png'});
 await pw.locator('button:has-text("إضافة 3 صنف")').click();await p.waitForTimeout(300);
 eq('lines added',await app(x=>x.invForm.lines.map(l=>[x.materialById(l.Material_ID).Name,l.Qty,l.Pack_Name,Number(l.Unit_Price)])),[['حديد خردة','250','',10],['نحاس أحمر','100','',10],['كرتون','4','بالة',500]]);
-await p.click('div[x-show="invModal.show"] button:has-text("حفظ الفاتورة")');await p.waitForTimeout(600);
+await p.click('div[x-show="invModal.show"] button:has-text("حفظ وقفل")');await p.waitForTimeout(600);
 eq('stock after save',await app((x,i)=>i.map(id=>x.stockIn(id,'WH-MAIN')),ids),[100,250,0,200]);
 // stock count print
 await app(x=>x.currentTab='stock');await p.waitForTimeout(200);

@@ -173,6 +173,8 @@
 
 <!-- قوائم مشتركة -->
 <datalist id="partiesList"><template x-for="p in data.Parties" :key="p.ID"><option :value="p.Name"></option></template></datalist>
+<datalist id="buyParties"><template x-for="n in buyParties" :key="n"><option :value="n"></option></template></datalist>
+<datalist id="sellParties"><template x-for="n in sellParties" :key="n"><option :value="n"></option></template></datalist>
 <datalist id="holdersList"><template x-for="h in holderSuggestions" :key="h"><option :value="h"></option></template></datalist>
 <datalist id="expCatList"><template x-for="c in expCategories" :key="c"><option :value="c"></option></template></datalist>
 <datalist id="matCatList"><template x-for="c in matCategories" :key="c"><option :value="c"></option></template></datalist>
@@ -196,6 +198,7 @@
 <script src="js/companies.js"></script>
 <script src="js/data.js"></script>
 <script src="js/forms.js"></script>
+<script src="js/entry.js"></script>
 <script src="js/reports.js"></script>
 <script src="js/backup.js"></script>
 <script src="js/print.js"></script>

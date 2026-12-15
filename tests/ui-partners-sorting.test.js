@@ -29,14 +29,14 @@ c('saveMaterial',{ID:mix,Name:'خردة مخلوطة',Unit:'كجم',Buy_Price:20
  const A=rows('Partners')[0].ID,Mh=rows('Partners')[1].ID,L=rows('Partners')[2].ID;
  // purchase paid by partner
  await p.click('nav.bottombar >> text=الرئيسية');await p.click('button.shortcut:has-text("شراء / توريد")');const im=M('invModal');
- await im.locator('input[list=partiesList]').first().fill('مورد خردة');
- const L0=im.locator('div.border-slate-200').nth(0);await L0.locator('select').first().selectOption(mix);
+ await im.locator('#inv-party').fill('مورد خردة');
+ const L0=im.locator('div.line-card').nth(0);await L0.locator('select').first().selectOption(mix);
  await L0.locator('input[type=number]:visible').nth(0).fill('1000');await L0.locator('input[type=number]:visible').nth(1).fill('20');
  const opts=await im.locator('select[x-model="invForm.Source"] option').allTextContents();
  eq('invoice source has partner option',opts.includes('دفعها الشريك: أحمد'),true);
  eq('lender not offered',opts.some(o=>o.includes('الحاج علي')),false);
  await im.locator('select[x-model="invForm.Source"]').selectOption('PRT:'+A);
- await im.locator('button:has-text("حفظ الفاتورة")').click();await p.waitForTimeout(500);
+ await im.locator('button:has-text("حفظ وقفل")').click();await p.waitForTimeout(500);
  eq('invoice partner id',rows('Transactions')[0].Partner_ID,A);
  eq('card shows partner',await p.locator('div.tx-buy').first().textContent().then(t=>t.includes('الشريك أحمد')),true);
  // extraction price list via the prices board

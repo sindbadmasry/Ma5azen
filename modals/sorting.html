@@ -40,7 +40,7 @@
       <button @click="exForm.outputs.push(newExtractLine())" class="w-full py-2.5 border-2 border-dashed border-slate-300 rounded-2xl font-black text-sm text-slate-500"><i class="fa-solid fa-plus ml-1"></i> صنف آخر</button>
 
       <div class="grid grid-cols-2 gap-2">
-        <div><label class="lbl">التاريخ</label><input type="date" x-model="exForm.Date" class="inp"></div>
+        <div><label class="lbl">التاريخ</label><input type="date" x-model="exForm.Date" :class="dateCls(exForm.Date)" class="inp"><small x-show="exForm.Date && exForm.Date !== today()" class="date-note" x-text="relDay(exForm.Date) + ' — ' + dayLabel(exForm.Date)"></small></div>
         <div><label class="lbl">ملاحظات</label><input type="text" x-model="exForm.Notes" class="inp"></div>
       </div>
       <div x-show="isAdmin && exValue > 0" class="p-3 sum-box rounded-2xl text-sm font-black space-y-1">
@@ -72,7 +72,7 @@
           <select x-model="stForm.Warehouse_ID" class="inp"><template x-for="w in warehouses" :key="w.ID"><option :value="w.ID" x-text="w.Name"></option></template></select>
         </div>
         <div><label class="lbl" x-text="'الكمية اللي اتفرزت (' + stPreview.unit + ')'"></label><input type="number" step="any" x-model="stForm.Qty" class="inp"></div>
-        <div><label class="lbl">التاريخ</label><input type="date" x-model="stForm.Date" class="inp"></div>
+        <div><label class="lbl">التاريخ</label><input type="date" x-model="stForm.Date" :class="dateCls(stForm.Date)" class="inp"><small x-show="stForm.Date && stForm.Date !== today()" class="date-note" x-text="relDay(stForm.Date) + ' — ' + dayLabel(stForm.Date)"></small></div>
       </div>
       <p class="text-[11px] font-black text-slate-500" x-text="'لسه ما اتصفاش: ' + fmt(stPreview.avail) + ' ' + stPreview.unit"></p>
       <div><label class="lbl">ملاحظات</label><input type="text" x-model="stForm.Notes" class="inp"></div>

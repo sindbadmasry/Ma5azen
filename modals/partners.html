@@ -65,7 +65,7 @@
         </div>
       </template>
       <div class="grid grid-cols-2 gap-2">
-        <div><label class="lbl">التاريخ</label><input type="date" x-model="ptxForm.Date" class="inp"></div>
+        <div><label class="lbl">التاريخ</label><input type="date" x-model="ptxForm.Date" :class="dateCls(ptxForm.Date)" class="inp"><small x-show="ptxForm.Date && ptxForm.Date !== today()" class="date-note" x-text="relDay(ptxForm.Date) + ' — ' + dayLabel(ptxForm.Date)"></small></div>
         <div><label class="lbl">ملاحظات</label><input type="text" x-model="ptxForm.Notes" class="inp"></div>
       </div>
       <div class="flex gap-2">

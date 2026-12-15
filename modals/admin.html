@@ -76,7 +76,7 @@
     <p class="font-black mb-5" x-text="confirmBox.message"></p>
     <div class="flex gap-2">
       <button @click="confirmBox.show = false" class="flex-1 py-3 bg-slate-100 rounded-2xl font-black">إلغاء</button>
-      <button @click="runConfirm()" class="flex-1 py-3 bg-rose-600 text-white rounded-2xl font-black">تأكيد</button>
+      <button @click="runConfirm()" class="flex-1 py-3 bg-rose-600 text-white rounded-2xl font-black" x-text="confirmBox.ok || 'تأكيد'"></button>
     </div>
   </div>
 </div>

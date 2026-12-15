@@ -842,6 +842,7 @@ function saveInvoice_(data, user) {
     audit_(user, 'تعديل', 'Transactions', data.ID, old, invoiceLines_(data.ID));
     return res;
   } catch (e) {
+    oldInput.Zero_OK = true;
     createInvoice_(oldInput, { username: old[0].User, role: 'admin' }, { id: data.ID, user: old[0].User, editedBy: old[0].Edited_By, editedAt: old[0].Edited_At });
     throw e;
   }
@@ -867,6 +868,8 @@ function createInvoice_(data, user, opts) {
     if (qty <= 0) throw new Error('الكمية في السطر ' + (i + 1) + ' (' + mat.Name + ') يجب أن تكون أكبر من صفر');
     const price = num_(l.Unit_Price);
     if (price < 0) throw new Error('السعر غير صالح في السطر ' + (i + 1));
+    // بيع بسعر صفر لازم يكون مقصود (الواجهة بتطلب تأكيد)
+    if (type === 'بيع' && price === 0 && !data.Zero_OK) throw new Error('سعر البيع صفر في السطر ' + (i + 1) + ' (' + mat.Name + ') — اكتب السعر أو أكّد إن ده مقصود');
     return { mat: mat, packName: packName, factor: factor, gross: gross, tare: tare, units: units, qty: qty, price: price, total: round_(units * price, 2) };
   });
   if (type === 'بيع') {

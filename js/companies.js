@@ -26,6 +26,7 @@ window.KhordaParts.push(() => ({
       try { this.gdrive = Object.assign({ email: '', folderId: '', last: '', token: '', exp: 0 }, JSON.parse(this.storageGet('khorda_gdrive:' + c.id) || '{}')); } catch (e) { this.gdrive = { email: '', folderId: '', last: '', token: '', exp: 0 }; }
       this.currentTab = 'home';
       this.defaultWh = this.storageGet(this.ck('scrap_default_wh')) || '';
+      this.loadWorkCtx();
       try { this.queue = JSON.parse(this.storageGet(this.ck(QUEUE_KEY)) || '[]'); this.failedQueue = JSON.parse(this.storageGet(this.ck(FAILED_KEY)) || '[]'); } catch (e) { this.queue = []; this.failedQueue = []; }
       const saved = this.storageGet(this.ck(SESSION_KEY));
       if (saved) {

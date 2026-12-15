@@ -2,7 +2,7 @@ const COMPANIES_KEY = 'khorda_companies', CURRENT_KEY = 'khorda_current';
 // رابط التطبيق على الويب (للدعوات وفحص التحديثات): من الإعدادات، أو الموقع المفتوح منه الآن، أو GitHub Pages
 const APP_URL = (window.KHORDA_CONFIG && KHORDA_CONFIG.appUrl) ||
   (location.protocol === 'https:' && !/^(localhost|127\.)/.test(location.hostname) ? location.origin + location.pathname.replace(/[^/]*$/, '') : 'https://sindbadmasry.github.io/Ma5azen/');
-const APP_VERSION = '6.10.0';
+const APP_VERSION = '6.11.0';
 const SESSION_KEY = 'scrap_session';
 const XLSX_URL = 'vendor/xlsx.full.min.js';
 const SHEET_LABELS = {
@@ -97,7 +97,7 @@ function scrapApp() {
     loginForm: { username: '', password: '' },
     filter: { from: '', to: '', wh: '' },
     toast: { show: false, message: '', type: 'ok', timer: null },
-    confirmBox: { show: false, message: '', fn: null },
+    confirmBox: { show: false, message: '', fn: null, ok: '' },
 
     txSearch: '', txFilter: 'all', matSearch: '', partySearch: '', partyFilter: 'all', stockWh: '', stockCat: '',
     expSub: 'list', expFilter: { cat: '', q: '' }, workerSearch: '', showInactive: false,

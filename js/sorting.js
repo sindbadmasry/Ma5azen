@@ -72,7 +72,7 @@ window.KhordaParts.push(() => ({
         const src = srcId || (this.sortSources.length === 1 ? this.sortSources[0].ID : '');
         const own = this.myWarehouses.map(w => w.ID);
         const wh = src && own.includes(this.srcWh(src)) ? this.srcWh(src) : (own.includes(this.stockWh || this.workWh) ? (this.stockWh || this.workWh) : own[0]);
-        this.exForm = { ID: '', Source_ID: src, Warehouse_ID: wh, Date: this.today(), Notes: '', outputs: [this.newExtractLine(), this.newExtractLine()] };
+        this.exForm = { ID: '', Source_ID: src, Warehouse_ID: wh, Date: this.entryDate, Notes: '', outputs: [this.newExtractLine(), this.newExtractLine()] };
       }
       this.exModal.show = true;
     },
@@ -95,14 +95,14 @@ window.KhordaParts.push(() => ({
       const src = this.materialById(f.Source_ID);
       const payload = { ID: f.ID || '', Source_ID: f.Source_ID, Warehouse_ID: f.Warehouse_ID, Notes: f.Notes,
         Date: f.ID ? this.editDate(f.orig, f.Date) : this.dateParam(f.Date), outputs: outs.map(o => ({ Material_ID: o.Material_ID, Qty: o.Qty, Price: this.isAdmin ? o.Price : '' })) };
-      if (await this.run('saveExtract', payload, f.ID ? 'تم حفظ التعديل' : 'تم حفظ الاستخلاص', { queue: true, label: 'استخلاص من ' + (src ? src.Name : '') })) this.exModal.show = false;
+      if (await this.run('saveExtract', payload, f.ID ? 'تم حفظ التعديل' : 'تم حفظ الاستخلاص', { queue: true, label: 'استخلاص من ' + (src ? src.Name : '') })) { this.keepDate(f); this.exModal.show = false; }
     },
 
     /* ---------- التصفية ---------- */
     openSettleModal(srcId) {
       const id = srcId || (this.sortSources[0] || {}).ID || '';
       const wh = this.srcWh(id);
-      this.stForm = { Source_ID: id, Warehouse_ID: wh, Qty: id ? Math.max(this.stockIn(id, wh), 0) : '', Date: this.today(), Notes: '' };
+      this.stForm = { Source_ID: id, Warehouse_ID: wh, Qty: id ? Math.max(this.stockIn(id, wh), 0) : '', Date: this.entryDate, Notes: '' };
       this.stModal.show = true;
     },
     pickSettleSource() { const f = this.stForm; f.Warehouse_ID = this.srcWh(f.Source_ID); f.Qty = Math.max(this.stockIn(f.Source_ID, f.Warehouse_ID), 0); },

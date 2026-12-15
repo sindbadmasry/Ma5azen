@@ -23,7 +23,7 @@ window.KhordaParts.push(() => ({
       this.toast.message = message; this.toast.type = type; this.toast.show = true;
       this.toast.timer = setTimeout(() => this.toast.show = false, 3500);
     },
-    confirmAction(message, fn) { this.confirmBox = { show: true, message, fn }; },
+    confirmAction(message, fn, ok) { this.confirmBox = { show: true, message, fn, ok: ok || '' }; },
     runConfirm() { const fn = this.confirmBox.fn; this.confirmBox.show = false; if (fn) fn(); },
     escape(s) { return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); },
     dateParam(d) { return d === this.today() ? '' : d; },
