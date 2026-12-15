@@ -97,14 +97,7 @@
         </div>
       </div>
       <button @click="gMobile = !gMobile; gOpen = true; $nextTick(() => { const el = document.getElementById('gsm'); if (el) el.focus(); })" class="tb-btn md:hidden" title="بحث"><i class="fa-solid fa-magnifying-glass"></i></button>
-      <div class="relative" @click.outside="newMenu = false">
-        <button x-show="canWrite" @click="newMenu = !newMenu" class="btn-add"><i class="fa-solid fa-plus"></i><span class="hidden sm:inline">جديد</span></button>
-        <div x-show="newMenu" x-cloak class="dd-menu">
-          <template x-for="q in quickActions" :key="q.label">
-            <button @click="newMenu = false; q.run()"><i :class="q.icon"></i><span x-text="q.label"></span></button>
-          </template>
-        </div>
-      </div>
+      <button x-show="canWrite" @click="plusOpen = true" class="btn-add lg-only"><i class="fa-solid fa-plus"></i><span>تسجيل جديد</span></button>
       <button @click="fetchData(true)" class="tb-btn" title="تحديث"><i class="fa-solid fa-rotate" :class="loading ? 'animate-spin' : ''"></i></button>
       <button @click="go('settings')" :class="currentTab === 'settings' ? 'on' : ''" class="tb-btn" title="الإعدادات"><i class="fa-solid fa-gear"></i></button>
       <button @click="logout()" class="tb-btn hidden lg:inline-flex" title="خروج"><i class="fa-solid fa-arrow-right-from-bracket"></i></button>
@@ -148,6 +141,12 @@
     </div>
 
     <main class="content">
+      <!-- الحسابات: زرار لكل قسم -->
+      <div x-show="inAcc" class="acc-hub">
+        <template x-for="t in accTabs" :key="t.id">
+          <button @click="go(t.id)" :class="currentTab === t.id ? 'on' : ''"><i :class="t.icon"></i> <span x-text="deskW ? t.name : t.short"></span></button>
+        </template>
+      </div>
       <div data-include="screens/review.html"></div>
       <div data-include="screens/home.html"></div>
       <div data-include="screens/moves.html"></div>
@@ -160,14 +159,13 @@
     </main>
   </div>
 
-  <!-- شريط التنقل (موبايل) -->
-  <nav class="bottombar">
-    <template x-for="t in tabs" :key="t.id">
-      <button @click="go(t.id)" :class="currentTab === t.id ? 'active' : ''">
-        <i :class="t.icon"></i>
-        <span x-text="t.name"></span>
-      </button>
-    </template>
+  <!-- شريط التنقل (موبايل): 4 أماكن + زرار ➕ لكل العمليات -->
+  <nav class="bottombar" :class="canWrite ? 'has-plus' : ''">
+    <button @click="go('home')" :class="currentTab === 'home' || currentTab === 'reports' ? 'active' : ''"><i class="fa-solid fa-house"></i><span>الرئيسية</span></button>
+    <button @click="go('moves')" :class="currentTab === 'moves' ? 'active' : ''"><i class="fa-solid fa-right-left"></i><span>الحركات</span></button>
+    <button x-show="canWrite" @click="plusOpen = true" class="nb-plus" aria-label="تسجيل جديد"><span><i class="fa-solid fa-plus"></i></span></button>
+    <button @click="go('stock')" :class="currentTab === 'stock' ? 'active' : ''"><i class="fa-solid fa-warehouse"></i><span>المخازن</span></button>
+    <button @click="navAcc()" :class="inAcc ? 'active' : ''"><i class="fa-solid fa-address-book"></i><span>الحسابات</span></button>
   </nav>
 </div>
 </template>
@@ -196,6 +194,7 @@
 <div data-include="modals/assets.html"></div>
 <div data-include="modals/setup.html"></div>
 <div data-include="modals/book.html"></div>
+<div data-include="modals/plus.html"></div>
 
 <script src="js/core.js"></script>
 <script src="js/companies.js"></script>
@@ -206,6 +205,7 @@
 <script src="js/setup.js"></script>
 <script src="js/book.js"></script>
 <script src="js/matform.js"></script>
+<script src="js/home.js"></script>
 <script src="js/reports.js"></script>
 <script src="js/backup.js"></script>
 <script src="js/print.js"></script>

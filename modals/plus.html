@@ -1,0 +1,23 @@
+<!-- ===================== ➕ تسجيل جديد: كل العمليات في مكان واحد ===================== -->
+<div x-show="plusOpen" x-cloak class="fixed inset-0 z-[480] bg-black/50 flex items-end sm:items-center justify-center" @click.self="plusOpen = false" @keydown.escape.window="plusOpen = false">
+  <div class="plus-sheet" x-show="plusOpen" x-transition:enter="ps-in" x-transition:enter-start="ps-from">
+    <div class="ps-grab"></div>
+    <div class="ps-head">
+      <b>تسجيل جديد</b>
+      <span class="ps-ctx" x-show="whName(workWh)" x-text="whName(workWh) + ' · ' + (entryDate === today() ? 'النهارده' : dayLabel(entryDate))"></span>
+      <button @click="plusOpen = false" class="inv-x" title="إغلاق"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="ps-body">
+      <template x-for="g in plusGroups" :key="g.name">
+        <section class="ps-grp">
+          <p class="ps-gh"><span x-text="g.name"></span><em x-show="g.note" x-text="g.note"></em></p>
+          <div class="ps-grid">
+            <template x-for="it in g.items" :key="it.label">
+              <button @click="plusRun(it)" class="ps-it" :class="it.cls"><span class="ic"><i :class="it.icon"></i></span><span x-text="it.label"></span></button>
+            </template>
+          </div>
+        </section>
+      </template>
+    </div>
+  </div>
+</div>

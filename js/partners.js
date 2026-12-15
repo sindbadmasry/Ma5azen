@@ -66,7 +66,7 @@ window.KhordaParts.push(() => ({
       if (rec) {
         this.ptxForm = { ID: rec.ID, orig: rec.Date, Partner_ID: rec.Partner_ID, Type: rec.Type, Amount: rec.Amount, Cashbox_ID: rec.Cashbox_ID || this.generalCb, Material_ID: rec.Material_ID || '', Qty: rec.Qty || '', Warehouse_ID: rec.Warehouse_ID || this.workWh, Date: this.dateKey(rec.Date), Notes: rec.Notes || '' };
       } else {
-        this.ptxForm = { ID: '', Partner_ID: p ? p.ID : '', Type: type, Amount: '', Cashbox_ID: this.generalCb, Material_ID: '', Qty: '', Warehouse_ID: this.workWh, Date: this.entryDate, Notes: '' };
+        this.ptxForm = { ID: '', pick: !p, Partner_ID: p ? p.ID : '', Type: type, Amount: '', Cashbox_ID: this.generalCb, Material_ID: '', Qty: '', Warehouse_ID: this.workWh, Date: this.entryDate, Notes: '' };
       }
       this.ptxModal.show = true;
     },

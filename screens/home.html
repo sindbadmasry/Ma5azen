@@ -1,28 +1,56 @@
     <!-- ===================== الرئيسية ===================== -->
-    <div x-show="currentTab === 'home'" class="space-y-5">
-      <!-- اختصارات -->
-      <div x-show="canWrite" class="panel">
-        <div class="panel-h"><span><i class="fa-solid fa-bolt ml-1 text-amber-600"></i> اختصارات سريعة</span></div>
-        <div class="px-2 pt-2">
+    <div x-show="currentTab === 'home'" class="space-y-4 hm">
+      <!-- حالة الإرسال -->
+      <div class="hm-top">
+        <div class="min-w-0">
+          <p class="hm-hi" x-text="'أهلاً ' + (user.username || '')"></p>
+          <p class="hm-ctx" x-show="canWrite" x-text="'بتسجّل في ' + whName(workWh) + ' · ' + (entryDate === today() ? 'النهارده ' : '') + dayLabel(entryDate)"></p>
+        </div>
+        <button @click="(queue.length || failedQueue.length) && (queueModal = true)" class="sync-pill" :class="syncState.cls"><i class="fa-solid" :class="syncState.cls === 'ok' ? 'fa-circle-check' : (syncState.cls === 'bad' ? 'fa-triangle-exclamation' : 'fa-cloud-arrow-up')"></i> <span x-text="syncState.text"></span></button>
+      </div>
+
+      <template x-if="canWrite">
+        <div class="space-y-3">
           <button @click="openBook()" class="bk-home">
             <span class="ic"><i class="fa-solid fa-book-open"></i></span>
-            <span class="flex-1 min-w-0"><b>سجّل من الدفتر</b><small>فواتير اليوم كله سطر ورا سطر — شراء وبيع ومصروفات</small></span>
+            <span class="flex-1 min-w-0"><b>سجّل دفتر النهارده</b><small>سطر ورا سطر — شراء وبيع ومصروفات</small></span>
             <span x-show="bookPendingAll" class="pend" x-text="bookPendingAll + (bookPendingAll === 1 ? ' سطر مستني' : ' سطور مستنية')"></span>
             <i class="fa-solid fa-chevron-left opacity-60"></i>
           </button>
+          <div class="hm-acts">
+            <template x-for="q in homeActs" :key="q.label">
+              <button @click="q.run()" class="hm-act" :class="q.cls"><span class="ic"><i :class="q.icon"></i></span><span class="min-w-0"><b x-text="q.label"></b><small x-text="q.sub"></small></span></button>
+            </template>
+          </div>
+          <button @click="plusOpen = true" class="hm-all"><i class="fa-solid fa-grip"></i> كل العمليات — قبض وصرف ونقل وهالك وحضور <i class="fa-solid fa-chevron-left mr-auto opacity-50"></i></button>
         </div>
-        <div class="grid grid-cols-4 lg:grid-cols-8 gap-1 p-2">
-          <button @click="openTxModal('شراء')" class="shortcut"><span class="sc-ic bg-emerald-50 text-emerald-600"><i class="fa-solid fa-truck-ramp-box"></i></span>شراء / توريد</button>
-          <button @click="openTxModal('بيع')" class="shortcut"><span class="sc-ic bg-amber-50 text-amber-600"><i class="fa-solid fa-hand-holding-dollar"></i></span>بيع</button>
-          <button @click="openPaymentModal('قبض')" class="shortcut"><span class="sc-ic bg-teal-50 text-teal-600"><i class="fa-solid fa-arrow-down"></i></span>سند قبض</button>
-          <button @click="openPaymentModal('صرف')" class="shortcut"><span class="sc-ic bg-rose-50 text-rose-600"><i class="fa-solid fa-arrow-up"></i></span>سند صرف</button>
-          <button @click="openExpenseModal()" class="shortcut"><span class="sc-ic bg-yellow-50 text-yellow-700"><i class="fa-solid fa-receipt"></i></span>مصروف</button>
-          <button @click="openExtractModal()" class="shortcut"><span class="sc-ic bg-teal-50 text-teal-600"><i class="fa-solid fa-filter"></i></span>استخلاص</button>
-          <button @click="openMoveModal('نقل')" class="shortcut"><span class="sc-ic bg-violet-50 text-violet-600"><i class="fa-solid fa-dolly"></i></span>نقل بين المخازن</button>
-          <button @click="openMoveModal('هالك')" class="shortcut"><span class="sc-ic bg-red-50 text-red-600"><i class="fa-solid fa-dumpster-fire"></i></span>هالك</button>
-          <button @click="openCashTransferModal()" class="shortcut"><span class="sc-ic bg-slate-100 text-slate-600"><i class="fa-solid fa-money-bill-transfer"></i></span>تحويل نقدية</button>
-          <button @click="openPartyTransfer()" class="shortcut"><span class="sc-ic bg-indigo-50 text-indigo-600"><i class="fa-solid fa-right-left"></i></span>تحويل بين حسابين</button>
+      </template>
+
+      <!-- النهارده -->
+      <div class="panel hm-today">
+        <div class="panel-h"><span><i class="fa-solid fa-sun ml-1 text-amber-600"></i> النهارده</span><span class="text-xs font-bold text-slate-400" x-text="dayLabel(today())"></span></div>
+        <div class="hm-tgrid">
+          <button @click="setToday(); txFilter = 'شراء'; go('moves')"><small>شراء</small><b class="text-emerald-600" x-text="fmt(homeToday.buy)"></b><em x-text="homeToday.buyN ? homeToday.buyN + ' فاتورة' + (homeToday.buyKg ? ' · ' + homeTons(homeToday.buyKg) : '') : 'لسه'"></em></button>
+          <button @click="setToday(); txFilter = 'بيع'; go('moves')"><small>بيع</small><b class="text-blue-600" x-text="fmt(homeToday.sell)"></b><em x-text="homeToday.sellN ? homeToday.sellN + ' فاتورة' + (homeToday.sellKg ? ' · ' + homeTons(homeToday.sellKg) : '') : 'لسه'"></em></button>
+          <button @click="setToday(); expSub = 'list'; go('exp')"><small>مصروفات</small><b class="text-rose-600" x-text="fmt(homeToday.exp)"></b><em x-text="homeToday.expN ? homeToday.expN + ' مصروف' : 'لسه'"></em></button>
         </div>
+      </div>
+
+      <!-- آخر اللي سجلته -->
+      <div x-show="canWrite" class="panel">
+        <div class="panel-h"><span><i class="fa-solid fa-clock-rotate-left ml-1 text-slate-500"></i> آخر اللي سجلته</span><span x-show="!isAdmin" class="text-[11px] font-bold text-slate-400">المدير بيراجعها</span></div>
+        <template x-for="r in homeRecent" :key="r.k">
+          <button @click="homeOpen(r)" class="hm-row" :class="r.wait ? 'wait' : ''">
+            <span class="dot" :class="r.cls"></span>
+            <span class="flex-1 min-w-0"><b x-text="r.t"></b><small x-text="(r.s ? r.s + ' · ' : '') + homeWhen(r.date)"></small></span>
+            <span class="text-left shrink-0">
+              <b x-show="r.amt !== null && r.amt !== undefined" class="tabular-nums" x-text="fmt(r.amt)"></b>
+              <em x-show="r.wait" class="tag-wait">على الجهاز</em>
+              <em x-show="r.zero" class="tag-zero">سعر صفر</em>
+            </span>
+          </button>
+        </template>
+        <p x-show="!homeRecent.length" class="p-4 text-center text-sm font-bold text-slate-400">لسه ما سجلتش حاجة — ابدأ من الدفتر أو من الزراير اللي فوق</p>
       </div>
 
       <div x-show="seeAll" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -40,135 +68,7 @@
         </div>
       </div>
 
-      <!-- فلتر التقرير -->
-      <div class="panel">
-        <div class="panel-h"><span><i class="fa-solid fa-filter ml-1 text-amber-600"></i> فترة التقرير</span>
-          <span class="seg">
-            <button @click="setToday()">اليوم</button><button @click="setMonth()">الشهر الحالي</button><button @click="setAll()">الكل</button>
-          </span>
-        </div>
-        <div class="grid grid-cols-2 lg:grid-cols-3 gap-3 p-3">
-          <div><label class="lbl">من</label><input type="date" x-model="filter.from" class="inp text-xs"></div>
-          <div><label class="lbl">إلى</label><input type="date" x-model="filter.to" class="inp text-xs"></div>
-          <div class="col-span-2 lg:col-span-1">
-            <label class="lbl">المخزن</label>
-            <select x-model="filter.wh" class="inp text-xs">
-              <option value="">كل المخازن</option>
-              <template x-for="w in warehouses" :key="w.ID"><option :value="w.ID" x-text="w.Name"></option></template>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div class="kpi border-t-4 border-emerald-500 shadow-sm">
-          <p class="text-[10px] font-black text-slate-400">المشتريات</p>
-          <p class="text-xl font-black text-emerald-600 tabular-nums" x-text="fmt(stats.buyTotal)"></p>
-          <p class="text-[10px] font-bold text-slate-400" x-text="stats.buyCount + ' حركة'"></p>
-        </div>
-        <div class="kpi border-t-4 border-blue-500 shadow-sm">
-          <p class="text-[10px] font-black text-slate-400">المبيعات</p>
-          <p class="text-xl font-black text-blue-600 tabular-nums" x-text="fmt(stats.sellTotal)"></p>
-          <p class="text-[10px] font-bold text-slate-400" x-text="stats.sellCount + ' حركة'"></p>
-        </div>
-        <template x-if="seeAll">
-          <div class="kpi border-t-4 border-violet-500 shadow-sm">
-            <p class="text-[10px] font-black text-slate-400">مجمل ربح المبيعات</p>
-            <p class="text-xl font-black text-violet-600 tabular-nums" x-text="fmt(stats.grossProfit)"></p>
-          </div>
-        </template>
-        <div class="kpi border-t-4 border-rose-500 shadow-sm">
-          <p class="text-[10px] font-black text-slate-400">المصروفات</p>
-          <p class="text-xl font-black text-rose-600 tabular-nums" x-text="fmt(stats.expenses)"></p>
-        </div>
-        <template x-if="seeAll">
-          <div class="kpi border-t-4 border-sky-500 shadow-sm">
-            <p class="text-[10px] font-black text-slate-400">الرواتب والأجور</p>
-            <p class="text-xl font-black text-sky-600 tabular-nums" x-text="fmt(stats.salaries)"></p>
-          </div>
-        </template>
-        <template x-if="seeAll">
-          <div class="kpi border-t-4 border-orange-500 shadow-sm">
-            <p class="text-[10px] font-black text-slate-400">خسائر الهالك وفروق الجرد</p>
-            <p class="text-xl font-black text-orange-600 tabular-nums" x-text="fmt(stats.wasteLoss)"></p>
-          </div>
-        </template>
-        <template x-if="seeAll && (stats.sortGain || stats.partnerGoods)">
-          <div class="col-span-2 kpi border-t-4 border-teal-500 shadow-sm flex justify-between items-center">
-            <div>
-              <p class="text-[10px] font-black text-slate-400">ربح الفرز وبضاعة الشركاء</p>
-              <p class="text-[10px] font-bold text-slate-400" x-text="'فرز ' + fmt(stats.sortGain) + ' — بضاعة شركاء ' + fmt(stats.partnerGoods)"></p>
-            </div>
-            <p class="text-xl font-black tabular-nums" :class="stats.sortGain + stats.partnerGoods >= 0 ? 'text-teal-600' : 'text-rose-600'" x-text="fmt(stats.sortGain + stats.partnerGoods)"></p>
-          </div>
-        </template>
-        <template x-if="seeAll && (stats.depreciation || stats.assetGain)">
-          <div class="col-span-2 kpi border-t-4 border-slate-400 shadow-sm flex justify-between items-center">
-            <div>
-              <p class="text-[10px] font-black text-slate-400">الأصول الثابتة</p>
-              <p class="text-[10px] font-bold text-slate-400" x-text="'إهلاك ' + fmt(stats.depreciation) + (stats.assetGain ? ' — بيع أصول ' + fmt(stats.assetGain) : '')"></p>
-            </div>
-            <p class="text-xl font-black tabular-nums" :class="stats.assetGain - stats.depreciation >= 0 ? 'text-teal-600' : 'text-rose-600'" x-text="fmt(stats.assetGain - stats.depreciation)"></p>
-          </div>
-        </template>
-        <template x-if="seeAll && (stats.cashDiff || stats.writeOffs)">
-          <div class="col-span-2 kpi border-t-4 border-rose-400 shadow-sm flex justify-between items-center">
-            <div>
-              <p class="text-[10px] font-black text-slate-400">فروق جرد الخزن والشطب</p>
-              <p class="text-[10px] font-bold text-slate-400" x-text="'خزن ' + fmt(stats.cashDiff) + ' — شطب وخصومات ' + fmt(stats.writeOffs)"></p>
-            </div>
-            <p class="text-xl font-black tabular-nums" :class="stats.cashDiff + stats.writeOffs >= 0 ? 'text-teal-600' : 'text-rose-600'" x-text="fmt(stats.cashDiff + stats.writeOffs)"></p>
-          </div>
-        </template>
-        <template x-if="seeAll">
-          <div class="col-span-2 lg:col-span-4 kpi-net">
-            <p class="font-black text-sm">صافي الربح للفترة</p>
-            <p class="text-2xl font-black tabular-nums" :class="stats.netProfit >= 0 ? 'text-emerald-600' : 'text-rose-600'" x-text="fmt(stats.netProfit) + ' ج'"></p>
-          </div>
-        </template>
-      </div>
-
       <button x-show="seeAll" @click="go('reports')" class="w-full panel px-4 py-3 font-black text-amber-700 flex justify-between items-center">
-        <span><i class="fa-solid fa-chart-line ml-1"></i> التقارير والرسوم البيانية</span><i class="fa-solid fa-chevron-left"></i>
+        <span><i class="fa-solid fa-chart-line ml-1"></i> التقارير — الأرباح وحركة الأصناف والرسوم</span><i class="fa-solid fa-chevron-left"></i>
       </button>
-
-      <!-- ملخص الأصناف للفترة -->
-      <div class="panel overflow-hidden">
-        <p class="panel-h"><i class="fa-solid fa-scale-balanced ml-1 text-amber-600"></i> حركة الأصناف خلال الفترة</p>
-        <div class="overflow-x-auto custom-scrollbar">
-          <table class="w-full text-xs">
-            <thead class="bg-slate-50 text-slate-500">
-              <tr><th class="p-2 text-right">الصنف</th><th class="p-2">مشتريات</th><th class="p-2">مبيعات</th><th class="p-2">هالك</th><th class="p-2">قيمة الشراء</th><th class="p-2">قيمة البيع</th></tr>
-            </thead>
-            <tbody>
-              <template x-for="r in materialReport" :key="r.id">
-                <tr class="border-t font-bold">
-                  <td class="p-2" x-text="r.name"></td>
-                  <td class="p-2 text-center text-emerald-600" x-text="fmt(r.inQty)"></td>
-                  <td class="p-2 text-center text-blue-600" x-text="fmt(r.outQty)"></td>
-                  <td class="p-2 text-center text-rose-600" x-text="fmt(r.wasteQty)"></td>
-                  <td class="p-2 text-center" x-text="fmt(r.inValue)"></td>
-                  <td class="p-2 text-center" x-text="fmt(r.outValue)"></td>
-                </tr>
-              </template>
-              <tr x-show="!materialReport.length"><td colspan="6" class="p-4 text-center text-slate-400 font-bold">لا توجد حركات في هذه الفترة</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <!-- الفترات المقفلة -->
-      <div x-show="seeAll && periods.length" class="panel">
-        <p class="panel-h"><i class="fa-solid fa-box-archive ml-1 text-slate-600"></i> الفترات المقفلة (أرشيف)</p>
-        <template x-for="p in periods" :key="p.ID">
-          <button @click="periodView = p" class="w-full px-4 py-3 border-b last:border-0 flex justify-between items-center text-right">
-            <div>
-              <p class="font-black text-sm" x-text="'حتى ' + fmtDate(p.Cutoff)"></p>
-              <p class="text-[10px] text-slate-400 font-bold" x-text="(p.s.from ? 'من ' + fmtDate(p.s.from) + ' - ' : '') + p.s.sales.count + ' بيع / ' + p.s.purchases.count + ' شراء'"></p>
-            </div>
-            <span class="font-black tabular-nums text-sm" :class="p.s.netProfit >= 0 ? 'text-emerald-600' : 'text-rose-600'" x-text="'صافي ' + fmt(p.s.netProfit)"></span>
-          </button>
-        </template>
-      </div>
     </div>
-

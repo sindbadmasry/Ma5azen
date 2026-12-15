@@ -6,7 +6,7 @@ const app=(fn,...a)=>p.evaluate(([f,a])=>{const x=document.body._x_dataStack[0];
 await p.goto('http://127.0.0.1:5196/index.html');await p.waitForTimeout(800);
 await app(async x=>{x.openWizard('offline');Object.assign(x.wizard,{name:'خردة',pass:'1234',pass2:'1234'});await x.createOffline();});await p.waitForTimeout(400);
 const cu=await app(async x=>{const r=await x.callApi('saveMaterial',{Name:'نحاس',Unit:'كجم',Buy_Price:100,Sell_Price:120});await x.callApi('saveWarehouse',{Name:'مخزن 2'});await x.fetchData();return r.id;});
-await app(x=>x.currentTab='home');await p.click('button.shortcut:has-text("شراء / توريد")');await p.waitForTimeout(300);
+await app(x=>x.currentTab='home');await p.click('.hm-act:has-text("شراء")');await p.waitForTimeout(300);
 const im=p.locator('div[x-show="invModal.show"]');
 await im.locator('#inv-party').fill('مورد');
 await im.locator('div.line-card select').first().selectOption(cu);

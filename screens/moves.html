@@ -3,9 +3,14 @@
       <div class="panel p-3 space-y-2">
         <input type="text" x-model="txSearch" placeholder="بحث بالاسم أو الصنف أو الملاحظات..." class="inp text-sm">
         <div class="flex gap-2 overflow-x-auto custom-scrollbar pb-1">
-          <template x-for="f in [{v:'all',n:'الكل'},{v:'شراء',n:'مشتريات'},{v:'بيع',n:'مبيعات'},{v:'sort',n:'فرز'},{v:'stock',n:'نقل وهالك'},{v:'pay',n:'سندات'}]">
-            <button @click="txFilter = f.v" :class="txFilter === f.v ? 'bg-amber-600 text-white' : 'bg-slate-100 text-slate-600'" class="chip flex-1" x-text="f.n"></button>
+          <template x-for="f in [{v:'all',n:'الكل'},{v:'شراء',n:'مشتريات'},{v:'بيع',n:'مبيعات'},{v:'sort',n:'فرز'},{v:'stock',n:'نقل وهالك'},{v:'pay',n:'سندات'},{v:'exp',n:'مصروفات ←'}]">
+            <button @click="f.v === 'exp' ? (expSub = 'list', go('exp')) : (txFilter = f.v)" :class="txFilter === f.v ? 'bg-amber-600 text-white' : 'bg-slate-100 text-slate-600'" class="chip flex-1" x-text="f.n"></button>
           </template>
+        </div>
+        <div class="tseg tseg-sm mv-days">
+          <button @click="setToday()" :class="filter.from === today() && filter.to === today() ? 'on' : ''">النهارده</button>
+          <button @click="setMonth()" :class="filter.from === thisMonth() + '-01' && filter.to === today() ? 'on' : ''">الشهر ده</button>
+          <button @click="setAll()" :class="!filter.from && !filter.to ? 'on' : ''">الكل</button>
         </div>
         <div class="grid grid-cols-3 gap-2">
           <input type="date" x-model="filter.from" class="inp text-xs p-2">

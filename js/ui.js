@@ -1,7 +1,50 @@
+const ACC_TABS = ['parties', 'cash', 'exp'];
 window.KhordaParts.push(() => ({
     /* ---------- هيكل الواجهة: القائمة الجانبية والشريط العلوي ---------- */
     sideOpen: false,
     newMenu: false,
+    plusOpen: false,
+    accTab: 'parties',
+    /* الحسابات: العملاء والموردين + الخزائن والشركاء + المصروفات والعمال تحت زرار واحد في الموبايل */
+    get accTabs() { return this.tabs.filter(t => ACC_TABS.includes(t.id)); },
+    get inAcc() { return ACC_TABS.includes(this.currentTab); },
+    /* زرار ➕: كل العمليات متقسمة حسب نوعها، وكل واحد يشوف المسموحله بس */
+    get plusGroups() {
+      if (!this.canWrite) return [];
+      const a = this.isAdmin, g = [
+        { name: 'فواتير', items: [
+          { label: 'شراء', icon: 'fa-solid fa-truck-ramp-box', cls: 'k-g', run: () => this.openTxModal('شراء') },
+          { label: 'بيع', icon: 'fa-solid fa-file-invoice-dollar', cls: 'k-b', run: () => this.openTxModal('بيع') },
+          { label: 'من الدفتر', icon: 'fa-solid fa-book-open', cls: 'k-n', run: () => this.openBook() },
+          { label: 'استخلاص من الفرز', icon: 'fa-solid fa-filter', cls: 'k-t', run: () => this.openExtractModal() }
+        ] },
+        { name: 'فلوس', items: [
+          { label: 'قبض من عميل', icon: 'fa-solid fa-arrow-down', cls: 'k-g', run: () => this.openPaymentModal('قبض') },
+          { label: 'صرف لمورد', icon: 'fa-solid fa-arrow-up', cls: 'k-r', run: () => this.openPaymentModal('صرف') },
+          { label: 'مصروف', icon: 'fa-solid fa-receipt', cls: 'k-a', run: () => this.openExpenseModal() },
+          { label: 'تحويل بين خزنتين', icon: 'fa-solid fa-money-bill-transfer', cls: 'k-s', run: () => this.openCashTransferModal() },
+          { label: 'تحويل بين حسابين', icon: 'fa-solid fa-right-left', cls: 'k-i', run: () => this.openPartyTransfer() }
+        ] },
+        { name: 'مخزون', items: [
+          { label: 'نقل بين مخزنين', icon: 'fa-solid fa-dolly', cls: 'k-v', run: () => this.openMoveModal('نقل') },
+          { label: 'هالك', icon: 'fa-solid fa-dumpster-fire', cls: 'k-r', run: () => this.openMoveModal('هالك') }
+        ].concat(a ? [{ label: 'جرد', icon: 'fa-solid fa-clipboard-check', cls: 'k-s', run: () => this.openMoveModal('جرد') }] : []) },
+        { name: 'عمال', items: [
+          { label: 'حضور', icon: 'fa-solid fa-calendar-check', cls: 'k-b', run: () => this.openAttendance() },
+          { label: 'سلفة عامل', icon: 'fa-solid fa-hand-holding-dollar', cls: 'k-r', run: () => this.openWtxModal(null, 'سلفة') }
+        ].concat(a ? [
+          { label: 'حافز / خصم', icon: 'fa-solid fa-award', cls: 'k-g', run: () => this.openWtxModal(null, 'حافز') },
+          { label: 'كشف الرواتب', icon: 'fa-solid fa-money-check-dollar', cls: 'k-n', run: () => this.openPayroll() }
+        ] : []) }
+      ];
+      if (a) g.push({ name: 'شركاء', note: 'للمدير بس', items: [
+        { label: 'إيداع شريك', icon: 'fa-solid fa-circle-arrow-down', cls: 'k-g', run: () => this.openPtxModal(null, 'إيداع') },
+        { label: 'سحب شريك', icon: 'fa-solid fa-circle-arrow-up', cls: 'k-r', run: () => this.openPtxModal(null, 'سحب') }
+      ] });
+      return g;
+    },
+    plusRun(it) { this.plusOpen = false; it.run(); },
+    navAcc() { this.go(this.inAcc ? this.currentTab : this.accTab); },
     get menuTabs() {
       const t = this.tabs.slice();
       if (this.seeAll) t.push({ id: 'reports', name: 'التقارير', icon: 'fa-solid fa-chart-column' });
@@ -53,6 +96,7 @@ window.KhordaParts.push(() => ({
     },
     tsort: {},
     openRow: '',
+    rowMenu: '',
     sortBy(id, k) {
       const s = this.tsort[id];
       this.tsort = Object.assign({}, this.tsort, { [id]: s && s.k === k ? { k, d: -s.d } : { k, d: 1 } });
@@ -105,8 +149,10 @@ window.KhordaParts.push(() => ({
       if (this.invModal) this.invModal.show = false;
       if (this.moveModal) this.moveModal.show = false;
       this.currentTab = id;
+      if (ACC_TABS.includes(id)) this.accTab = id;
       this.sideOpen = false;
       this.newMenu = false;
+      this.plusOpen = false;
       try { window.scrollTo({ top: 0 }); } catch (e) { /* */ }
     }
 }));

@@ -1,0 +1,120 @@
+// التنقل الجديد: شريط سفلي بـ4 أماكن + ➕، الحسابات المجمعة، الرئيسية للي بيسجّل، مركز التقارير، قائمة ⋯
+const {chromium}=require('playwright');
+let ok=0,fail=0;const eq=(n,a,b)=>{const p=JSON.stringify(a)===JSON.stringify(b);p?ok++:fail++;console.log((p?'✓ ':'✗ ')+n+(p?'':'  got='+JSON.stringify(a)+' want='+JSON.stringify(b)));};
+(async()=>{const srv=await require('./helpers/server')(5189);const b=await chromium.launch();
+const p=await b.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
+const app=(fn,...a)=>p.evaluate(([f,a])=>{const x=document.body._x_dataStack[0];return new Function('x','a','return ('+f+')(x,...a)')(x,a)},[fn.toString(),a]);
+const W=ms=>p.waitForTimeout(ms);
+await p.goto('http://127.0.0.1:5189/index.html');await W(800);
+await app(async x=>{x.openWizard('offline');Object.assign(x.wizard,{name:'الرائد',pass:'1234',pass2:'1234'});await x.createOffline();});await W(400);
+await app(async x=>{const A=(a,d)=>x.callApi(a,d);
+ const m=(await A('saveMaterial',{Name:'خردة',Unit:'كجم',Buy_Price:16.5,Sell_Price:21})).id;
+ await A('saveInvoice',{Type:'شراء',Warehouse_ID:'WH-MAIN',Party:'طلبة',Paid:0,lines:[{Material_ID:m,Qty:20000,Unit_Price:16.5}]});
+ await A('saveInvoice',{Type:'بيع',Warehouse_ID:'WH-MAIN',Party:'الصيني',Paid:0,lines:[{Material_ID:m,Qty:5000,Unit_Price:0}],Zero_OK:1});
+ await A('saveExpense',{Description:'نقل',Category:'نقل',Amount:2400,Warehouse_ID:'WH-MAIN'});
+ await A('saveWorker',{Name:'جعفر',Pay_Type:'شهري',Rate:6000});
+ await A('savePartner',{Name:'اشرف',Kind:'شريك',Share:50});
+ await A('addUser',{username:'ali',password:'ali',role:'worker'});
+ await A('addUser',{username:'mona',password:'mona',role:'viewer'});
+ await x.fetchData();x.go('home');});
+await W(400);
+
+// الشريط السفلي
+eq('bottom bar: 4 places + plus',await p.locator('nav.bottombar button:visible').allTextContents().then(t=>t.map(s=>s.trim())),['الرئيسية','الحركات','','المخازن','الحسابات']);
+eq('header new button hidden on phone',await p.locator('header .btn-add').isVisible(),false);
+
+// ➕
+await p.click('.nb-plus');await W(250);
+eq('plus sheet groups (admin)',await p.locator('.ps-gh > span').allTextContents(),['فواتير','فلوس','مخزون','عمال','شركاء']);
+eq('plus has notebook & inventory count',[await p.locator('.ps-it:has-text("من الدفتر")').count(),await p.locator('.ps-it:has-text("جرد")').count()],[1,1]);
+await p.click('.ps-it:has-text("قبض من عميل")');await W(250);
+eq('plus item opens form and closes sheet',await app(x=>[x.plusOpen,x.payModal?x.payModal.show:null,x.payForm&&x.payForm.Type]),[false,true,'قبض']);
+await app(x=>{x.payModal.show=false;});
+
+// سلفة عامل من غير ما تختار العامل الأول
+await p.click('.nb-plus');await p.click('.ps-it:has-text("سلفة عامل")');await W(250);
+eq('worker picker shown',await p.locator('select:has(option:text-is("— اختار العامل —"))').isVisible(),true);
+await app(x=>{x.wtxForm.Amount=500;});await app(x=>x.saveWtx());await W(200);
+eq('no worker -> error, not saved',await app(x=>[x.wtxModal.show,x.toast.message,(x.data.WorkerTx||[]).length]),[true,'اختار العامل',0]);
+await p.selectOption('select:has(option:text-is("— اختار العامل —"))',{label:'جعفر'});await W(100);
+await app(x=>x.saveWtx());await W(400);
+eq('advance saved for picked worker',await app(x=>[x.wtxModal.show,(x.data.WorkerTx||[]).map(t=>[x.workerName(t.Worker_ID),t.Type,Number(t.Amount)])]),[false,[['جعفر','سلفة',500]]]);
+
+// شريك من ➕
+await p.click('.nb-plus');await p.click('.ps-it:has-text("إيداع شريك")');await W(250);
+eq('partner picker',await app(x=>[x.ptxModal.show,x.ptxForm.pick,x.ptxForm.Partner_ID,x.ptxForm.Type]),[true,true,'','إيداع']);
+eq('partner option listed',await p.locator('option',{hasText:'اشرف'}).count()>0,true);
+await app(x=>{x.ptxModal.show=false;});
+
+// الحسابات المجمعة
+await p.click('nav.bottombar >> text=الحسابات');await W(200);
+eq('accounts opens parties first',await app(x=>[x.currentTab,x.inAcc]),['parties',true]);
+eq('hub chips',await p.locator('.acc-hub button').allTextContents().then(t=>t.map(s=>s.trim())),['عملاء وموردين','خزائن وشركاء','مصروفات وعمال']);
+eq('accounts tab active',await p.locator('nav.bottombar button.active').textContent().then(s=>s.trim()),'الحسابات');
+await p.click('.acc-hub >> text=خزائن وشركاء');await W(150);
+await p.click('nav.bottombar >> text=المخازن');await W(150);
+eq('hub hidden outside accounts',await p.locator('.acc-hub').isVisible(),false);
+await p.click('nav.bottombar >> text=الحسابات');await W(150);
+eq('accounts remembers last section',await app(x=>x.currentTab),'cash');
+await p.click('.acc-hub >> text=عملاء وموردين');await W(150);
+
+// قائمة ⋯
+eq('party row: 2 main buttons + ⋯',await p.locator('main .rm-btn:visible').count(),2);
+await p.locator('main .rm-btn:visible').first().click();await W(150);
+eq('⋯ menu items',await p.locator('.rm-menu:visible button:visible').allTextContents().then(t=>t.map(s=>s.trim())),['ابعت الكشف واتساب','تعديل البيانات','شطب / خصم','حذف من القائمة']);
+await p.click('h1, .tb-title',{force:true}).catch(()=>{});await app(x=>{x.rowMenu='';});
+
+// الرئيسية
+await app(x=>x.go('home'));await W(200);
+eq('today numbers',await app(x=>{const t=x.homeToday;return [t.buy,t.buyN,t.buyKg,t.sell,t.sellN,t.exp,t.expN];}),[330000,1,20000,0,1,2400,1]);
+eq('today tons text',await app(x=>x.homeTons(x.homeToday.buyKg)),'20 طن');
+eq('recent: mine, newest first',await app(x=>{const t=x.homeRecent.map(r=>r.t);return [t[0],t.slice().sort()];}),['سلفة · جعفر',['بيع · الصيني','سلفة · جعفر','شراء · طلبة','مصروف · نقل']]);
+eq('zero price tagged',await app(x=>x.homeRecent.find(r=>r.t==='بيع · الصيني').zero),true);
+eq('sync ok',await app(x=>x.syncState),{cls:'ok',text:'كله اتبعت'});
+eq('4 big actions',await p.locator('.hm-act b').allTextContents(),['شراء','بيع','مصروف','سلفة عامل']);
+eq('period stats moved off home',await p.locator('main .kpi-net:visible').count(),0);
+await app(x=>{x.queue.push({ref:'r1',action:'saveExpense',data:{},label:'مصروف كهربا (300 ج)',at:new Date().toISOString()});});await W(150);
+eq('queued item on top',await app(x=>[x.homeRecent[0].wait,x.homeRecent[0].t,x.syncState.cls]),[true,'مصروف كهربا (300 ج)','wait']);
+eq('queued row shows tag',await p.locator('.hm-row.wait .tag-wait').isVisible(),true);
+await app(x=>{x.queue.splice(0);});
+await p.click('.hm-tgrid button:has-text("شراء")');await W(200);
+eq('today buy -> moves filtered',await app(x=>[x.currentTab,x.txFilter,x.filter.from===x.today()]),['moves','شراء',true]);
+
+// مركز التقارير
+await app(x=>x.go('reports'));await W(250);
+eq('reports: period stats here',await p.locator('main .kpi-net:visible').count(),1);
+eq('reports: ready list',await p.locator('.rp-grid button:visible b').allTextContents(),['كشف حساب','رأس المال','توزيع الأرباح','أسعار اليوم','سجل التعديلات','Excel']);
+await p.click('.rp-grid button:has-text("رأس المال")');await W(300);
+eq('capital report opens',await app(x=>x.capReport),true);
+await app(x=>{x.capReport=false;});
+eq('home tab active on reports',await p.locator('nav.bottombar button.active').textContent().then(s=>s.trim()),'الرئيسية');
+
+// الموظف: من غير شركاء ولا جرد ولا حافز
+await app(async x=>{x.logout();x.loginForm={username:'ali',password:'ali'};await x.login();});await W(600);
+await p.click('.nb-plus');await W(200);
+eq('worker plus groups',await p.locator('.ps-gh > span').allTextContents(),['فواتير','فلوس','مخزون','عمال']);
+eq('worker: no inventory / bonus',[await p.locator('.ps-it:has-text("جرد")').count(),await p.locator('.ps-it:has-text("حافز")').count()],[0,0]);
+await app(x=>{x.plusOpen=false;});
+eq('worker home: actions & recent',[await p.locator('.hm-act').count(),await app(x=>x.homeRecent.length)],[4,0]);
+eq('worker empty recent hint',await p.locator('text=لسه ما سجلتش حاجة').isVisible(),true);
+
+// المراقب: مفيش ➕ ولا زراير تسجيل
+await app(async x=>{x.logout();x.loginForm={username:'mona',password:'mona'};await x.login();});await W(600);
+eq('viewer: no plus, 4 places',await p.locator('nav.bottombar button:visible').count(),4);
+eq('viewer: no actions on home',[await p.locator('.hm-act:visible').count(),await p.locator('.bk-home:visible').count()],[0,0]);
+eq('viewer: today card',await p.locator('.hm-today').isVisible(),true);
+
+// الكمبيوتر
+await p.setViewportSize({width:1366,height:900});
+await app(async x=>{x.logout();x.loginForm={username:'admin',password:'1234'};await x.login();});await W(600);
+eq('desktop: header new button opens sheet',await p.locator('header .btn-add').isVisible(),true);
+await p.click('header .btn-add');await W(200);
+eq('desktop sheet open',await p.locator('.plus-sheet').isVisible(),true);
+await p.keyboard.press('Escape');await W(150);
+eq('escape closes',await app(x=>x.plusOpen),false);
+await app(x=>x.go('exp'));await W(150);
+eq('desktop hub full names',await p.locator('.acc-hub button.on').textContent().then(s=>s.trim()),'المصروفات والعمال');
+
+eq('no page errors',errs,[]);
+console.log(ok+' ok, '+fail+' failed');
+await b.close();srv.close();process.exit(fail?1:0);})();

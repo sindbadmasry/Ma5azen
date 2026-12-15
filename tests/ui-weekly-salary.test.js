@@ -7,7 +7,7 @@ let ok=0,fail=0;const eq=(n,a,b)=>{const p=JSON.stringify(a)===JSON.stringify(b)
  await app(async x=>{x.openWizard('offline');x.wizard.name='ورشة';x.wizard.pass='1234';x.wizard.pass2='1234';await x.createOffline();});await p.waitForTimeout(800);
  eq('week starts Saturday',await app(x=>[x.weekStart('2026-12-01'),x.weekStart('2026-11-28'),x.weekStart('2026-12-04'),x.periodLabel('W2026-11-28')]),['2026-11-28','2026-11-28','2026-11-28','أسبوع 11/28 إلى 12/04']);
  // add weekly worker via UI
- await p.click('nav.bottombar >> text=المصروفات');await p.click('button:has-text("العمال والرواتب")');await p.click('button:has-text("إضافة عامل")');
+ await p.click('nav.bottombar >> text=الحسابات');await p.click('.acc-hub >> text=مصروفات وعمال');await p.click('button:has-text("العمال والرواتب")');await p.click('button:has-text("إضافة عامل")');
  const wm=p.locator('div[x-show="workerModal.show"]');await wm.locator('input[type=text]').nth(0).fill('سعيد');
  await wm.locator('button:has-text("راتب أسبوعي")').click();
  eq('rate label weekly',await wm.locator('label:has-text("الراتب الأسبوعي")').count(),1);

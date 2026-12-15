@@ -28,6 +28,10 @@
   <div class="bg-white w-full max-w-md rounded-lg p-6 max-h-[92vh] overflow-y-auto custom-scrollbar">
     <h3 class="font-black text-xl mb-4" x-text="(ptxForm.ID ? 'تعديل: ' : '') + ptxTypeName(ptxForm.Type, ptxLender) + (ptxForm.Partner_ID ? ' - ' + partnerName(ptxForm.Partner_ID) : '')"></h3>
     <div class="space-y-3">
+      <div x-show="ptxForm.pick"><label class="lbl">الشريك / المُقرض</label>
+        <select x-model="ptxForm.Partner_ID" class="inp"><option value="">— اختار —</option><template x-for="p in partners" :key="p.ID"><option :value="p.ID" x-text="p.Name + (p.Kind === 'مُقرض' ? ' (مُقرض)' : '')"></option></template></select>
+        <p x-show="!partners.length" class="text-[11px] font-bold text-rose-600 mt-1">مفيش شركاء متسجلين — ضيفهم من الحسابات ← الخزائن والشركاء</p>
+      </div>
       <div x-show="!ptxForm.ID" class="flex gap-2">
         <template x-for="t in (ptxLender ? ['إيداع', 'سحب'] : ['إيداع', 'سحب', 'بضاعة'])" :key="t">
           <button @click="ptxForm.Type = t" :class="ptxForm.Type === t ? 'bg-indigo-600 text-white' : 'bg-slate-100'" class="flex-1 p-2 rounded-xl font-black text-xs" x-text="ptxTypeName(t, ptxLender)"></button>

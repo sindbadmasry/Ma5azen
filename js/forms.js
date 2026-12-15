@@ -408,11 +408,13 @@ window.KhordaParts.push(() => ({
     },
     openWtxModal(w, type, rec) {
       if (rec) this.wtxForm = { ID: rec.ID, orig: rec.Date, Worker_ID: rec.Worker_ID, Type: rec.Type, Amount: rec.Amount, Source: this.srcOf(rec), Date: this.dateKey(rec.Date), Notes: rec.Notes };
-      else this.wtxForm = { ID: '', Worker_ID: w.ID, Type: this.isAdmin ? type : 'سلفة', Amount: '', Source: 'CB:' + this.whCashbox(w.Warehouse_ID || this.workWh), Date: this.entryDate, Notes: '' };
+      else this.wtxForm = { ID: '', pick: !w, Worker_ID: w ? w.ID : '', Type: this.isAdmin ? type : 'سلفة', Amount: '', Source: 'CB:' + this.whCashbox((w && w.Warehouse_ID) || this.workWh), Date: this.entryDate, Notes: '' };
       this.wtxModal.show = true;
     },
+    wtxPickWorker() { const w = this.workerById(this.wtxForm.Worker_ID); if (w) this.wtxForm.Source = 'CB:' + this.whCashbox(w.Warehouse_ID || this.workWh); },
     async saveWtx() {
       const f = this.wtxForm;
+      if (!f.Worker_ID) return this.notify('اختار العامل', 'error');
       if (this.num(f.Amount) <= 0) return this.notify('أدخل المبلغ', 'error');
       if (this.guardOnce(f, 'dup', this.wtxDup, 'فيه ' + f.Type + ' للعامل ' + this.workerName(f.Worker_ID) + ' بنفس المبلغ (' + this.fmt(f.Amount) + ' ج) في نفس اليوم — تسجلها تاني؟', () => this.saveWtx())) return;
       const p = { ID: f.ID, Worker_ID: f.Worker_ID, Type: f.Type, Amount: f.Amount, Notes: f.Notes, Date: f.ID ? this.editDate(f.orig, f.Date) : this.dateParam(f.Date), ...(f.Type === 'سلفة' ? this.parseSource(f.Source) : {}) };

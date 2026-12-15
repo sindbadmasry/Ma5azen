@@ -2,17 +2,148 @@
     <div x-show="currentTab === 'reports'" class="space-y-4 viz">
       <div class="flex items-center gap-2">
         <button @click="go('home')" class="p-2 bg-white rounded-xl shadow-sm" title="رجوع"><i class="fa-solid fa-arrow-right"></i></button>
-        <h2 class="font-black text-lg">التقارير والرسوم البيانية</h2>
-      </div>
-      <div class="bg-white p-3 rounded-2xl shadow-sm grid grid-cols-3 gap-2">
-        <input type="date" x-model="filter.from" class="inp text-xs p-2">
-        <input type="date" x-model="filter.to" class="inp text-xs p-2">
-        <select x-model="filter.wh" class="inp text-xs p-2">
-          <option value="">كل المخازن</option>
-          <template x-for="w in warehouses" :key="w.ID"><option :value="w.ID" x-text="w.Name"></option></template>
-        </select>
+        <h2 class="font-black text-lg">التقارير</h2>
       </div>
 
+      <!-- تقارير جاهزة: كل تقرير في البرنامج من مكان واحد -->
+      <div class="rp-grid">
+        <button @click="partyFilter = 'all'; go('parties')"><i class="fa-solid fa-file-lines text-blue-600"></i><b>كشف حساب</b><small>عميل أو مورد</small></button>
+        <button @click="capReport = true"><i class="fa-solid fa-building-columns text-slate-700"></i><b>رأس المال</b><small>الداخل والخارج وفين الفلوس</small></button>
+        <button x-show="isAdmin" @click="openDistribute()"><i class="fa-solid fa-hand-holding-dollar text-emerald-600"></i><b>توزيع الأرباح</b><small>على الشركاء</small></button>
+        <button x-show="sortSources.length" @click="openSortReport()"><i class="fa-solid fa-scale-unbalanced text-teal-600"></i><b>كشف الفرز</b><small>الخلطات واللي طلع منها</small></button>
+        <button x-show="isAdmin" @click="openPriceBoard()"><i class="fa-solid fa-tags text-amber-600"></i><b>أسعار اليوم</b><small>لوحة الأسعار</small></button>
+        <button @click="openAudit()"><i class="fa-solid fa-clock-rotate-left text-slate-500"></i><b>سجل التعديلات</b><small>مين عدّل إيه</small></button>
+        <button @click="exportAllExcel()"><i class="fa-solid fa-file-excel text-emerald-700"></i><b>Excel</b><small>كل البيانات</small></button>
+      </div>
+
+      <!-- فلتر التقرير -->
+      <div class="panel">
+        <div class="panel-h"><span><i class="fa-solid fa-filter ml-1 text-amber-600"></i> فترة التقرير</span>
+          <span class="seg">
+            <button @click="setToday()">اليوم</button><button @click="setMonth()">الشهر الحالي</button><button @click="setAll()">الكل</button>
+          </span>
+        </div>
+        <div class="grid grid-cols-2 lg:grid-cols-3 gap-3 p-3">
+          <div><label class="lbl">من</label><input type="date" x-model="filter.from" class="inp text-xs"></div>
+          <div><label class="lbl">إلى</label><input type="date" x-model="filter.to" class="inp text-xs"></div>
+          <div class="col-span-2 lg:col-span-1">
+            <label class="lbl">المخزن</label>
+            <select x-model="filter.wh" class="inp text-xs">
+              <option value="">كل المخازن</option>
+              <template x-for="w in warehouses" :key="w.ID"><option :value="w.ID" x-text="w.Name"></option></template>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="kpi border-t-4 border-emerald-500 shadow-sm">
+          <p class="text-[10px] font-black text-slate-400">المشتريات</p>
+          <p class="text-xl font-black text-emerald-600 tabular-nums" x-text="fmt(stats.buyTotal)"></p>
+          <p class="text-[10px] font-bold text-slate-400" x-text="stats.buyCount + ' حركة'"></p>
+        </div>
+        <div class="kpi border-t-4 border-blue-500 shadow-sm">
+          <p class="text-[10px] font-black text-slate-400">المبيعات</p>
+          <p class="text-xl font-black text-blue-600 tabular-nums" x-text="fmt(stats.sellTotal)"></p>
+          <p class="text-[10px] font-bold text-slate-400" x-text="stats.sellCount + ' حركة'"></p>
+        </div>
+        <template x-if="seeAll">
+          <div class="kpi border-t-4 border-violet-500 shadow-sm">
+            <p class="text-[10px] font-black text-slate-400">مجمل ربح المبيعات</p>
+            <p class="text-xl font-black text-violet-600 tabular-nums" x-text="fmt(stats.grossProfit)"></p>
+          </div>
+        </template>
+        <div class="kpi border-t-4 border-rose-500 shadow-sm">
+          <p class="text-[10px] font-black text-slate-400">المصروفات</p>
+          <p class="text-xl font-black text-rose-600 tabular-nums" x-text="fmt(stats.expenses)"></p>
+        </div>
+        <template x-if="seeAll">
+          <div class="kpi border-t-4 border-sky-500 shadow-sm">
+            <p class="text-[10px] font-black text-slate-400">الرواتب والأجور</p>
+            <p class="text-xl font-black text-sky-600 tabular-nums" x-text="fmt(stats.salaries)"></p>
+          </div>
+        </template>
+        <template x-if="seeAll">
+          <div class="kpi border-t-4 border-orange-500 shadow-sm">
+            <p class="text-[10px] font-black text-slate-400">خسائر الهالك وفروق الجرد</p>
+            <p class="text-xl font-black text-orange-600 tabular-nums" x-text="fmt(stats.wasteLoss)"></p>
+          </div>
+        </template>
+        <template x-if="seeAll && (stats.sortGain || stats.partnerGoods)">
+          <div class="col-span-2 kpi border-t-4 border-teal-500 shadow-sm flex justify-between items-center">
+            <div>
+              <p class="text-[10px] font-black text-slate-400">ربح الفرز وبضاعة الشركاء</p>
+              <p class="text-[10px] font-bold text-slate-400" x-text="'فرز ' + fmt(stats.sortGain) + ' — بضاعة شركاء ' + fmt(stats.partnerGoods)"></p>
+            </div>
+            <p class="text-xl font-black tabular-nums" :class="stats.sortGain + stats.partnerGoods >= 0 ? 'text-teal-600' : 'text-rose-600'" x-text="fmt(stats.sortGain + stats.partnerGoods)"></p>
+          </div>
+        </template>
+        <template x-if="seeAll && (stats.depreciation || stats.assetGain)">
+          <div class="col-span-2 kpi border-t-4 border-slate-400 shadow-sm flex justify-between items-center">
+            <div>
+              <p class="text-[10px] font-black text-slate-400">الأصول الثابتة</p>
+              <p class="text-[10px] font-bold text-slate-400" x-text="'إهلاك ' + fmt(stats.depreciation) + (stats.assetGain ? ' — بيع أصول ' + fmt(stats.assetGain) : '')"></p>
+            </div>
+            <p class="text-xl font-black tabular-nums" :class="stats.assetGain - stats.depreciation >= 0 ? 'text-teal-600' : 'text-rose-600'" x-text="fmt(stats.assetGain - stats.depreciation)"></p>
+          </div>
+        </template>
+        <template x-if="seeAll && (stats.cashDiff || stats.writeOffs)">
+          <div class="col-span-2 kpi border-t-4 border-rose-400 shadow-sm flex justify-between items-center">
+            <div>
+              <p class="text-[10px] font-black text-slate-400">فروق جرد الخزن والشطب</p>
+              <p class="text-[10px] font-bold text-slate-400" x-text="'خزن ' + fmt(stats.cashDiff) + ' — شطب وخصومات ' + fmt(stats.writeOffs)"></p>
+            </div>
+            <p class="text-xl font-black tabular-nums" :class="stats.cashDiff + stats.writeOffs >= 0 ? 'text-teal-600' : 'text-rose-600'" x-text="fmt(stats.cashDiff + stats.writeOffs)"></p>
+          </div>
+        </template>
+        <template x-if="seeAll">
+          <div class="col-span-2 lg:col-span-4 kpi-net">
+            <p class="font-black text-sm">صافي الربح للفترة</p>
+            <p class="text-2xl font-black tabular-nums" :class="stats.netProfit >= 0 ? 'text-emerald-600' : 'text-rose-600'" x-text="fmt(stats.netProfit) + ' ج'"></p>
+          </div>
+        </template>
+      </div>
+
+      <!-- ملخص الأصناف للفترة -->
+      <div class="panel overflow-hidden">
+        <p class="panel-h"><i class="fa-solid fa-scale-balanced ml-1 text-amber-600"></i> حركة الأصناف خلال الفترة</p>
+        <div class="overflow-x-auto custom-scrollbar">
+          <table class="w-full text-xs">
+            <thead class="bg-slate-50 text-slate-500">
+              <tr><th class="p-2 text-right">الصنف</th><th class="p-2">مشتريات</th><th class="p-2">مبيعات</th><th class="p-2">هالك</th><th class="p-2">قيمة الشراء</th><th class="p-2">قيمة البيع</th></tr>
+            </thead>
+            <tbody>
+              <template x-for="r in materialReport" :key="r.id">
+                <tr class="border-t font-bold">
+                  <td class="p-2" x-text="r.name"></td>
+                  <td class="p-2 text-center text-emerald-600" x-text="fmt(r.inQty)"></td>
+                  <td class="p-2 text-center text-blue-600" x-text="fmt(r.outQty)"></td>
+                  <td class="p-2 text-center text-rose-600" x-text="fmt(r.wasteQty)"></td>
+                  <td class="p-2 text-center" x-text="fmt(r.inValue)"></td>
+                  <td class="p-2 text-center" x-text="fmt(r.outValue)"></td>
+                </tr>
+              </template>
+              <tr x-show="!materialReport.length"><td colspan="6" class="p-4 text-center text-slate-400 font-bold">لا توجد حركات في هذه الفترة</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- الفترات المقفلة -->
+      <div x-show="seeAll && periods.length" class="panel">
+        <p class="panel-h"><i class="fa-solid fa-box-archive ml-1 text-slate-600"></i> الفترات المقفلة (أرشيف)</p>
+        <template x-for="p in periods" :key="p.ID">
+          <button @click="periodView = p" class="w-full px-4 py-3 border-b last:border-0 flex justify-between items-center text-right">
+            <div>
+              <p class="font-black text-sm" x-text="'حتى ' + fmtDate(p.Cutoff)"></p>
+              <p class="text-[10px] text-slate-400 font-bold" x-text="(p.s.from ? 'من ' + fmtDate(p.s.from) + ' - ' : '') + p.s.sales.count + ' بيع / ' + p.s.purchases.count + ' شراء'"></p>
+            </div>
+            <span class="font-black tabular-nums text-sm" :class="p.s.netProfit >= 0 ? 'text-emerald-600' : 'text-rose-600'" x-text="'صافي ' + fmt(p.s.netProfit)"></span>
+          </button>
+        </template>
+      </div>
+
+      <p class="rp-h">الرسوم البيانية للفترة</p>
       <div class="bg-white p-4 rounded-2xl shadow-sm">
         <div class="flex justify-between items-center mb-2">
           <p class="font-black text-sm" x-text="'المبيعات والمشتريات ' + (dailySeries.monthly ? 'شهرياً' : 'يومياً')"></p>
