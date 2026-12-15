@@ -3,6 +3,14 @@
       <!-- اختصارات -->
       <div x-show="canWrite" class="panel">
         <div class="panel-h"><span><i class="fa-solid fa-bolt ml-1 text-amber-600"></i> اختصارات سريعة</span></div>
+        <div class="px-2 pt-2">
+          <button @click="openBook()" class="bk-home">
+            <span class="ic"><i class="fa-solid fa-book-open"></i></span>
+            <span class="flex-1 min-w-0"><b>سجّل من الدفتر</b><small>فواتير اليوم كله سطر ورا سطر — شراء وبيع ومصروفات</small></span>
+            <span x-show="bookPendingAll" class="pend" x-text="bookPendingAll + (bookPendingAll === 1 ? ' سطر مستني' : ' سطور مستنية')"></span>
+            <i class="fa-solid fa-chevron-left opacity-60"></i>
+          </button>
+        </div>
         <div class="grid grid-cols-4 lg:grid-cols-8 gap-1 p-2">
           <button @click="openTxModal('شراء')" class="shortcut"><span class="sc-ic bg-emerald-50 text-emerald-600"><i class="fa-solid fa-truck-ramp-box"></i></span>شراء / توريد</button>
           <button @click="openTxModal('بيع')" class="shortcut"><span class="sc-ic bg-amber-50 text-amber-600"><i class="fa-solid fa-hand-holding-dollar"></i></span>بيع</button>

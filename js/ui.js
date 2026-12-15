@@ -15,6 +15,7 @@ window.KhordaParts.push(() => ({
     get quickActions() {
       if (!this.canWrite) return [];
       return [
+        { label: 'سجّل من الدفتر', icon: 'fa-solid fa-book-open', run: () => this.openBook() },
         { label: 'فاتورة شراء', icon: 'fa-solid fa-truck-ramp-box', run: () => this.openTxModal('شراء') },
         { label: 'فاتورة بيع', icon: 'fa-solid fa-file-invoice-dollar', run: () => this.openTxModal('بيع') },
         { label: 'سند قبض', icon: 'fa-solid fa-arrow-down', run: () => this.openPaymentModal('قبض') },
