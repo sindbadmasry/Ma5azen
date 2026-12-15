@@ -2,7 +2,7 @@ const COMPANIES_KEY = 'khorda_companies', CURRENT_KEY = 'khorda_current';
 // رابط التطبيق على الويب (للدعوات وفحص التحديثات): من الإعدادات، أو الموقع المفتوح منه الآن، أو GitHub Pages
 const APP_URL = (window.KHORDA_CONFIG && KHORDA_CONFIG.appUrl) ||
   (location.protocol === 'https:' && !/^(localhost|127\.)/.test(location.hostname) ? location.origin + location.pathname.replace(/[^/]*$/, '') : 'https://sindbadmasry.github.io/Ma5azen/');
-const APP_VERSION = '6.16.0';
+const APP_VERSION = '6.17.0';
 const SESSION_KEY = 'scrap_session';
 const XLSX_URL = 'vendor/xlsx.full.min.js';
 const SHEET_LABELS = {
@@ -91,7 +91,7 @@ function scrapApp() {
       { id: 'stock', name: 'المخازن', icon: 'fa-solid fa-warehouse' },
       { id: 'parties', name: 'العملاء والموردين', short: 'عملاء وموردين', icon: 'fa-solid fa-address-book' },
       { id: 'cash', name: 'الخزائن والشركاء', short: 'خزائن وشركاء', icon: 'fa-solid fa-vault' },
-      { id: 'exp', name: 'المصروفات والعمال', short: 'مصروفات وعمال', icon: 'fa-solid fa-helmet-safety' }
+      { id: 'exp', name: 'العمال والرواتب', short: 'العمال', icon: 'fa-solid fa-helmet-safety' }
     ],
     data: EMPTY_DATA(),
     loginForm: { username: '', password: '' },
@@ -100,7 +100,7 @@ function scrapApp() {
     confirmBox: { show: false, message: '', fn: null, ok: '' },
 
     txSearch: '', txFilter: 'all', matSearch: '', partySearch: '', partyFilter: 'all', stockWh: '', stockCat: '',
-    expSub: 'list', expFilter: { cat: '', q: '' }, workerSearch: '', showInactive: false,
+    expFilter: { cat: '' }, workerSearch: '', showInactive: false,
 
     invModal: { show: false }, invForm: { Source: '', lines: [], Photos: [], newPhotos: [], T: { on: false, Mode: 'fixed', Rate: '', Amount: '', Party: '', Pay: 'now', In_Cost: false, Source: '' } }, lineKey: 0,
     priceBoard: { show: false, rows: [], scalePacks: true }, priceHist: { show: false, id: '' },

@@ -49,7 +49,7 @@ await app(x=>{x.ptxModal.show=false;});
 // الحسابات المجمعة
 await p.click('nav.bottombar >> text=الحسابات');await W(200);
 eq('accounts opens parties first',await app(x=>[x.currentTab,x.inAcc]),['parties',true]);
-eq('hub chips',await p.locator('.acc-hub button').allTextContents().then(t=>t.map(s=>s.trim())),['عملاء وموردين','خزائن وشركاء','مصروفات وعمال']);
+eq('hub chips',await p.locator('.acc-hub button').allTextContents().then(t=>t.map(s=>s.trim())),['عملاء وموردين','خزائن وشركاء','العمال']);
 eq('accounts tab active',await p.locator('nav.bottombar button.active').textContent().then(s=>s.trim()),'الحسابات');
 await p.click('.acc-hub >> text=خزائن وشركاء');await W(150);
 await p.click('nav.bottombar >> text=المخازن');await W(150);
@@ -113,7 +113,43 @@ eq('desktop sheet open',await p.locator('.plus-sheet').isVisible(),true);
 await p.keyboard.press('Escape');await W(150);
 eq('escape closes',await app(x=>x.plusOpen),false);
 await app(x=>x.go('exp'));await W(150);
-eq('desktop hub full names',await p.locator('.acc-hub button.on').textContent().then(s=>s.trim()),'المصروفات والعمال');
+eq('desktop hub full names',await p.locator('.acc-hub button.on').textContent().then(s=>s.trim()),'العمال والرواتب');
+
+// المصروفات جوه الحركات
+await p.setViewportSize({width:390,height:844});await W(200);
+await app(x=>{x.setAll();x.go('home');});await W(200);
+await p.click('.hm-tgrid button:has-text("مصروفات")');await W(250);
+eq('today expenses -> moves/exp',await app(x=>[x.currentTab,x.txFilter]),['moves','exp']);
+eq('expense list inside moves',[await p.locator('.mv-exp').isVisible(),await p.locator('.mv-exp button:has-text("تسجيل مصروف")').isVisible()],[true,true]);
+eq('expense count',await app(x=>x.expenseList.length),1);
+await app(x=>{x.txSearch='مش موجود';});await W(100);
+eq('moves search filters expenses',await app(x=>x.expenseList.length),0);
+await app(x=>{x.txSearch='';});
+await p.click('.mv-exp .chip:has-text("نقل")');await W(100);
+eq('category chip',await app(x=>x.expFilter.cat),'نقل');
+await app(x=>{x.expFilter.cat='';});
+eq('workers tab has no expense list',await app(x=>{x.go('exp');return document.querySelector('[x-show="currentTab === \'exp\'"]').innerText.includes('تسجيل مصروف');}),false);
+
+// المخازن: أدوات في ⋯ وقايمة لكل صنف
+await app(x=>x.go('stock'));await W(200);
+eq('stock: secondary tools hidden on phone',[await p.locator('.toolbar .tbtn.dk:visible').count(),await p.locator('.toolbar .mob').isVisible()],[0,true]);
+await p.click('.toolbar .mob > button');await W(100);
+eq('stock tools menu',await p.locator('.rm-menu:visible button:visible').allTextContents().then(t=>t.map(s=>s.trim())),['لوحة أسعار اليوم','طباعة كشف الجرد','كشف الجرد PDF','Excel']);
+await app(x=>{x.rowMenu='';});await W(50);
+await p.locator('main .rm-btn:visible').first().click();await W(100);
+eq('item menu',await p.locator('.rm-menu:visible button:visible').allTextContents().then(t=>t.map(s=>s.trim())),['نقل لمخزن تاني','هالك','جرد الصنف','سجل الأسعار','تعديل الصنف','حذف']);
+await p.click('.rm-menu:visible button:has-text("جرد الصنف")');await W(250);
+eq('inventory opens for item',await app(x=>[x.moveModal.show,x.moveForm.Type,x.materialById(x.moveForm.Material_ID).Name]),[true,'جرد','خردة']);
+await app(x=>{x.moveModal.show=false;});
+
+// الإعدادات: مجموعات
+await app(x=>x.go('settings'));await W(200);
+eq('settings groups',await p.locator('.st-gh:visible').allTextContents(),['الشركة','الجهاز ده','البيانات والنسخ']);
+eq('users folded',await p.locator('main button:has-text("إضافة مستخدم"):visible').count(),0);
+await p.click('.st-row:has-text("المستخدمين والصلاحيات")');await W(150);
+eq('users unfold',await p.locator('main button:has-text("إضافة مستخدم"):visible').count(),1);
+eq('backup button direct',await p.locator('main button:has-text("نسخة احتياطية على الجهاز"):visible').count(),1);
+eq('version shown',await p.locator('.st-foot').innerText().then(t=>t.includes('الإصدار')),true);
 
 eq('no page errors',errs,[]);
 console.log(ok+' ok, '+fail+' failed');

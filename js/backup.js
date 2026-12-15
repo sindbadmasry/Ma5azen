@@ -114,6 +114,8 @@ window.KhordaParts.push(() => ({
         if (srt.length) sheets.push({ name: 'فرز قديم', head: ['التاريخ', 'المخزن', 'الخام', 'الكمية', 'النواتج', 'الهالك'].concat(money ? ['ربح / خسارة'] : []),
           rows: srt.map(b => [this.xd(b.Date), this.whName(b.Warehouse_ID), b.raw.Material_Name, this.xn(b.raw.Qty), b.outputs.map(o => o.Material_Name + ' ' + this.fmt(o.Qty)).join('، '), this.xn(b.wasteQty)].concat(money ? [this.xn(b.gain)] : [])) });
       }
+      if (f === 'exp') sheets.push({ name: 'المصروفات', head: ['التاريخ', 'البند', 'البيان', 'المبلغ', 'الخزنة / الدافع', 'المخزن', 'ملاحظات', 'المستخدم'],
+        rows: this.expenseList.map(e => [this.xd(e.Date), e.Category || 'غير مصنف', e.Description || '', this.xn(e.Amount), this.sourceLabel(e), e.Warehouse_ID ? this.whName(e.Warehouse_ID) : '', e.Notes || '', e.User || '']) });
       if (!sheets.length) return this.notify('لا توجد بيانات للتصدير', 'error');
       return this.exportExcel('moves', sheets, 'الحركات' + (this.filter.from ? ' من ' + this.fmtDate(this.filter.from) : '') + (this.filter.to ? ' إلى ' + this.fmtDate(this.filter.to) : ''));
     },
@@ -140,6 +142,10 @@ window.KhordaParts.push(() => ({
       if (f === 'pay') this.filteredPayments.forEach(p => {
         items.push({ d: p.Date, t: (p.Type === 'قبض' ? '⬇️ قبض من ' : '⬆️ صرف إلى ') + p.Party + ': ' + this.fmt(p.Amount) + ' ج' });
         add(p.Type, this.num(p.Amount));
+      });
+      if (f === 'exp') this.expenseList.forEach(e => {
+        items.push({ d: e.Date, t: '🔴 مصروف ' + (e.Category || '') + (e.Description && e.Description !== e.Category ? ' — ' + e.Description : '') + ': ' + this.fmt(e.Amount) + ' ج' });
+        add('مصروفات', this.num(e.Amount));
       });
       if (!items.length) return this.notify('لا توجد حركات لإرسالها', 'error');
       items.sort((a, b) => new Date(b.d) - new Date(a.d));

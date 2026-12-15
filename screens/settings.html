@@ -1,37 +1,13 @@
     <!-- ===================== الإعدادات ===================== -->
-    <div x-show="currentTab === 'settings'" class="space-y-4">
-      <div class="bg-white p-5 rounded-3xl shadow-sm space-y-3">
-        <div>
-          <p class="font-black"><i class="fa-solid fa-building ml-1 text-amber-600"></i> <span x-text="company ? company.name : ''"></span></p>
-          <p class="text-[11px] font-bold" :class="isOffline ? 'text-slate-500' : 'text-emerald-700'" x-text="isOffline ? 'وضع تجريبي — البيانات على هذا الجهاز فقط' : 'أونلاين — Firebase، وكل الأجهزة بتتحدّث لحظياً'"></p>
+    <div x-show="currentTab === 'settings'" class="space-y-4 st">
+      <div class="st-head">
+        <span class="st-logo"><i class="fa-solid fa-building"></i></span>
+        <div class="min-w-0 flex-1">
+          <p class="font-black text-lg truncate" x-text="company ? company.name : ''"></p>
+          <p class="text-[11px] font-bold" :class="isOffline ? 'text-slate-500' : 'text-emerald-700'" x-text="isOffline ? 'وضع تجريبي — البيانات على هذا الجهاز فقط' : 'أونلاين — Firebase، وكل الأجهزة بتشوف نفس البيانات'"></p>
+          <p class="text-[11px] font-bold text-slate-400" x-text="user.username + ' · ' + roleName(user.role)"></p>
         </div>
-        <button x-show="isCloud && isAdmin" @click="showInvite()" class="w-full py-3 bg-amber-600 text-white rounded-2xl font-black text-sm"><i class="fa-solid fa-qrcode ml-1"></i> رابط البرنامج للموظفين (QR)</button>
-      </div>
-
-      <button x-show="isAdmin" @click="openSetup('')" class="w-full panel px-4 py-3 font-black flex justify-between items-center">
-        <span><i class="fa-solid fa-list-check ml-1 text-amber-600"></i> تجهيز الشركة وأرصدة البداية</span>
-        <span class="flex items-center gap-2 text-xs text-slate-500"><span x-text="setupLeft ? 'فاضل ' + setupLeft : 'خلص'"></span><i class="fa-solid fa-chevron-left"></i></span>
-      </button>
-
-      <!-- استهلاك Firebase -->
-      <div x-show="isCloud && seeAll && fbUse" class="panel">
-        <div class="panel-h"><span><i class="fa-solid fa-gauge-high ml-1 text-amber-600"></i> استهلاك Firebase (الخطة المجانية)</span>
-          <button @click="refreshUsage()" class="mini bg-white"><i class="fa-solid fa-rotate"></i></button></div>
-        <template x-if="fbUse">
-          <div class="p-4 space-y-3 text-xs font-bold">
-            <div>
-              <div class="flex justify-between mb-1"><span>عمليات الكتابة اليوم (كل الأجهزة)</span><span class="tabular-nums" x-text="fmt(fbUse.writes) + ' / ' + fmt(fbUse.limits.writes)"></span></div>
-              <div class="h-2 bg-slate-100 rounded-full overflow-hidden"><div class="h-full rounded-full" :class="fbUse.writes >= fbUse.limits.writes * 0.8 ? 'bg-rose-500' : 'bg-amber-500'" :style="'width:' + usagePct(fbUse.writes, fbUse.limits.writes) + '%'"></div></div>
-              <p class="text-[10px] text-slate-400 mt-1" x-text="fmt(fbUse.ops) + ' عملية حفظ اليوم — العدّاد يتصفّر يومياً الساعة 10 صباحاً بتوقيت مصر تقريباً'"></p>
-            </div>
-            <div>
-              <div class="flex justify-between mb-1"><span>حجم البيانات</span><span class="tabular-nums" x-text="fmtBytes(fbUse.total) + ' / 1 جيجا'"></span></div>
-              <div class="h-2 bg-slate-100 rounded-full overflow-hidden"><div class="h-full rounded-full bg-amber-500" :style="'width:' + Math.max(0.5, usagePct(fbUse.total, fbUse.limits.storage)) + '%'"></div></div>
-              <p class="text-[10px] text-slate-400 mt-1" x-text="fbUse.docs + ' مستند — أكبر مستند ' + fmtBytes(fbUse.biggest.bytes) + (fbUse.biggest.sheet ? ' (' + fbUse.biggest.sheet + ')' : '') + '، والجداول تتقسم تلقائياً قبل حد الـ 1 ميجا'"></p>
-            </div>
-            <p class="text-[10px] text-slate-400">القراءة حدها 50 ألف يومياً، وبتزيد مع عدد الأجهزة المفتوحة. الصور محسوبة في الكتابة ومش محسوبة في حجم البيانات.</p>
-          </div>
-        </template>
+        <button x-show="isCloud && isAdmin" @click="showInvite()" class="st-qr" title="رابط البرنامج للموظفين (QR)"><i class="fa-solid fa-qrcode"></i><small>للموظفين</small></button>
       </div>
 
       <!-- المراقب: سجل التعديلات للاطلاع فقط -->
@@ -41,16 +17,61 @@
         <button @click="openAudit()" class="w-full py-3 bg-slate-100 text-slate-700 rounded-2xl font-black text-sm"><i class="fa-solid fa-clock-rotate-left ml-1"></i> سجل التعديلات والحذف</button>
       </div>
 
-      <!-- تصدير Excel -->
-      <div x-show="seeAll" class="bg-white p-5 rounded-3xl shadow-sm space-y-3">
-        <p class="font-black"><i class="fa-solid fa-file-excel ml-1 text-emerald-700"></i> تصدير Excel</p>
-        <p class="text-[11px] font-bold text-slate-500">ملف Excel فيه كل الجداول (الفواتير، السندات، المصروفات، العملاء...) كل جدول في ورقة. ولتصدير جدول معيّن استخدم زر Excel في شاشته (الحركات، المخازن، الحسابات، كشف الحساب).</p>
-        <button @click="exportAllExcel()" class="w-full py-3 bg-emerald-700 text-white rounded-2xl font-black text-sm"><i class="fa-solid fa-file-excel ml-1"></i> تصدير كل البيانات</button>
+      <template x-if="isAdmin"><p class="st-gh">الشركة</p></template>
+      <div x-show="isAdmin" class="st-grp">
+        <button @click="openSetup('')" class="st-row"><i class="ic fa-solid fa-list-check"></i><span class="t"><b>تجهيز الشركة وأرصدة البداية</b><small x-text="setupLeft ? 'فاضل ' + setupLeft : 'خلص'"></small></span><i class="fa-solid fa-chevron-left chev"></i></button>
+        <button @click="stOpen = stOpen === 'shop' ? '' : 'shop'" class="st-row"><i class="ic fa-solid fa-store"></i><span class="t"><b>بيانات الشركة</b><small x-text="(settingsForm.Shop_Name || 'الاسم اللي بيظهر في الفواتير') + (settingsForm.Shop_Phone ? ' · ' + settingsForm.Shop_Phone : '')"></small></span><i class="fa-solid fa-chevron-down chev" :class="stOpen === 'shop' ? 'open' : ''"></i></button>
+        <div x-show="stOpen === 'shop'" class="st-fold">
+        <div><label class="lbl">الاسم (يظهر في الفواتير)</label><input type="text" x-model="settingsForm.Shop_Name" class="inp text-sm"></div>
+        <div><label class="lbl">رقم الهاتف</label><input type="text" x-model="settingsForm.Shop_Phone" class="inp text-sm"></div>
+        <button @click="saveShopSettings()" class="w-full py-3 bg-amber-600 text-white rounded-2xl font-black text-sm">حفظ البيانات</button>
+        </div>
+        <button @click="stOpen = stOpen === 'users' ? '' : 'users'" class="st-row"><i class="ic fa-solid fa-users"></i><span class="t"><b>المستخدمين والصلاحيات</b><small x-text="(data.Users || []).length + ' مستخدم'"></small></span><i class="fa-solid fa-chevron-down chev" :class="stOpen === 'users' ? 'open' : ''"></i></button>
+        <div x-show="stOpen === 'users'" class="st-fold">
+        <p class="text-[10px] font-bold text-slate-400">الموظف المرتبط بمخزن يرى بيانات مخزنه وعملياته فقط، ويتعامل على خزنة مخزنه أو عهدته الشخصية. التكاليف والأرباح وأرصدة الخزائن والعملاء لا تظهر للموظف.</p>
+        <template x-for="u in data.Users" :key="u.Username">
+          <div class="flex justify-between items-center p-3 bg-slate-50 rounded-2xl">
+            <div>
+              <p class="font-black text-sm" x-text="u.Username"></p>
+              <p class="text-[10px] font-bold text-slate-400" x-text="u.Role === 'admin' ? 'مدير - كل الصلاحيات' : (u.Role === 'viewer' ? 'مراقب - عرض فقط لكل البيانات' : 'موظف - ' + (u.Warehouse_ID ? whName(u.Warehouse_ID) : 'كل المخازن'))"></p>
+              <p x-show="u.Active === 'لا'" class="text-[10px] font-black text-rose-600">موقوف</p>
+            </div>
+            <div class="flex gap-3">
+              <button @click="openUserModal(u)" class="text-slate-400"><i class="fa-solid fa-pen"></i></button>
+              <button x-show="u.Username !== user.username" @click="confirmDelete('deleteUser', u.Username, 'حذف المستخدم ' + u.Username + '؟', 'username')" class="text-rose-500"><i class="fa-solid fa-trash"></i></button>
+            </div>
+          </div>
+        </template>
+        <button @click="openUserModal()" class="w-full py-3 bg-slate-800 text-white rounded-2xl font-black text-sm"><i class="fa-solid fa-user-plus ml-1"></i> إضافة مستخدم</button>
+              </div>
       </div>
 
-      <!-- النسخ الاحتياطي -->
-      <div x-show="isAdmin" class="bg-white p-5 rounded-3xl shadow-sm space-y-3">
-        <p class="font-black"><i class="fa-solid fa-shield-halved ml-1 text-amber-600"></i> النسخ الاحتياطي والإقفال</p>
+      <p class="st-gh">الجهاز ده</p>
+      <div class="st-grp">
+        <div class="st-row st-static"><i class="ic fa-solid fa-location-dot"></i><span class="t"><b>المخزن الافتراضي لهذا الجهاز</b><small>بيتختار لوحده في الشراء والبيع والمصروفات</small></span>
+          <select x-model="defaultWh" @change="storageSet(ck('scrap_default_wh'), defaultWh)" class="inp text-sm st-sel">
+            <option value="">المخزن الرئيسي</option>
+            <template x-for="w in warehouses" :key="w.ID"><option :value="w.ID" x-text="w.Name"></option></template>
+          </select>
+        </div>
+        <button @click="stOpen = stOpen === 'pw' ? '' : 'pw'" class="st-row"><i class="ic fa-solid fa-key"></i><span class="t"><b>تغيير كلمة المرور</b><small ></small></span><i class="fa-solid fa-chevron-down chev" :class="stOpen === 'pw' ? 'open' : ''"></i></button>
+        <div x-show="stOpen === 'pw'" class="st-fold">
+        <input type="password" x-model="pwForm.oldPassword" placeholder="كلمة المرور الحالية" class="inp text-sm">
+        <input type="password" x-model="pwForm.newPassword" placeholder="كلمة المرور الجديدة" class="inp text-sm">
+        <button @click="changePassword()" class="w-full py-3 bg-slate-800 text-white rounded-2xl font-black text-sm">تغيير</button>
+        </div>
+      </div>
+
+      <template x-if="seeAll"><p class="st-gh">البيانات والنسخ</p></template>
+      <div x-show="seeAll" class="st-grp">
+        <template x-if="isAdmin">
+          <div class="st-row st-static st-backup">
+            <i class="ic fa-solid fa-shield-halved"></i>
+            <span class="t"><b>نسخة احتياطية</b><small x-text="lastBackup || 'كل نسخة فيها ملف Excel للقراءة وملف JSON للاسترجاع'"></small></span>
+            <button @click="backupNow()" class="st-act"><i class="fa-solid fa-download ml-1"></i> نسخة احتياطية على الجهاز</button>
+          </div>
+        </template>
+        <div x-show="isAdmin" class="st-sub">
         <div class="p-3 bg-slate-50 rounded-2xl text-[11px] font-bold text-slate-600">
           <template x-if="canPickFolder">
             <div class="flex justify-between items-center gap-2">
@@ -62,16 +83,17 @@
             <span>هذا المتصفح لا يدعم اختيار فولدر، سيتم تنزيل الملفات في مجلد التنزيلات وفي اسمها التاريخ. (اختيار الفولدر متاح من Chrome أو Edge على الكمبيوتر)</span>
           </template>
         </div>
-        <p class="text-[10px] font-bold text-slate-400">كل نسخة تُحفظ في فولدر باسم التاريخ والوقت، وتحتوي على ملف Excel للقراءة وملف JSON للاسترجاع.</p>
-        <button @click="backupNow()" class="w-full py-3 bg-emerald-600 text-white rounded-2xl font-black text-sm"><i class="fa-solid fa-download ml-1"></i> نسخة احتياطية على الجهاز</button>
-        <p class="text-[10px] font-bold text-slate-400" x-text="isNative ? 'تُحفظ في ملفات الموبايل: Documents/Khorda' : 'يتم تنزيل الملفات على الجهاز'"></p>
-        <div class="grid grid-cols-2 gap-2">
-          <button @click="openRestore()" class="py-3 bg-slate-100 text-slate-700 rounded-2xl font-black text-sm"><i class="fa-solid fa-upload ml-1"></i> استرجاع نسخة</button>
-          <button @click="openCloseWizard()" class="py-3 bg-rose-600 text-white rounded-2xl font-black text-sm"><i class="fa-solid fa-box-archive ml-1"></i> إقفال فترة</button>
         </div>
-        <p x-show="lastBackup" class="text-[11px] font-black text-emerald-700" x-text="lastBackup"></p>
-        <div x-show="isOffline" class="border-t pt-3 space-y-2">
-          <p class="font-black text-sm"><i class="fa-solid fa-mobile-screen ml-1 text-slate-600"></i> النسخ التلقائي على الجهاز</p>
+        <button x-show="isAdmin" @click="openRestore()" class="st-row"><i class="ic fa-solid fa-upload"></i><span class="t"><b>استرجاع نسخة</b><small>من ملف JSON اتعمل قبل كده</small></span><i class="fa-solid fa-chevron-left chev"></i></button>
+        <button x-show="isAdmin" @click="openCloseWizard()" class="st-row"><i class="ic fa-solid fa-box-archive text-rose-600"></i><span class="t"><b>إقفال فترة</b><small>ترحيل الأرصدة وأرشفة الحركات القديمة</small></span><i class="fa-solid fa-chevron-left chev"></i></button>
+        <button @click="exportAllExcel()" class="st-row"><i class="ic fa-solid fa-file-excel text-emerald-700"></i><span class="t"><b>تصدير كل البيانات</b><small>ملف Excel فيه كل جدول في ورقة</small></span><i class="fa-solid fa-chevron-left chev"></i></button>
+        <button x-show="!isViewer" @click="openAudit()" class="st-row"><i class="ic fa-solid fa-clock-rotate-left"></i><span class="t"><b>سجل التعديلات والحذف</b><small>مين عدّل أو حذف إيه وإمتى</small></span><i class="fa-solid fa-chevron-left chev"></i></button>
+        <template x-if="isAdmin && isOffline">
+          <div>
+        <button @click="stOpen = stOpen === 'snaps' ? '' : 'snaps'" class="st-row"><i class="ic fa-solid fa-mobile-screen"></i><span class="t"><b>النسخ التلقائي على الجهاز</b><small x-text="offlineSnaps.length ? offlineSnaps.length + ' نسخة' : 'لسه مفيش'"></small></span><i class="fa-solid fa-chevron-down chev" :class="stOpen === 'snaps' ? 'open' : ''"></i></button>
+            <div x-show="stOpen === 'snaps'" class="st-fold">
+        <div class="space-y-2">
+          
           <p class="text-[10px] font-bold text-slate-400" x-text="isNative ? 'نسخة يومية تلقائية تُحفظ في ملفات الموبايل (Documents/Khorda) وتبقى حتى لو حُذف التطبيق، بالإضافة لآخر 14 نسخة داخل التطبيق.' : 'نسخة يومية تلقائية داخل التطبيق (آخر 14 نسخة). مهم: نزّل نسخة خارج الجهاز بانتظام.'"></p>
           <template x-for="b in offlineSnaps" :key="b.key">
             <div class="flex justify-between items-center p-2 bg-slate-50 rounded-xl text-[11px] font-bold">
@@ -84,7 +106,11 @@
           </template>
           <p x-show="!offlineSnaps.length" class="text-[11px] font-bold text-slate-400">لا توجد نسخ تلقائية بعد</p>
         </div>
-        <div x-show="driveSyncOn" class="border-t pt-3 space-y-2">
+            </div>
+          </div>
+        </template>
+        <div x-show="isAdmin && driveSyncOn" class="st-sub">
+        <div class="space-y-2">
           <p class="font-black text-sm"><i class="fa-brands fa-google-drive ml-1 text-emerald-600"></i> Google Drive الخاص بك</p>
           <template x-if="!driveReady">
             <p class="text-[10px] font-bold text-slate-400">تسجيل الدخول بحساب جوجل غير مفعّل بعد في هذا الإصدار. استخدم زر الحفظ بالأعلى واختر Drive من قائمة المشاركة.</p>
@@ -107,48 +133,32 @@
             </div>
           </template>
         </div>
-        <button @click="openAudit()" class="w-full py-3 bg-slate-100 text-slate-700 rounded-2xl font-black text-sm"><i class="fa-solid fa-clock-rotate-left ml-1"></i> سجل التعديلات والحذف</button>
+        </div>
       </div>
 
-      <div class="bg-white p-5 rounded-3xl shadow-sm space-y-3">
-        <p class="font-black"><i class="fa-solid fa-location-dot ml-1 text-amber-600"></i> المخزن الافتراضي لهذا الجهاز</p>
-        <p class="text-[11px] font-bold text-slate-400">يُختار تلقائياً في عمليات الشراء والبيع والمصروفات من هذا الجهاز.</p>
-        <select x-model="defaultWh" @change="storageSet(ck('scrap_default_wh'), defaultWh)" class="inp text-sm">
-          <option value="">المخزن الرئيسي</option>
-          <template x-for="w in warehouses" :key="w.ID"><option :value="w.ID" x-text="w.Name"></option></template>
-        </select>
-      </div>
-
-      <div x-show="isAdmin" class="bg-white p-5 rounded-3xl shadow-sm space-y-3">
-        <p class="font-black"><i class="fa-solid fa-store ml-1 text-amber-600"></i> بيانات الشركة</p>
-        <div><label class="lbl">الاسم (يظهر في الفواتير)</label><input type="text" x-model="settingsForm.Shop_Name" class="inp text-sm"></div>
-        <div><label class="lbl">رقم الهاتف</label><input type="text" x-model="settingsForm.Shop_Phone" class="inp text-sm"></div>
-        <button @click="saveShopSettings()" class="w-full py-3 bg-amber-600 text-white rounded-2xl font-black text-sm">حفظ البيانات</button>
-      </div>
-
-      <div x-show="isAdmin" class="bg-white p-5 rounded-3xl shadow-sm space-y-3">
-        <p class="font-black"><i class="fa-solid fa-users ml-1 text-amber-600"></i> المستخدمين والصلاحيات</p>
-        <p class="text-[10px] font-bold text-slate-400">الموظف المرتبط بمخزن يرى بيانات مخزنه وعملياته فقط، ويتعامل على خزنة مخزنه أو عهدته الشخصية. التكاليف والأرباح وأرصدة الخزائن والعملاء لا تظهر للموظف.</p>
-        <template x-for="u in data.Users" :key="u.Username">
-          <div class="flex justify-between items-center p-3 bg-slate-50 rounded-2xl">
+      <!-- استهلاك Firebase -->
+      <div x-show="isCloud && seeAll && fbUse" class="panel">
+        <div class="panel-h"><span><i class="fa-solid fa-gauge-high ml-1 text-amber-600"></i> استهلاك Firebase (الخطة المجانية)</span>
+          <button @click="refreshUsage()" class="mini bg-white"><i class="fa-solid fa-rotate"></i></button></div>
+        <template x-if="fbUse">
+          <div class="p-4 space-y-3 text-xs font-bold">
             <div>
-              <p class="font-black text-sm" x-text="u.Username"></p>
-              <p class="text-[10px] font-bold text-slate-400" x-text="u.Role === 'admin' ? 'مدير - كل الصلاحيات' : (u.Role === 'viewer' ? 'مراقب - عرض فقط لكل البيانات' : 'موظف - ' + (u.Warehouse_ID ? whName(u.Warehouse_ID) : 'كل المخازن'))"></p>
-              <p x-show="u.Active === 'لا'" class="text-[10px] font-black text-rose-600">موقوف</p>
+              <div class="flex justify-between mb-1"><span>عمليات الكتابة اليوم (كل الأجهزة)</span><span class="tabular-nums" x-text="fmt(fbUse.writes) + ' / ' + fmt(fbUse.limits.writes)"></span></div>
+              <div class="h-2 bg-slate-100 rounded-full overflow-hidden"><div class="h-full rounded-full" :class="fbUse.writes >= fbUse.limits.writes * 0.8 ? 'bg-rose-500' : 'bg-amber-500'" :style="'width:' + usagePct(fbUse.writes, fbUse.limits.writes) + '%'"></div></div>
+              <p class="text-[10px] text-slate-400 mt-1" x-text="fmt(fbUse.ops) + ' عملية حفظ اليوم — العدّاد يتصفّر يومياً الساعة 10 صباحاً بتوقيت مصر تقريباً'"></p>
             </div>
-            <div class="flex gap-3">
-              <button @click="openUserModal(u)" class="text-slate-400"><i class="fa-solid fa-pen"></i></button>
-              <button x-show="u.Username !== user.username" @click="confirmDelete('deleteUser', u.Username, 'حذف المستخدم ' + u.Username + '؟', 'username')" class="text-rose-500"><i class="fa-solid fa-trash"></i></button>
+            <div>
+              <div class="flex justify-between mb-1"><span>حجم البيانات</span><span class="tabular-nums" x-text="fmtBytes(fbUse.total) + ' / 1 جيجا'"></span></div>
+              <div class="h-2 bg-slate-100 rounded-full overflow-hidden"><div class="h-full rounded-full bg-amber-500" :style="'width:' + Math.max(0.5, usagePct(fbUse.total, fbUse.limits.storage)) + '%'"></div></div>
+              <p class="text-[10px] text-slate-400 mt-1" x-text="fbUse.docs + ' مستند — أكبر مستند ' + fmtBytes(fbUse.biggest.bytes) + (fbUse.biggest.sheet ? ' (' + fbUse.biggest.sheet + ')' : '') + '، والجداول تتقسم تلقائياً قبل حد الـ 1 ميجا'"></p>
             </div>
+            <p class="text-[10px] text-slate-400">القراءة حدها 50 ألف يومياً، وبتزيد مع عدد الأجهزة المفتوحة. الصور محسوبة في الكتابة ومش محسوبة في حجم البيانات.</p>
           </div>
         </template>
-        <button @click="openUserModal()" class="w-full py-3 bg-slate-800 text-white rounded-2xl font-black text-sm"><i class="fa-solid fa-user-plus ml-1"></i> إضافة مستخدم</button>
       </div>
 
-      <div class="bg-white p-5 rounded-3xl shadow-sm space-y-3">
-        <p class="font-black"><i class="fa-solid fa-key ml-1 text-amber-600"></i> تغيير كلمة المرور</p>
-        <input type="password" x-model="pwForm.oldPassword" placeholder="كلمة المرور الحالية" class="inp text-sm">
-        <input type="password" x-model="pwForm.newPassword" placeholder="كلمة المرور الجديدة" class="inp text-sm">
-        <button @click="changePassword()" class="w-full py-3 bg-slate-800 text-white rounded-2xl font-black text-sm">تغيير</button>
+      <div class="st-foot">
+        <span x-text="'الإصدار ' + appVersion"></span>
+        <button @click="logout()" class="st-out"><i class="fa-solid fa-arrow-right-from-bracket ml-1"></i> خروج</button>
       </div>
     </div>

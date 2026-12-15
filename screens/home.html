@@ -32,7 +32,7 @@
         <div class="hm-tgrid">
           <button @click="setToday(); txFilter = 'شراء'; go('moves')"><small>شراء</small><b class="text-emerald-600" x-text="fmt(homeToday.buy)"></b><em x-text="homeToday.buyN ? homeToday.buyN + ' فاتورة' + (homeToday.buyKg ? ' · ' + homeTons(homeToday.buyKg) : '') : 'لسه'"></em></button>
           <button @click="setToday(); txFilter = 'بيع'; go('moves')"><small>بيع</small><b class="text-blue-600" x-text="fmt(homeToday.sell)"></b><em x-text="homeToday.sellN ? homeToday.sellN + ' فاتورة' + (homeToday.sellKg ? ' · ' + homeTons(homeToday.sellKg) : '') : 'لسه'"></em></button>
-          <button @click="setToday(); expSub = 'list'; go('exp')"><small>مصروفات</small><b class="text-rose-600" x-text="fmt(homeToday.exp)"></b><em x-text="homeToday.expN ? homeToday.expN + ' مصروف' : 'لسه'"></em></button>
+          <button @click="setToday(); txFilter = 'exp'; go('moves')"><small>مصروفات</small><b class="text-rose-600" x-text="fmt(homeToday.exp)"></b><em x-text="homeToday.expN ? homeToday.expN + ' مصروف' : 'لسه'"></em></button>
         </div>
       </div>
 

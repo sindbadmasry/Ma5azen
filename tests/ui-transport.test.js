@@ -43,7 +43,7 @@ eq('transfer expense',await app(x=>x.data.Expenses.filter(e=>e.Ref_ID&&e.Ref_ID.
 eq('in P&L',await app(x=>x.profitStats('','','').expenses),150);
 eq('cashbox shows it',await app(x=>x.cashboxRows(x.warehouses[0].Cashbox_ID).some(r=>r.b===150)),true);
 // expenses screen: linked tag, no delete
-await app(x=>x.currentTab='exp');await p.waitForTimeout(300);
+await app(x=>{x.txFilter='exp';x.currentTab='moves';});await p.waitForTimeout(300);
 eq('expense list tags',await p.locator('text=على تكلفة البضاعة').count()>0,true);
 await p.screenshot({path:require('os').tmpdir()+'/tr_exp.png',fullPage:true});
 // delete transfer removes expense

@@ -380,11 +380,11 @@ window.KhordaParts.push(() => ({
     },
     get periodExpenses() { return (this.data.Expenses || []).filter(e => this.inRange(e.Date) && (!this.filter.wh || String(e.Warehouse_ID) === String(this.filter.wh))).sort(this.byDateDesc); },
     get expenseList() {
-      const q = this.expFilter.q.trim().toLowerCase();
+      const q = this.txSearch.trim().toLowerCase();
       return this.periodExpenses.filter(e => (!this.expFilter.cat || String(e.Category || '').trim() === this.expFilter.cat) && this.matchText(q, e.Description, e.Notes, e.Category));
     },
     get expenseByCategory() {
-      const q = this.expFilter.q.trim().toLowerCase();
+      const q = this.txSearch.trim().toLowerCase();
       const map = {};
       this.periodExpenses.filter(e => e.In_Cost !== 'نعم' && this.matchText(q, e.Description, e.Notes, e.Category)).forEach(e => {
         const c = String(e.Category || '').trim() || 'غير مصنف';

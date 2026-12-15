@@ -97,6 +97,8 @@ window.KhordaParts.push(() => ({
     tsort: {},
     openRow: '',
     rowMenu: '',
+    stOpen: '',
+    get appVersion() { return APP_VERSION; },
     sortBy(id, k) {
       const s = this.tsort[id];
       this.tsort = Object.assign({}, this.tsort, { [id]: s && s.k === k ? { k, d: -s.d } : { k, d: 1 } });

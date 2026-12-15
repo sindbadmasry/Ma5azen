@@ -25,11 +25,11 @@ await p.click('div[x-show="invModal.show"] button:has-text("حفظ وقفل")');
 eq('stock after save',await app((x,i)=>i.map(id=>x.stockIn(id,'WH-MAIN')),ids),[100,250,0,200]);
 // stock count print
 await app(x=>x.currentTab='stock');await p.waitForTimeout(200);
-await p.click('button:has-text("طباعة كشف الجرد")');
+await p.click('.toolbar .mob > button');await p.click('.rm-menu button:visible:has-text("طباعة كشف الجرد")');
 const h=await p.evaluate(()=>window.__opened.at(-1).document._h);
 eq('count sheet',['كشف جرد','الجرد الفعلي','الفرق','نحاس أحمر','4 بالة','القائم بالجرد','td class="blank"','#d97706'].map(s=>h.includes(s)),Array(8).fill(true));
 // PDF
-await p.click('button:has-text("كشف الجرد PDF")');
+await p.click('.toolbar .mob > button');await p.click('.rm-menu button:visible:has-text("كشف الجرد PDF")');
 await p.waitForSelector('div[x-show="pdfW.show"] >> text=ملف PDF جاهز',{timeout:30000});
 await p.screenshot({path:require('os').tmpdir()+'/pdfmodal.png'});
 const dl=p.waitForEvent('download');await p.click('div[x-show="pdfW.show"] button:has-text("تنزيل")');const d=await dl;await d.saveAs(require('os').tmpdir()+'/count.pdf');
