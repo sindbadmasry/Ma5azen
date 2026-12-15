@@ -307,17 +307,7 @@ window.KhordaParts.push(() => ({
     },
 
     /* ---------- الأصناف والمخازن والخزائن ---------- */
-    openMaterialModal(m) {
-      this.matForm = m ? { ID: m.ID, Name: m.Name, Category: m.Category || '', Unit: m.Unit || 'كجم', Buy_Price: m.Buy_Price, Sell_Price: m.Sell_Price, Min_Stock: m.Min_Stock, Notes: m.Notes, For_Sorting: m.For_Sorting === 'نعم', Extract_Price: m.Extract_Price || '', Packages: this.packs(m).map(p => ({ ...p })) }
-                       : { ID: '', Name: '', Category: this.stockCat || '', Unit: 'كجم', Buy_Price: '', Sell_Price: '', Stock: 0, Warehouse_ID: this.stockWh || this.workWh, Min_Stock: 0, Notes: '', For_Sorting: false, Extract_Price: '', Packages: [] };
-      this.matModal.show = true;
-    },
-    async saveMaterial() {
-      if (!this.matForm.Name) return this.notify('أدخل اسم الصنف', 'error');
-      const packs = this.matForm.Packages.filter(p => String(p.Name || '').trim());
-      if (packs.some(p => this.num(p.Factor) <= 0)) return this.notify('أدخل عدد الوحدات داخل كل عبوة', 'error');
-      if (await this.run('saveMaterial', { ...this.matForm, Packages: packs }, 'تم حفظ الصنف')) this.matModal.show = false;
-    },
+    /* نموذج الصنف في js/matform.js */
     openWarehouseModal(w) {
       this.whForm = w ? { ID: w.ID, Name: w.Name, Location: w.Location, Notes: w.Notes } : { ID: '', Name: '', Location: '', Notes: '', createCashbox: true, Opening_Balance: 0 };
       this.whModal.show = true;

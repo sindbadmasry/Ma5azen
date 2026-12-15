@@ -7,7 +7,9 @@ const app=(fn,...a)=>p.evaluate(([f,a])=>{const x=document.body._x_dataStack[0];
 await p.goto('http://127.0.0.1:5193/index.html');await p.waitForTimeout(800);
 await app(async x=>{x.openWizard('offline');Object.assign(x.wizard,{name:'الرائد',pass:'1234',pass2:'1234'});await x.createOffline();});await p.waitForTimeout(400);
 const ids=await app(async x=>{const A=(a,d)=>x.callApi(a,d);
- const m=(await A('saveMaterial',{Name:'خردة',Unit:'كجم'})).id; await A('saveMaterial',{Name:'نحاس',Unit:'كجم170'});
+ const m=(await A('saveMaterial',{Name:'خردة',Unit:'كجم'})).id; await A('saveMaterial',{Name:'نحاس',Unit:'كجم'});
+ // بيانات قديمة: وحدة مكتوب فيها رقم (اتسجلت قبل ما الوحدة تبقى اختيار والسيرفر يرفضها)
+ { const e=KhordaLocal.engine(x.company.id);await e.ready;const sh=e.sheets.Materials,H=sh.rows[0];sh.rows.find(r=>r[H.indexOf('Name')]==='نحاس')[H.indexOf('Unit')]='كجم170';sh.touch();e.api.reset(); }
  await A('saveWarehouse',{Name:'الكسارة'});await x.fetchData();const k=x.warehouses.find(w=>w.Name==='الكسارة').ID;
  for(const q of [10000,12000,9000]) await A('saveInvoice',{Type:'شراء',Warehouse_ID:'WH-MAIN',Party:'طلبة',Paid:'',lines:[{Material_ID:m,Qty:q,Unit_Price:16.5}]});
  for(const pr of [20.7,21,20.5]) await A('saveInvoice',{Type:'بيع',Warehouse_ID:'WH-MAIN',Party:'الصيني',Paid:'',lines:[{Material_ID:m,Qty:1000,Unit_Price:pr}]});

@@ -718,11 +718,30 @@ function logPrice_(materialId, buy, sell, user) {
   appendObj_('Prices', { ID: newId_('PR'), Date: new Date(), Material_ID: materialId, Buy_Price: num_(buy), Sell_Price: num_(sell), User: user.username });
 }
 
+/* نوع الوحدة: «كجم170» و«كيلو» و«كجم» كلهم كجم */
+function unitKind_(u) {
+  const s = clean_(u).toLowerCase();
+  if (!s || /كجم|كيلو|كغ|kg/.test(s)) return 'كجم';
+  if (/طن|ton/.test(s)) return 'طن';
+  if (/قطع|عدد|حبة|pcs/.test(s)) return 'قطعة';
+  return s.replace(/[0-9٠-٩.,،]/g, '').trim();
+}
+function materialUsed_(id) {
+  id = String(id);
+  if (readSheet_('Stock').some(r => String(r.Material_ID) === id && Math.abs(num_(r.Qty)) > 0.0001)) return true;
+  return ['Transactions', 'StockMoves', 'Extracts'].some(sh => readSheet_(sh).some(r => String(r.Material_ID) === id));
+}
+
 function saveMaterial_(data, user) {
   const name = clean_(data.Name);
   if (!name) throw new Error('أدخل اسم الصنف');
   const existing = data.ID ? findById_('Materials', data.ID) : null;
   if (readSheet_('Materials').some(m => clean_(m.Name) === name && (!existing || m.ID !== existing.ID))) throw new Error('يوجد صنف بنفس الاسم');
+  const unit = clean_(data.Unit) || 'كجم';
+  if (/[0-9٠-٩]/.test(unit)) throw new Error('الوحدة كلمة بس (كجم، طن، قطعة) — لو فيه وزن عبوة ضيفه في العبوات');
+  if (existing && !data.Unit_OK && unitKind_(existing.Unit) !== unitKind_(unit) && materialUsed_(existing.ID)) {
+    throw new Error('الصنف ليه رصيد وحركات متسجلة بالـ' + (clean_(existing.Unit) || 'كجم') + ' — تغيير الوحدة مش بيحوّل الكميات');
+  }
 
   const packs = (Array.isArray(data.Packages) ? data.Packages : []).filter(p => clean_(p.Name)).map(p => {
     if (!(num_(p.Factor) > 0)) throw new Error('أدخل عدد الوحدات داخل العبوة "' + clean_(p.Name) + '"');
@@ -733,7 +752,7 @@ function saveMaterial_(data, user) {
 
   const obj = {
     Name: name,
-    Unit: clean_(data.Unit) || 'كجم',
+    Unit: unit,
     Buy_Price: num_(data.Buy_Price),
     Sell_Price: num_(data.Sell_Price),
     Min_Stock: num_(data.Min_Stock),

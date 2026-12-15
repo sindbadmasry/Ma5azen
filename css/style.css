@@ -445,3 +445,31 @@ thead th { background: #f4f6f9; color: #3e556c; font-weight: 700; }
   .page-modal .bk-foot { margin: auto -20px 0; padding: 12px 20px; border-radius: 0 0 6px 6px; }
   .page-modal .book-sheet > .wctx, .page-modal .book-sheet > .bk-body { width: calc(100% - 48px); }
 }
+
+/* ===================== نموذج الصنف ===================== */
+.mf-body { gap: 14px; }
+.mf-units button { padding: 10px 4px; font-size: 14px; }
+.mf-packs { background: #f8fafc; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
+.mf-ph { font-size: 13px; color: #2a3a4a; }
+.mf-ph small { font-size: 11px; font-weight: 600; color: #71879e; margin-right: 4px; }
+.mf-pk { display: flex; flex-direction: column; gap: 6px; }
+.mf-pr { display: flex; align-items: center; gap: 6px; }
+.mf-pr .inp { flex: 1.25; min-width: 0; padding: .55rem .7rem; background: #fff; }
+.mf-pr .inp.n { flex: 1; direction: ltr; text-align: right; }
+.mf-pr .eq { font-weight: 800; color: #526b84; }
+.mf-pr .u { font-size: 13px; font-weight: 700; color: #526b84; min-width: 34px; white-space: nowrap; }
+.mf-del { width: 34px; height: 34px; border-radius: 6px; color: #c81e1e; background: #fdeeee; flex-shrink: 0; }
+.mf-pr.ro .nm { flex: 1.25; padding: .55rem .7rem; border-radius: 6px; background: #eef1f5; color: #526b84; font-weight: 700; font-size: 14px; }
+.mf-pr.ro .nm.n { flex: 1; direction: ltr; text-align: right; }
+.mf-ready { width: 34px; font-size: 10px; font-weight: 800; color: #137a47; text-align: center; flex-shrink: 0; }
+.mf-pi { font-size: 12px; font-weight: 700; line-height: 1.6; }
+.mf-lnk { align-self: flex-start; font-size: 12px; font-weight: 700; color: #1a59ac; }
+.mf-pp small { display: block; font-size: 11px; font-weight: 700; color: #71879e; margin-bottom: 2px; }
+.mf-pp .inp { background: #fff; }
+.mf-hint { margin-top: 3px; font-size: 11px; font-weight: 700; color: #71879e; }
+.mf-chk { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); cursor: pointer; }
+.mf-chk input { margin-top: 3px; }
+.mf-chk b { display: block; font-size: 13px; color: #1f2d3d; }
+.mf-chk small { display: block; font-size: 11.5px; font-weight: 600; color: #71879e; line-height: 1.6; }
+.mf-chk.on { background: #effaf6; border-color: #a7e3bf; }
+@media (min-width: 1024px) { .page-modal .mf .pm-body { max-width: 760px; } }
