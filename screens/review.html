@@ -5,6 +5,17 @@
         <button x-show="isAdmin && revItems.length" @click="revOkAll()" class="tbtn tbtn-ok"><i class="fa-solid fa-check-double"></i> راجعت الكل</button>
       </div>
 
+      <!-- تجهيز الشركة: لحد ما الخطوات تخلص -->
+      <template x-if="setupCard">
+        <button @click="openSetup()" class="su-home">
+          <span class="ic"><i class="fa-solid fa-list-check"></i></span>
+          <span class="flex-1 min-w-0"><b>تجهيز الشركة</b>
+            <small x-text="'خلصت ' + setupDoneCount + ' من ' + setupSteps.length + (cashDips.length && !periodClosed ? ' · الخزنة بالسالب لحد ما تسجّل فلوس البداية' : '')"></small>
+            <span class="bar"><i :style="'width:' + setupPct + '%'"></i></span></span>
+          <span class="go">كمّل <i class="fa-solid fa-chevron-left"></i></span>
+        </button>
+      </template>
+
       <div class="rev-kpis">
         <template x-for="k in revKpis" :key="k.l">
           <button @click="k.run()" class="rev-kpi"><small x-text="k.l"></small><b dir="ltr" :class="k.neg ? 'neg' : ''" x-text="fmtM(k.v)"></b><em x-show="k.note" x-text="k.note"></em></button>

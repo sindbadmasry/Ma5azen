@@ -129,6 +129,10 @@ function handle(req) {
       saveWriteOff:       admin(() => saveWriteOff_(data, user)),
       deleteWriteOff:     admin(() => deleteById_('WriteOffs', data.id, user)),
       setEquityBase:      admin(() => setEquityBase_(data, user)),
+      saveOpeningCash:    admin(() => saveOpeningCash_(data, user)),
+      saveOpeningStock:   admin(() => saveOpeningStock_(data, user)),
+      deleteOpeningStock: admin(() => deleteOpeningStock_(data, user)),
+      saveOpenings:       admin(() => saveOpenings_(data, user)),
       saveAsset:          admin(() => saveAsset_(data, user)),
       sellAsset:          admin(() => sellAsset_(data, user)),
       deleteAsset:        admin(() => deleteAsset_(data.id, user)),
@@ -1544,6 +1548,120 @@ function setEquityBase_(data, user) {
   return { success: true };
 }
 
+/* ====================== تجهيز الشركة: أرصدة البداية ====================== */
+
+/** علامة إن خطوة من خطوات التجهيز خلصت (Setup في الإعدادات) */
+function setupMark_(key) {
+  let s = {};
+  try { s = JSON.parse(settingValue_('Setup') || '{}') || {}; } catch (e) { s = {}; }
+  if (typeof s !== 'object' || Array.isArray(s)) s = {};
+  s[key] = new Date().toISOString();
+  saveSetting_('Setup', JSON.stringify(s));
+}
+
+/** فلوس البداية: اللي حطه كل شريك (أو اتسلفته الشركة) + اللي كان في الخزنة قبل البرنامج */
+function saveOpeningCash_(data, user) {
+  const cb = findById_('Cashboxes', clean_(data.Cashbox_ID) || generalCashboxId_());
+  if (!cb) throw new Error('الخزنة غير موجودة');
+  const deps = (Array.isArray(data.deposits) ? data.deposits : [])
+    .map(d => ({ p: findById_('Partners', d.Partner_ID), amount: round_(num_(d.Amount), 2) }))
+    .filter(d => d.amount);
+  deps.forEach(d => {
+    if (!d.p) throw new Error('الشريك غير موجود');
+    if (d.amount < 0) throw new Error('اكتب المبلغ اللي حطه ' + d.p.Name + ' بالموجب');
+  });
+  const hasOpen = data.Opening !== undefined && data.Opening !== null && clean_(data.Opening) !== '';
+  const open = hasOpen ? round_(num_(data.Opening), 2) : 0;
+  if (open < 0) throw new Error('الفلوس اللي كانت في الخزنة متبقاش بالسالب');
+  const changeOpen = hasOpen && Math.abs(num_(cb.Opening_Balance) - open) > 0.001;
+  if (!deps.length && !changeOpen && !data.confirm) throw new Error('اكتب المبلغ اللي حطه كل شريك أو اللي كان في الخزنة');
+  deps.forEach(d => createPartnerTx_({ Partner_ID: d.p.ID, Type: 'إيداع', Amount: d.amount, Cashbox_ID: cb.ID, Date: data.Date, Notes: d.p.Kind === 'مُقرض' ? 'قرض البداية' : 'رأس مال البداية' }, user, {}));
+  if (changeOpen) {
+    updateRow_('Cashboxes', cb._row, { Opening_Balance: open });
+    audit_(user, 'تعديل رصيد افتتاحي', 'Cashboxes', cb.ID, { Opening_Balance: cb.Opening_Balance }, { Opening_Balance: open });
+  }
+  setupMark_('cash');
+  return { success: true, count: deps.length };
+}
+
+function openingStockList_() {
+  try { const v = JSON.parse(settingValue_('Opening_Stock') || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+}
+
+/** بضاعة كانت موجودة قبل أول عملية: تزوّد الرصيد ومتوسط التكلفة وتدخل رأس مال البداية */
+function saveOpeningStock_(data, user) {
+  if (readSheet_('Periods').length) throw new Error('اتقفلت فترة قبل كده، والبضاعة الموجودة اتحسبت في الإقفال. لو فيه فرق سجّله جرد');
+  const wh = resolveWarehouse_(data.Warehouse_ID);
+  const rows = (Array.isArray(data.rows) ? data.rows : [])
+    .map(r => ({ m: findById_('Materials', r.Material_ID), qty: round_(num_(r.Qty)), cost: round_(num_(r.Cost), 4) }))
+    .filter(r => r.qty);
+  if (!rows.length) throw new Error('اكتب كمية صنف واحد على الأقل');
+  rows.forEach(r => {
+    if (!r.m) throw new Error('الصنف غير موجود');
+    if (r.qty < 0) throw new Error('كمية ' + r.m.Name + ' لازم تكون بالموجب');
+    if (r.cost < 0) throw new Error('تكلفة ' + r.m.Name + ' غير صالحة');
+  });
+  const list = openingStockList_(), items = [];
+  let value = 0;
+  rows.forEach(r => {
+    const mat = findById_('Materials', r.m.ID);
+    const avg = num_(mat.Avg_Cost) || num_(mat.Buy_Price);
+    const cost = r.cost || avg;
+    const base = Math.max(num_(mat.Stock), 0);
+    updateRow_('Materials', mat._row, { Avg_Cost: round_((base * avg + r.qty * cost) / (base + r.qty), 4) });
+    adjustStock_(mat.ID, wh.ID, r.qty);
+    value += r.qty * cost;
+    const it = { ID: newId_('OS'), Material_ID: mat.ID, Material_Name: mat.Name, Warehouse_ID: wh.ID, Qty: r.qty, Cost: cost, At: new Date().toISOString(), User: user.username };
+    list.push(it); items.push(it);
+  });
+  saveSetting_('Opening_Stock', JSON.stringify(list));
+  saveSetting_('Opening_Stock_Value', round_(num_(settingValue_('Opening_Stock_Value')) + value, 2));
+  audit_(user, 'بضاعة أول المدة', 'Warehouses', wh.ID, null, { items: items.map(i => ({ Material_Name: i.Material_Name, Qty: i.Qty, Cost: i.Cost })), value: round_(value, 2) });
+  setupMark_('stock');
+  return { success: true };
+}
+
+function deleteOpeningStock_(data, user) {
+  const list = openingStockList_();
+  const i = list.findIndex(x => String(x.ID) === String(data.id));
+  if (i < 0) throw new Error('السطر غير موجود');
+  if (readSheet_('Periods').length) throw new Error('اتقفلت فترة بعد تسجيل البضاعة دي، لو فيه فرق سجّله جرد');
+  const r = list[i], qty = num_(r.Qty), cost = num_(r.Cost);
+  const mat = findById_('Materials', r.Material_ID);
+  if (mat) {
+    const available = stockQty_(mat.ID, r.Warehouse_ID);
+    if (qty > available + 0.0001) throw new Error('مينفعش تتشال: الموجود من ' + mat.Name + ' في المخزن دلوقتي ' + available + ' بس (جزء منها اتباع أو اتنقل)');
+    const stock = num_(mat.Stock), remaining = stock - qty;
+    if (remaining > 0) updateRow_('Materials', mat._row, { Avg_Cost: round_(Math.max(stock * num_(mat.Avg_Cost) - qty * cost, 0) / remaining, 4) });
+    adjustStock_(mat.ID, r.Warehouse_ID, -qty);
+  }
+  list.splice(i, 1);
+  saveSetting_('Opening_Stock', JSON.stringify(list));
+  saveSetting_('Opening_Stock_Value', round_(num_(settingValue_('Opening_Stock_Value')) - qty * cost, 2));
+  audit_(user, 'حذف بضاعة أول المدة', 'Warehouses', r.Warehouse_ID, { Material_Name: r.Material_Name, Qty: qty, Cost: cost }, null);
+  return { success: true };
+}
+
+/** الحسابات القديمة: الرصيد الافتتاحي للعملاء والموردين (موجب = عليه لنا) والعمال (موجب = له) */
+function saveOpenings_(data, user) {
+  const plan = [];
+  [['Parties', data.parties], ['Workers', data.workers]].forEach(([sheet, rows]) => {
+    (Array.isArray(rows) ? rows : []).forEach(r => {
+      const rec = findById_(sheet, r.ID);
+      if (!rec) throw new Error('الحساب غير موجود');
+      const v = round_(num_(r.Opening_Balance), 2);
+      if (Math.abs(num_(rec.Opening_Balance) - v) > 0.001) plan.push({ sheet, rec, v });
+    });
+  });
+  if (!plan.length && !data.confirm) throw new Error('مفيش تغيير');
+  plan.forEach(x => {
+    updateRow_(x.sheet, x.rec._row, { Opening_Balance: x.v });
+    audit_(user, 'تعديل رصيد افتتاحي', x.sheet, x.rec.ID, { Opening_Balance: x.rec.Opening_Balance }, { Opening_Balance: x.v });
+  });
+  setupMark_('debts');
+  return { success: true, count: plan.length };
+}
+
 function savePartyTransfer_(data, user) {
   const from = clean_(data.From_Party), to = clean_(data.To_Party);
   const amount = round_(num_(data.Amount), 2);
@@ -1705,12 +1823,12 @@ function saveParty_(data, user) {
       renameColumnValue_(['PartyTransfers'], 'To_Party', clean_(existing.Name), name);
     }
     updateRow_('Parties', existing._row, obj);
-    return { success: true };
+    return { success: true, id: existing.ID };
   }
   obj.ID = newId_('C');
   obj.Created_At = new Date();
   appendObj_('Parties', obj);
-  return { success: true };
+  return { success: true, id: obj.ID };
 }
 
 function renameColumnValue_(sheetNames, column, oldVal, newVal) {

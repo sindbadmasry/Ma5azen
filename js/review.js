@@ -280,7 +280,15 @@ window.KhordaParts.push(() => ({
         case 'إقفال فترة': return 'قفل الفترة حتى <b>' + e(this.dateKey((n || {}).cutoff)) + '</b>';
         case 'استرجاع نسخة': return 'استرجع نسخة احتياطية (' + e(this.fmtDate((n || {}).exported_at, true)) + ')';
         case 'اعتماد رأس المال': return 'اعتمد الأرصدة الحالية كرأس مال أول المدة';
-        case 'تعديل رصيد افتتاحي': { const p = (this.data.Parties || []).find(x => String(x.ID) === String(a.Record_ID)); return 'عدّل الرصيد الافتتاحي ' + e(this.forName(p ? p.Name : a.Record_ID)) + ': ' + this.fmt((o || {}).Opening_Balance) + ' ← <b>' + this.fmt((n || {}).Opening_Balance) + '</b>'; }
+        case 'تعديل رصيد افتتاحي': {
+          const p = (this.data[a.Sheet] || this.data.Parties || []).find(x => String(x.ID) === String(a.Record_ID)), nm = p ? p.Name : a.Record_ID;
+          const ch = ': ' + this.fmt((o || {}).Opening_Balance) + ' ← <b>' + this.fmt((n || {}).Opening_Balance) + '</b>';
+          if (a.Sheet === 'Cashboxes') return 'عدّل الفلوس اللي كانت في ' + e(nm) + ' قبل البرنامج' + ch;
+          if (a.Sheet === 'Workers') return 'عدّل الحساب القديم ' + e(this.forName(nm)) + ch;
+          return 'عدّل الرصيد الافتتاحي ' + e(this.forName(nm)) + ch;
+        }
+        case 'بضاعة أول المدة': return 'سجّل بضاعة كانت موجودة في ' + e(this.whName(a.Record_ID)) + ': ' + e(((n || {}).items || []).map(i => i.Material_Name + ' ' + this.fmt(i.Qty)).join('، ')) + ' — <b>' + this.fmt((n || {}).value) + ' ج</b>';
+        case 'حذف بضاعة أول المدة': return 'شال من بضاعة أول المدة: ' + e((o || {}).Material_Name) + ' ' + this.fmt((o || {}).Qty) + ' من ' + e(this.whName(a.Record_ID));
         case 'بيع أصل': case 'تكهين أصل': case 'إلغاء بيع أصل': { const x = this.assetById ? this.assetById(a.Record_ID) : null; return e(a.Action) + ' <b>' + e(x ? x.Name : a.Record_ID) + '</b>' + ((n || {}).price ? ' — ' + this.fmt(n.price) + ' ج' : ''); }
       }
       return e(a.Action) + ' — ' + e(REV_SHEET[a.Sheet] || a.Sheet);
@@ -366,9 +374,11 @@ window.KhordaParts.push(() => ({
         const negCb = (d.Cashboxes || []).map(c => ({ c, b: this.cashboxBalance(c.ID) })).filter(x => x.b < -0.5);
         const noStart = !hasCap && !negCb.some(x => this.num(x.c.Opening_Balance));
         if (negCb.length === 1) { const { c, b } = negCb[0]; out.push({ key: 'cash:' + c.ID, fixed: true, lvl: 'r', icon: 'fa-vault', t: c.Name + ' بالسالب ' + this.fmtM(-b),
-          s: noStart ? 'فلوس البداية ورأس المال مش متسجلين' : 'اتصرف منها أكتر من اللي دخلها — راجع كشفها', act: { label: 'كشف', run: () => this.openLedger('cashbox', c.ID) } }); }
+          s: noStart ? 'فلوس البداية ورأس المال مش متسجلين' : 'اتصرف منها أكتر من اللي دخلها — راجع كشفها',
+          act: noStart ? { label: 'سجّل فلوس البداية', edit: true, run: () => this.openSetup('cash') } : { label: 'كشف', run: () => this.openLedger('cashbox', c.ID) } }); }
         else if (negCb.length > 1) out.push({ key: 'cash:*', fixed: true, lvl: 'r', icon: 'fa-vault', t: (negCb.length === 2 ? 'خزنتين' : negCb.length + ' خزن') + ' بالسالب — ' + this.fmtM(-negCb.reduce((s, x) => s + x.b, 0)),
-          s: negCb.map(x => x.c.Name).join('، ') + (noStart ? ' · فلوس البداية ورأس المال مش متسجلين' : ''), act: { label: 'الخزائن', run: () => this.go('cash') } });
+          s: negCb.map(x => x.c.Name).join('، ') + (noStart ? ' · فلوس البداية ورأس المال مش متسجلين' : ''),
+          act: noStart ? { label: 'سجّل فلوس البداية', edit: true, run: () => this.openSetup('cash') } : { label: 'الخزائن', run: () => this.go('cash') } });
         // 4) رصيد صنف بالسالب في مخزن
         (d.Stock || []).forEach(s => {
           const q = this.num(s.Qty), m = this.materialById(s.Material_ID);

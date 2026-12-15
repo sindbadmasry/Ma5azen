@@ -8,6 +8,11 @@
         <button x-show="isCloud && isAdmin" @click="showInvite()" class="w-full py-3 bg-amber-600 text-white rounded-2xl font-black text-sm"><i class="fa-solid fa-qrcode ml-1"></i> رابط البرنامج للموظفين (QR)</button>
       </div>
 
+      <button x-show="isAdmin" @click="openSetup('')" class="w-full panel px-4 py-3 font-black flex justify-between items-center">
+        <span><i class="fa-solid fa-list-check ml-1 text-amber-600"></i> تجهيز الشركة وأرصدة البداية</span>
+        <span class="flex items-center gap-2 text-xs text-slate-500"><span x-text="setupLeft ? 'فاضل ' + setupLeft : 'خلص'"></span><i class="fa-solid fa-chevron-left"></i></span>
+      </button>
+
       <!-- استهلاك Firebase -->
       <div x-show="isCloud && seeAll && fbUse" class="panel">
         <div class="panel-h"><span><i class="fa-solid fa-gauge-high ml-1 text-amber-600"></i> استهلاك Firebase (الخطة المجانية)</span>
