@@ -5,7 +5,7 @@ let ok=0,fail=0;const eq=(n,a,b)=>{const p=JSON.stringify(a)===JSON.stringify(b)
 const p=await b.newPage({viewport:{width:400,height:850}});const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
 const app=(fn,...a)=>p.evaluate(([f,a])=>{const x=document.body._x_dataStack[0];return new Function('x','a','return ('+f+')(x,...a)')(x,a)},[fn.toString(),a]);
 const wait=t=>p.waitForTimeout(t||300);
-await p.goto('http://127.0.0.1:5194/index.html');await wait(800);
+await p.goto('http://127.0.0.1:5194/index.html');await p.waitForFunction(()=>document.body._x_dataStack&&document.body._x_dataStack[0],null,{timeout:20000});await wait(300);
 await app(async x=>{x.openWizard('offline');Object.assign(x.wizard,{name:'الرائد',pass:'1234',pass2:'1234'});await x.createOffline();});await wait(400);
 const ids=await app(async x=>{const A=(a,d)=>x.callApi(a,d);
  const fe=(await A('saveMaterial',{Name:'خردة حديد',Unit:'كجم',Buy_Price:16})).id;const al=(await A('saveMaterial',{Name:'ألومنيوم',Unit:'كجم',Buy_Price:80})).id;

@@ -25,7 +25,7 @@ c('saveAttendance',{Day:'2026-11-30',items:[{Worker_ID:w,Status:'حاضر'}]});
  await p.route('**/*',async r=>{const u=r.request().url();
   if(u.startsWith('http://app/')){const f=path.join(R,u.slice(11)||'index.html');return fs.existsSync(f)?r.fulfill(require('./helpers/server').file(f)):r.fulfill({status:404});}
   return r.abort();});
- await p.goto('http://app/index.html');await p.waitForTimeout(500);
+ await p.goto('http://app/index.html');await p.waitForFunction(()=>document.body._x_dataStack&&document.body._x_dataStack[0],null,{timeout:20000});await p.waitForTimeout(300);
  await p.fill('input[placeholder="اسم المستخدم"] >> visible=true','admin');await p.fill('input[placeholder="كلمة المرور"] >> visible=true','admin');await p.click('button:text-is("دخول")');await p.waitForTimeout(600);
  const app=(fn,...a)=>p.evaluate(([f,a])=>{const x=document.body._x_dataStack[0];return new Function('x','a','return ('+f+')(x,...a)')(x,a)},[fn.toString(),a]);
  const snap=()=>app(x=>({cash:x.cashboxes.map(c=>[c.Name,x.round(x.cashboxBalance(c.ID))]),parties:x.allParties.map(p=>[p.Name,p.balance]).filter(r=>Math.abs(r[1])>0.001).sort(),

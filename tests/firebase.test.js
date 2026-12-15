@@ -19,7 +19,7 @@ const wait=async(fn,ms=6000)=>{const t=Date.now();while(Date.now()-t<ms){if(awai
 (async()=>{const srv=await require('./helpers/server')(5199);
  const b=await chromium.launch();
  const A=await device(b,'A');
- await A.goto('http://127.0.0.1:5199/index.html');await A.waitForTimeout(800);
+ await A.goto('http://127.0.0.1:5199/index.html');await A.waitForFunction(()=>document.body._x_dataStack&&document.body._x_dataStack[0],null,{timeout:20000});await A.waitForTimeout(300);
  eq('first open → setup wizard',await wait(()=>A.app(x=>x.boot==='setup'&&x.wizard.show&&x.wizard.mode==='cloud')),true);
  const W=A.locator('div[x-show="wizard.show"]');
  await W.locator('input[x-model="wizard.name"]').fill('خردة السلام');
@@ -101,7 +101,7 @@ console.log('CC',JSON.stringify(x2)); eq('concurrent both ok',[x1.success,x2.suc
  // session survives reload
  await A.reload();await A.waitForTimeout(1500);console.log('RS',await A.app(x=>[x.isLoggedIn,x.data.Materials.length,x.toast.message,x.loading]));eq('A session restored',await wait(()=>A.app(x=>x.isLoggedIn&&x.data.Materials.length===3)),true);
  // a second company on the same project is refused
- const C=await device(b,'C');await C.goto('http://127.0.0.1:5199/index.html');await C.waitForTimeout(1500);
+ const C=await device(b,'C');await C.goto('http://127.0.0.1:5199/index.html');await C.waitForFunction(()=>document.body._x_dataStack&&document.body._x_dataStack[0],null,{timeout:20000});await C.waitForTimeout(300);
  const dup=await C.evaluate(async()=>{try{await KhordaCloud.createCompany('شركة تانية','admin','secret9');return 'created';}catch(e){return e.code||e.message;}});
  eq('second company refused',dup,'company-exists');
  eq('main still first company',await C.evaluate(async()=>(await KhordaCloud.mainCompany()).name),'خردة السلام');

@@ -9,7 +9,7 @@ const route=async r=>{const u=r.request().url();
  await ctx.addInitScript(()=>{delete window.showDirectoryPicker;window.__shared=0;navigator.canShare=()=>true;navigator.share=async()=>{window.__shared++;};});
  const p=await ctx.newPage();p.on('pageerror',e=>errors.push(e.message));await p.route('**/*',route);
  const app=(fn,...a)=>p.evaluate(([f,a])=>{const x=document.body._x_dataStack[0];return new Function('x','a','return ('+f+')(x,...a)')(x,a)},[fn.toString(),a]);
- await p.goto('http://app/index.html');await p.waitForTimeout(400);
+ await p.goto('http://app/index.html');await p.waitForFunction(()=>document.body._x_dataStack&&document.body._x_dataStack[0],null,{timeout:20000});await p.waitForTimeout(300);
  await app(async x=>{x.openWizard('offline');x.wizard.name='مخزن';x.wizard.pass='1234';x.wizard.pass2='1234';await x.createOffline();});await p.waitForTimeout(800);
  eq('offline: daily auto local backup → no reminder',await app(x=>x.backupReminder),'');
  await p.click('header button[title="الإعدادات"]');await p.waitForTimeout(300);

@@ -4,7 +4,7 @@ let ok=0,fail=0;const eq=(n,a,b)=>{const p=JSON.stringify(a)===JSON.stringify(b)
 (async()=>{const srv=await require('./helpers/server')(5193);const b=await chromium.launch();
 const p=await b.newPage({viewport:{width:400,height:850}});const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
 const app=(fn,...a)=>p.evaluate(([f,a])=>{const x=document.body._x_dataStack[0];return new Function('x','a','return ('+f+')(x,...a)')(x,a)},[fn.toString(),a]);
-await p.goto('http://127.0.0.1:5193/index.html');await p.waitForTimeout(800);
+await p.goto('http://127.0.0.1:5193/index.html');await p.waitForFunction(()=>document.body._x_dataStack&&document.body._x_dataStack[0],null,{timeout:20000});await p.waitForTimeout(300);
 await app(async x=>{x.openWizard('offline');Object.assign(x.wizard,{name:'الرائد',pass:'1234',pass2:'1234'});await x.createOffline();});await p.waitForTimeout(400);
 const ids=await app(async x=>{const A=(a,d)=>x.callApi(a,d);
  const m=(await A('saveMaterial',{Name:'خردة',Unit:'كجم'})).id; await A('saveMaterial',{Name:'نحاس',Unit:'كجم'});

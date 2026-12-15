@@ -7,7 +7,7 @@ const app=(fn,...a)=>p.evaluate(([f,a])=>{const x=document.body._x_dataStack[0];
 const wait=t=>p.waitForTimeout(t||300);
 const put=async(i,f,v)=>{await p.fill(`[data-bk="${i}-${f}"]`,v);};
 const view=()=>app(x=>x.bookView.map(v=>({party:v.party,mat:v.matName,qty:v.qty,price:v.shown,total:v.total,state:v.state,iss:v.issues.map(i=>i.t)})));
-await p.goto('http://127.0.0.1:5192/index.html');await wait(800);
+await p.goto('http://127.0.0.1:5192/index.html');await p.waitForFunction(()=>document.body._x_dataStack&&document.body._x_dataStack[0],null,{timeout:20000});await wait(300);
 await app(async x=>{x.openWizard('offline');Object.assign(x.wizard,{name:'الرائد',pass:'1234',pass2:'1234'});await x.createOffline();});await wait(400);
 const ids=await app(async x=>{const A=(a,d)=>x.callApi(a,d);
  const fe=(await A('saveMaterial',{Name:'خردة',Unit:'كجم',Buy_Price:16})).id;const ra=(await A('saveMaterial',{Name:'رايش',Unit:'كجم',Buy_Price:9})).id;

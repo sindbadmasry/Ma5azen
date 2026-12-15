@@ -6,7 +6,7 @@ const p=await b.newPage({viewport:{width:400,height:850}});const errs=[];p.on('p
 const app=(fn,...a)=>p.evaluate(([f,a])=>{const x=document.body._x_dataStack[0];return new Function('x','a','return ('+f+')(x,...a)')(x,a)},[fn.toString(),a]);
 const wait=t=>p.waitForTimeout(t||300);
 const txt=async s=>(await p.locator(s+':visible').first().innerText()).replace(/\s+/g,' ').trim();
-await p.goto('http://127.0.0.1:5191/index.html');await wait(800);
+await p.goto('http://127.0.0.1:5191/index.html');await p.waitForFunction(()=>document.body._x_dataStack&&document.body._x_dataStack[0],null,{timeout:20000});await wait(300);
 await app(async x=>{x.openWizard('offline');Object.assign(x.wizard,{name:'الرائد',pass:'1234',pass2:'1234'});await x.createOffline();});await wait(400);
 const ids=await app(async x=>{const A=(a,d)=>x.callApi(a,d);
  const fe=(await A('saveMaterial',{Name:'خردة',Unit:'كجم',Buy_Price:16.5,Sell_Price:21})).id;const old=(await A('saveMaterial',{Name:'معادن',Unit:'كجم'})).id;
