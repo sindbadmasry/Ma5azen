@@ -22,7 +22,7 @@ eq('role label',await p.locator('aside .side-sub').last().textContent().then(t=>
 eq('no new button / quick actions',[await p.locator('header .btn-add').isVisible(),await app(x=>x.quickActions.length),await p.locator('.side-quick:visible').count()],[false,0,0]);
 eq('reports tab',await app(x=>x.menuTabs.some(t=>t.id==='reports')),true);
 await app(x=>x.go('home'));await p.waitForTimeout(250);
-eq('home: profits visible, shortcuts hidden',[await p.locator('main .kpi-big:visible').count()>0,await p.locator('main .shortcut:visible').count()],[true,0]);
+eq('home: profits visible, shortcuts hidden',[await p.locator('main .rv-card:visible').count()>0,await p.locator('main .shortcut:visible').count()],[true,0]);
 eq('profit computed',await app(x=>x.profitStats('','','').grossProfit!==undefined||x.stats!==undefined),true);
 await app(x=>x.go('moves'));await p.waitForTimeout(250);
 eq('moves: no toolbar, export buttons only',[await p.locator('div[x-show="currentTab === \'moves\'"] .toolbar').count(),await p.locator('div[x-show="currentTab === \'moves\'"] button.mini:visible').allTextContents().then(a=>a.map(s=>s.trim()))],[0,['Excel','واتساب']]);

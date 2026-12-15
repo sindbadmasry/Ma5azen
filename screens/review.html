@@ -1,7 +1,31 @@
-    <!-- ===================== المراجعة (المدير والمراقب): أعلى الرئيسية ===================== -->
-    <div x-show="currentTab === 'home' && seeAll" x-effect="currentTab === 'home' && seeAll && data && revEnsureAudit()" class="rev space-y-4 mb-5">
+    <!-- ===================== أعلى الرئيسية: الترحيب وحالة الإرسال، ثم كارت المراجعة (المدير والمراقب) ===================== -->
+    <div x-show="currentTab === 'home'" class="space-y-4 mb-4">
+      <!-- حالة الإرسال -->
+      <div class="hm-top">
+        <div class="min-w-0">
+          <p class="hm-hi" x-text="'أهلاً ' + (user.username || '')"></p>
+          <p class="hm-ctx" x-show="canWrite" x-text="'بتسجّل في ' + whName(workWh) + ' · ' + (entryDate === today() ? 'النهارده' : dayLabel(entryDate))"></p>
+        </div>
+        <button @click="(queue.length || failedQueue.length) && (queueModal = true)" class="sync-pill" :class="syncState.cls"><i class="fa-solid" :class="syncState.cls === 'ok' ? 'fa-circle-check' : (syncState.cls === 'bad' ? 'fa-triangle-exclamation' : 'fa-cloud-arrow-up')"></i> <span x-text="syncState.text"></span></button>
+      </div>
+
+      <div x-show="seeAll" x-effect="currentTab === 'home' && seeAll && data && revEnsureAudit()" class="rev rv-card" :class="revCard ? 'open' : ''">
+        <button @click="revToggle()" class="rv-head" :aria-expanded="revCard">
+          <span class="rv-ic"><i class="fa-solid fa-clipboard-check"></i></span>
+          <span class="flex-1 min-w-0">
+            <b>المراجعة</b>
+            <span class="rv-sum">
+              <em x-show="revAlerts.length" class="r" x-text="revAlerts.length + ' محتاج انتباه'"></em>
+              <em x-show="revItems.length" class="b" x-text="revItems.length + (revItems.length === 1 ? ' حركة جديدة' : ' حركات جديدة')"></em>
+              <em x-show="setupCard" class="a" x-text="'التجهيز ' + setupDoneCount + '/' + setupSteps.length"></em>
+              <em x-show="!revAlerts.length && !revItems.length && !setupCard" class="g">كله تمام</em>
+            </span>
+          </span>
+          <i class="fa-solid fa-chevron-down rv-chev"></i>
+        </button>
+        <div x-show="revCard" class="rv-body space-y-4">
       <div class="rev-head">
-        <div class="min-w-0"><h2>المراجعة</h2><small x-text="revSubtitle"></small></div>
+        <div class="min-w-0"><small x-text="revSubtitle"></small></div>
         <button x-show="isAdmin && revItems.length" @click="revOkAll()" class="tbtn tbtn-ok"><i class="fa-solid fa-check-double"></i> راجعت الكل</button>
       </div>
 
@@ -67,4 +91,6 @@
           </div></template>
         </div>
       </div>
+        </div><!-- /rv-body -->
+      </div><!-- /rv-card -->
     </div>

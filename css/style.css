@@ -588,3 +588,18 @@ button.st-row:active { background: #f4f7fb; }
 .st-foot { display: flex; justify-content: space-between; align-items: center; padding: 4px 4px 0; font-size: 12px; font-weight: 700; color: #8fa2b6; }
 .st-out { padding: 8px 14px; border-radius: 8px; background: #fdeeee; color: #a3262b; font-weight: 800; font-size: 13px; }
 @media (min-width: 1024px) { .st { max-width: 760px; margin-inline: auto; } .st-sel { flex: 0 0 240px; margin: 0; } .st-backup .st-act { flex: 0 0 auto; padding: 9px 16px; } }
+
+/* كارت المراجعة في الرئيسية (6.18) */
+.rv-card { background: #fff; border: 1px solid var(--line); border-radius: 8px; }
+.rv-card.open { border-color: #c9d6e4; box-shadow: 0 2px 10px rgba(16,24,40,.06); }
+.rv-head { width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px; text-align: right; }
+.rv-ic { width: 40px; height: 40px; border-radius: 10px; background: var(--navy); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 17px; flex-shrink: 0; }
+.rv-head b { display: block; font-size: 16px; font-weight: 800; color: #1f2d3d; }
+.rv-sum { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.rv-sum em { font-style: normal; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 10px; }
+.rv-sum .r { background: #fdeeee; color: #a3262b; } .rv-sum .b { background: #e8f1fd; color: #1d63c4; }
+.rv-sum .a { background: #fdf3e3; color: #b45309; } .rv-sum .g { background: #e8f6ee; color: #15803d; }
+.rv-chev { color: #8fa2b6; transition: transform .15s; }
+.rv-card.open .rv-chev { transform: rotate(180deg); }
+.rv-body { padding: 0 12px 12px; border-top: 1px solid var(--line); padding-top: 12px; }
+.rv-body .panel { box-shadow: none; }

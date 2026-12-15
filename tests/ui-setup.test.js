@@ -20,6 +20,7 @@ const ids=await app(async x=>{const A=(a,d)=>x.callApi(a,d);
 await wait(600);
 
 // ---------- الكارت والتنبيه ----------
+await app(x=>x.revToggle(true));await p.waitForTimeout(150);
 eq('card on home',await p.locator('button.su-home:visible').count(),1);
 eq('card progress text',(await p.locator('button.su-home small').innerText()).trim(),'خلصت 5 من 10 · الخزنة بالسالب لحد ما تسجّل فلوس البداية');
 eq('steps',await app(x=>x.setupSteps.map(s=>s.id+':'+(s.done?1:0))),['wh:1','mat:1','party:1','partners:1','workers:1','users:0','cash:0','stock:0','debts:0','assets:0']);

@@ -1,14 +1,5 @@
     <!-- ===================== الرئيسية ===================== -->
     <div x-show="currentTab === 'home'" class="space-y-4 hm">
-      <!-- حالة الإرسال -->
-      <div class="hm-top">
-        <div class="min-w-0">
-          <p class="hm-hi" x-text="'أهلاً ' + (user.username || '')"></p>
-          <p class="hm-ctx" x-show="canWrite" x-text="'بتسجّل في ' + whName(workWh) + ' · ' + (entryDate === today() ? 'النهارده ' : '') + dayLabel(entryDate)"></p>
-        </div>
-        <button @click="(queue.length || failedQueue.length) && (queueModal = true)" class="sync-pill" :class="syncState.cls"><i class="fa-solid" :class="syncState.cls === 'ok' ? 'fa-circle-check' : (syncState.cls === 'bad' ? 'fa-triangle-exclamation' : 'fa-cloud-arrow-up')"></i> <span x-text="syncState.text"></span></button>
-      </div>
-
       <template x-if="canWrite">
         <div class="space-y-3">
           <button @click="openBook()" class="bk-home">
@@ -51,21 +42,6 @@
           </button>
         </template>
         <p x-show="!homeRecent.length" class="p-4 text-center text-sm font-bold text-slate-400">لسه ما سجلتش حاجة — ابدأ من الدفتر أو من الزراير اللي فوق</p>
-      </div>
-
-      <div x-show="seeAll" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div class="kpi-big">
-          <span class="kpi-ic bg-amber-50 text-amber-600"><i class="fa-solid fa-vault"></i></span>
-          <div><p class="kpi-l">إجمالي النقدية في كل الخزائن</p><p class="kpi-v" x-text="fmt(totalCash) + ' ج'"></p></div>
-        </div>
-        <div class="kpi-big">
-          <span class="kpi-ic bg-emerald-50 text-emerald-600"><i class="fa-solid fa-boxes-stacked"></i></span>
-          <div><p class="kpi-l">قيمة المخزون</p><p class="kpi-v" x-text="fmt(stockValue()) + ' ج'"></p></div>
-        </div>
-        <div class="kpi-big">
-          <span class="kpi-ic bg-violet-50 text-violet-600"><i class="fa-solid fa-hand-holding-hand"></i></span>
-          <div><p class="kpi-l">سلف قائمة</p><p class="kpi-v" x-text="fmt(totalAdvances) + ' ج'"></p></div>
-        </div>
       </div>
 
       <button x-show="seeAll" @click="go('reports')" class="w-full panel px-4 py-3 font-black text-amber-700 flex justify-between items-center">

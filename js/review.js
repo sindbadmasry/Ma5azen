@@ -464,9 +464,14 @@ window.KhordaParts.push(() => ({
       return [
         { l: 'النقدية في الخزن', v: this.totalCash, neg: this.totalCash < 0, run: () => this.go('cash') },
         { l: 'البضاعة في المخازن', v: this.stockValue(''), run: () => this.go('stock') },
+        ...(this.totalAdvances ? [{ l: 'سلف وعهد قائمة', v: this.totalAdvances, run: () => this.go('cash') }] : []),
         { l: 'ربح ' + AR_MONTHS[new Date().getMonth()], v: p.netProfit, neg: p.netProfit < 0, note: zero ? (zero === 1 ? 'فيه فاتورة بيع بصفر' : 'فيه ' + zero + ' فواتير بيع بصفر') : '', run: () => this.go('reports') }
       ];
     },
+    /* كارت المراجعة في الرئيسية: بيتقفل ويتفتح بالضغط، وبيفتكر آخر حالة على الجهاز */
+    revCard: false,
+    revCardLoad() { this.revCard = this.storageGet(this.ck('scrap_rev_open')) === '1'; },
+    revToggle(v) { this.revCard = v === undefined ? !this.revCard : !!v; this.storageSet(this.ck('scrap_rev_open'), this.revCard ? '1' : '0'); },
     get revSubtitle() {
       if (!this.reviewAtSet) return 'أول مراجعة: آخر 7 أيام';
       return 'آخر مراجعة: ' + this.revWhen(this.reviewAt);

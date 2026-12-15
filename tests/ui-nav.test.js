@@ -89,6 +89,19 @@ eq('capital report opens',await app(x=>x.capReport),true);
 await app(x=>{x.capReport=false;});
 eq('home tab active on reports',await p.locator('nav.bottombar button.active').textContent().then(s=>s.trim()),'الرئيسية');
 
+// كارت المراجعة: مقفول، بيتفتح ويتقفل بالضغط، وبيفتكر
+await app(x=>x.go('home'));await W(200);
+eq('review card closed by default',[await p.locator('.rv-card').isVisible(),await p.locator('.rv-body').isVisible()],[true,false]);
+eq('summary badges',await p.locator('.rv-sum em:visible').allTextContents().then(t=>t.some(s=>s.includes('محتاج انتباه'))&&t.some(s=>s.includes('حركات جديدة'))),true);
+await p.click('.rv-head');await W(150);
+eq('opens on click',[await p.locator('.rv-body').isVisible(),await p.locator('.rev-kpi:visible').count()>=3],[true,true]);
+await app(x=>x.go('stock'));await app(x=>x.go('home'));await W(150);
+eq('stays open',await p.locator('.rv-body').isVisible(),true);
+await p.click('.rv-head');await W(150);
+eq('closes on click',await p.locator('.rv-body').isVisible(),false);
+eq('remembered on device',await app(x=>{x.revToggle(true);x.revCard=false;x.revCardLoad();const v=x.revCard;x.revToggle(false);return v;}),true);
+eq('greeting above card',await p.evaluate(()=>{const a=document.querySelector('.hm-top'),b=document.querySelector('.rv-card');return !!(a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING);}),true);
+
 // الموظف: من غير شركاء ولا جرد ولا حافز
 await app(async x=>{x.logout();x.loginForm={username:'ali',password:'ali'};await x.login();});await W(600);
 await p.click('.nb-plus');await W(200);

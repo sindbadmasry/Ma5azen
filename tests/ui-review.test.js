@@ -27,6 +27,7 @@ const alerts=()=>app(x=>x.revAlerts.map(a=>a.key.split(':')[0]));
 eq('alerts found',await alerts(),['zero','odd','cash','tl','sal','whname','unit']);
 eq('negative cash grouped',await app(x=>{const a=x.revAlerts.find(a=>a.key==='cash:*');return [a.t,a.s];}),['خزنتين بالسالب — 30,300','الخزنة العامة، خزنة الكسارة · فلوس البداية ورأس المال مش متسجلين']);
 eq('sold before it arrived',await app(x=>x.revAlerts.find(a=>a.key.startsWith('tl:')).t),'بيع 1.5 طن خردة لـسعد من الكسارة يوم 1/12 قبل ما يدخلها');
+await app(x=>x.revToggle(true));await p.waitForTimeout(150);
 eq('only 4 alerts until expanded',await p.locator('.rev-row:visible').count(),4);
 await p.click('button.rev-more:has-text("اعرض الباقي")');
 eq('all alerts after expand',await p.locator('.rev-row:visible').count(),7);
