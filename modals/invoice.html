@@ -45,7 +45,7 @@
           </div>
           <select x-model="l.Material_ID" @change="l.Pack_Name = ''; onLineMaterial(l)" class="inp inp-lg">
             <option value="">-- اختر الصنف --</option>
-            <template x-for="m in sortedMaterials" :key="m.ID"><option :value="m.ID" x-text="(m.Category ? m.Category + ' / ' : '') + m.Name + ' (متاح: ' + fmt(stockIn(m.ID, invForm.Warehouse_ID)) + ' ' + m.Unit + ')'"></option></template>
+            <template x-for="m in sortedMaterials" :key="m.ID"><option :value="m.ID" :selected="String(m.ID) === String(l.Material_ID)" x-text="(m.Category ? m.Category + ' / ' : '') + m.Name + ' (متاح: ' + fmt(stockIn(m.ID, invForm.Warehouse_ID)) + ' ' + m.Unit + ')'"></option></template>
           </select>
           <p x-show="lineHint(l)" class="hint-row"><span class="flex-1" x-html="lineHint(l)"></span><button type="button" x-show="lineHintUse(l)" @click="useRefPrice(l)" class="mini-use">استخدم</button></p>
           <p x-show="invForm.Type === 'بيع' && l.Material_ID" class="hint-row font-black" :class="lineShort(l) ? 'text-rose-600' : 'text-emerald-700'"><i class="fa-solid" :class="lineShort(l) ? 'fa-triangle-exclamation' : 'fa-circle-check'"></i> <span x-text="lineAvailText(l)"></span></p>
@@ -57,7 +57,7 @@
               <div x-show="!l.Pack_Name" class="tseg tseg-sm"><button type="button" @click="l.useScale = false" :class="!l.useScale ? 'on' : ''">الصافي</button><button type="button" @click="l.useScale = true" :class="l.useScale ? 'on' : ''">قائم − فارغ</button></div>
               <select x-show="lineMat(l) && packs(lineMat(l)).length" x-model="l.Pack_Name" @change="onLineMaterial(l)" class="inp inp-sm w-auto">
                 <option value="" x-text="'بالـ' + (lineMat(l) ? lineMat(l).Unit : '')"></option>
-                <template x-for="p in packs(lineMat(l))" :key="p.Name"><option :value="p.Name" x-text="'بالـ' + p.Name + ' (' + fmt(p.Factor) + ' ' + unitOf(l.Material_ID) + ')'"></option></template>
+                <template x-for="p in packs(lineMat(l))" :key="p.Name"><option :value="p.Name" :selected="p.Name === l.Pack_Name" x-text="'بالـ' + p.Name + ' (' + fmt(p.Factor) + ' ' + unitOf(l.Material_ID) + ')'"></option></template>
               </select>
             </div>
           </div>
@@ -192,7 +192,7 @@
         <label class="lbl">الصنف</label>
         <select x-model="moveForm.Material_ID" @change="moveForm.Pack_Name = ''" class="inp">
           <option value="">-- اختر الصنف --</option>
-          <template x-for="m in sortedMaterials" :key="m.ID"><option :value="m.ID" x-text="(m.Category ? m.Category + ' / ' : '') + m.Name"></option></template>
+          <template x-for="m in sortedMaterials" :key="m.ID"><option :value="m.ID" :selected="String(m.ID) === String(moveForm.Material_ID)" x-text="(m.Category ? m.Category + ' / ' : '') + m.Name"></option></template>
         </select>
       </div>
       <div class="grid gap-2" :class="moveForm.Type === 'نقل' ? 'grid-cols-2' : 'grid-cols-1'">
@@ -214,7 +214,7 @@
         <label class="lbl">الوحدة</label>
         <select x-model="moveForm.Pack_Name" class="inp">
           <option value="" x-text="moveMat ? moveMat.Unit : ''"></option>
-          <template x-for="p in packs(moveMat)" :key="p.Name"><option :value="p.Name" x-text="p.Name + ' (' + fmt(p.Factor) + ' ' + unitOf(moveForm.Material_ID) + ')'"></option></template>
+          <template x-for="p in packs(moveMat)" :key="p.Name"><option :value="p.Name" :selected="p.Name === moveForm.Pack_Name" x-text="p.Name + ' (' + fmt(p.Factor) + ' ' + unitOf(moveForm.Material_ID) + ')'"></option></template>
         </select>
       </div>
       <p x-show="moveForm.Material_ID" class="text-xs font-black text-slate-500" x-text="'الرصيد الدفتري في ' + whName(moveForm.From_Warehouse) + ': ' + fmt(moveAvailable) + ' ' + unitOf(moveForm.Material_ID) + (moveMat && packs(moveMat).length ? ' = ' + packText(moveMat, moveAvailable) : '')"></p>

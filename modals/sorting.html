@@ -27,7 +27,7 @@
           <div class="flex gap-2 items-center">
             <select x-model="o.Material_ID" class="inp flex-1">
               <option value="">-- الصنف --</option>
-              <template x-for="m in extractTargets" :key="m.ID"><option :value="m.ID" x-text="(m.Category ? m.Category + ' / ' : '') + m.Name"></option></template>
+              <template x-for="m in extractTargets" :key="m.ID"><option :value="m.ID" :selected="String(m.ID) === String(o.Material_ID)" x-text="(m.Category ? m.Category + ' / ' : '') + m.Name"></option></template>
             </select>
             <button x-show="exForm.outputs.length > 1" @click="exForm.outputs.splice(i, 1)" class="text-rose-400 px-2"><i class="fa-solid fa-trash"></i></button>
           </div>
