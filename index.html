@@ -96,7 +96,7 @@
           <p x-show="!gResults.length" class="gs-empty">لا توجد نتائج</p>
         </div>
       </div>
-      <button x-show="seeAll" @click="openPricing()" class="tb-price" title="التسعير الذكي"><i class="fa-solid fa-wand-magic-sparkles"></i><span>التسعير الذكي</span></button>
+      <button x-show="seeAll" @click="openAuditor()" class="tb-price tb-aud" title="المراجع الذكي"><i class="fa-solid fa-user-shield"></i><span>المراجع الذكي</span><em x-show="seeAll && audCounts.r" x-text="audCounts.r"></em></button>
       <button x-show="!seeAll" @click="gMobile = !gMobile; gOpen = true; $nextTick(() => { const el = document.getElementById('gsm'); if (el) el.focus(); })" class="tb-btn md:hidden" title="بحث"><i class="fa-solid fa-magnifying-glass"></i></button>
       <button x-show="canWrite" @click="plusOpen = true" class="btn-add lg-only"><i class="fa-solid fa-plus"></i><span>تسجيل جديد</span></button>
       <button @click="fetchData(true)" class="tb-btn" title="تحديث"><i class="fa-solid fa-rotate" :class="loading ? 'animate-spin' : ''"></i></button>
@@ -197,6 +197,7 @@
 <div data-include="modals/book.html"></div>
 <div data-include="modals/plus.html"></div>
 <div data-include="modals/pricing.html"></div>
+<div data-include="modals/auditor.html"></div>
 
 <script src="js/core.js"></script>
 <script src="js/companies.js"></script>
@@ -209,6 +210,7 @@
 <script src="js/matform.js"></script>
 <script src="js/home.js"></script>
 <script src="js/pricing.js"></script>
+<script src="js/auditor.js"></script>
 <script src="js/reports.js"></script>
 <script src="js/backup.js"></script>
 <script src="js/print.js"></script>

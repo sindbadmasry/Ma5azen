@@ -1,0 +1,99 @@
+<!-- ===================== المراجع الذكي (المدير والمراقب) ===================== -->
+<div x-show="aud.show && seeAll" x-cloak class="fixed inset-0 z-[440] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4" @keydown.escape.window="if (aud.show && !document.querySelector('.z-\\[500\\]:not([style*=none])')) { aud.open ? aud.open = '' : aud.show = false }">
+  <div class="au-box bg-white w-full max-w-3xl rounded-t-lg sm:rounded-lg max-h-[96vh] flex flex-col">
+    <div class="au-top">
+      <div class="flex justify-between items-center gap-2">
+        <h3 class="font-black text-lg"><i class="fa-solid fa-user-shield ml-1 text-violet-600"></i> المراجع الذكي</h3>
+        <div class="flex items-center gap-1">
+          <button @click="printAuditor()" class="au-ic" title="طباعة التقرير"><i class="fa-solid fa-print"></i></button>
+          <button @click="asPdf(() => printAuditor())" class="au-ic" title="التقرير PDF"><i class="fa-solid fa-file-pdf"></i></button>
+          <button @click="aud.show = false" class="au-ic" title="إغلاق"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+      </div>
+      <p class="au-sub" x-text="audAll.length ? 'راجعت الفلوس والأسعار والمخزون والعملاء والمصروفات والعمال والتسجيل — ' + audAll.length + ' ملاحظة' : 'راجعت كل حاجة ومفيش ملاحظات'"></p>
+      <div class="au-lv">
+        <span class="r"><b x-text="audCounts.r"></b> مهم</span>
+        <span class="a"><b x-text="audCounts.a"></b> تحذير</span>
+        <span class="i"><b x-text="audCounts.i"></b> للعلم</span>
+      </div>
+    </div>
+
+    <div class="au-body custom-scrollbar">
+      <div class="au-ov">
+        <template x-for="k in audOverview" :key="k.l">
+          <div><small x-text="k.l"></small><b class="tabular-nums" :class="k.neg ? 'neg' : ''" x-text="fmt(k.v)"></b><i x-show="k.note" x-text="k.note"></i></div>
+        </template>
+      </div>
+
+      <div class="au-cats">
+        <button @click="aud.cat = ''" :class="!aud.cat ? 'on' : ''">الكل <b x-text="audAll.length"></b></button>
+        <template x-for="c in audCats" :key="c.id">
+          <button x-show="audCounts.cat[c.id]" @click="aud.cat = c.id" :class="aud.cat === c.id ? 'on' : ''"><i class="fa-solid" :class="c.icon"></i> <span x-text="c.n"></span> <b x-text="audCounts.cat[c.id]"></b></button>
+        </template>
+      </div>
+
+      <div class="au-list">
+        <template x-for="f in audList" :key="f.key">
+          <div class="au-f" :class="'l-' + f.lvl">
+            <span class="au-fi"><i class="fa-solid" :class="f.icon"></i></span>
+            <div class="min-w-0 flex-1">
+              <p class="au-ft"><span class="au-lb" x-text="audLvl(f.lvl)"></span> <b x-text="f.t"></b></p>
+              <p class="au-fs" x-text="f.s"></p>
+            </div>
+            <button @click="aud.open = f.key" class="au-more">التفاصيل <i class="fa-solid fa-chevron-left"></i></button>
+          </div>
+        </template>
+        <div x-show="!audAll.length" class="au-empty"><i class="fa-solid fa-circle-check"></i><p>كله تمام — مفيش ملاحظات دلوقتي</p></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- تفاصيل ملاحظة -->
+<div x-show="aud.show && seeAll && audF" x-cloak class="fixed inset-0 z-[450] bg-black/50 flex items-end sm:items-center justify-center sm:p-4" @click.self="aud.open = ''">
+  <template x-if="audF">
+    <div class="au-det bg-white w-full max-w-xl rounded-t-lg sm:rounded-lg p-4 max-h-[92vh] overflow-y-auto custom-scrollbar" :class="'l-' + audF.lvl">
+      <div class="flex justify-between items-start gap-2 mb-1">
+        <div class="min-w-0">
+          <p class="au-dc"><span class="au-lb" x-text="audLvl(audF.lvl)"></span> <span x-text="(audCats.find(c => c.id === audF.cat) || {}).n"></span></p>
+          <h3 class="font-black text-lg leading-snug" x-text="audF.t"></h3>
+        </div>
+        <button @click="aud.open = ''" class="text-slate-400 text-xl" title="رجوع"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <p class="au-ds" x-text="audF.s"></p>
+
+      <div class="au-sec">
+        <p class="au-sh"><i class="fa-solid fa-magnifying-glass"></i> إيه اللي لقيته</p>
+        <template x-for="(w, i) in audF.why.filter(Boolean)" :key="i"><p x-text="w"></p></template>
+      </div>
+
+      <template x-for="(t, ti) in audF.tables" :key="ti">
+        <div class="au-sec">
+          <p x-show="t.title" class="au-sh" x-text="t.title"></p>
+          <div class="overflow-x-auto">
+            <table class="au-t">
+              <thead><tr><template x-for="h in t.h" :key="h"><th x-text="h"></th></template></tr></thead>
+              <tbody>
+                <template x-for="(r, i) in t.rows" :key="i">
+                  <tr @click="audRow(t, i)" :class="t.runs && t.runs[i] ? 'go' : ''">
+                    <template x-for="(c, j) in r" :key="j"><td :class="t.neg === j && String(c).trim().startsWith('-') ? 'neg' : ''" x-text="c"></td></template>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+          <p x-show="t.runs" class="au-hint">اضغط على أي سطر يفتح كشفه</p>
+        </div>
+      </template>
+
+      <div x-show="audF.tip" class="au-tip"><i class="fa-solid fa-lightbulb"></i><div><b>المقترح</b><p x-text="audF.tip"></p></div></div>
+
+      <div class="flex flex-wrap gap-2 mt-3">
+        <button @click="aud.open = ''" class="au-btn au-back">رجوع للتقرير</button>
+        <template x-for="a in audActs(audF)" :key="a.label">
+          <button @click="audRun(a)" class="au-btn au-go"><i class="fa-solid" :class="a.icon || 'fa-arrow-left'"></i> <span x-text="a.label"></span></button>
+        </template>
+      </div>
+    </div>
+  </template>
+</div>
