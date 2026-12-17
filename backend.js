@@ -101,25 +101,25 @@ function handle(req) {
       saveCashbox:        admin(() => saveCashbox_(data)),
       deleteCashbox:      admin(() => deleteCashbox_(data, user)),
       // فواتير البيع والشراء
-      saveInvoice:        addOrAdminEdit(() => saveInvoice_(data, user)),
+      saveInvoice:        addOrAdminEdit(() => withCost_(data.ID ? invoiceMats_(data.ID) : [], (Array.isArray(data.lines) ? data.lines : []).map(l => l && l.Material_ID), data.Date, !!data.ID, () => saveInvoice_(data, user))),
       saveTransaction:    addOrAdminEdit(() => saveInvoice_(singleLine_(data), user)),
-      deleteInvoice:      admin(() => deleteInvoice_(data.id, user)),
+      deleteInvoice:      admin(() => withCost_(invoiceMats_(data.id), [], null, true, () => deleteInvoice_(data.id, user))),
       deleteTransaction:  admin(() => deleteInvoice_(data.id, user)),
       uploadPhoto:        () => uploadPhoto_(data, user),
       // نقل / هالك / جرد
-      saveStockMove:      addOrAdminEdit(() => { if (data.Type === 'جرد') requireAdmin_(user); return saveStockMove_(data, user); }),
-      deleteStockMove:    admin(() => deleteStockMove_(data, user)),
+      saveStockMove:      addOrAdminEdit(() => { if (data.Type === 'جرد') requireAdmin_(user); return withCost_(data.ID ? rowMats_('StockMoves', data.ID) : [], [data.Material_ID], data.Date, !!data.ID, () => saveStockMove_(data, user)); }),
+      deleteStockMove:    admin(() => withCost_(rowMats_('StockMoves', data.id), [], null, true, () => deleteStockMove_(data, user))),
       // الفرز: القديم بالدفعات للقراءة والحذف فقط، والجديد استخلاص مستمر + تصفية
-      deleteSort:         admin(() => deleteSort_(data.id, user)),
-      saveExtract:        addOrAdminEdit(() => saveExtract_(data, user)),
-      deleteExtract:      admin(() => deleteExtract_(data.id, user)),
+      deleteSort:         admin(() => withCost_(rowMats_('Sorts', data.id, 'Batch_ID'), [], null, true, () => deleteSort_(data.id, user))),
+      saveExtract:        addOrAdminEdit(() => withCost_(data.ID ? rowMats_('Extracts', data.ID, 'Batch_ID') : [], (Array.isArray(data.outputs) ? data.outputs : []).map(o => o && o.Material_ID), data.Date, !!data.ID, () => saveExtract_(data, user))),
+      deleteExtract:      admin(() => withCost_(rowMats_('Extracts', data.id, 'Batch_ID'), [], null, true, () => deleteExtract_(data.id, user))),
       saveSettlement:     admin(() => saveSettlement_(data, user)),
       deleteSettlement:   admin(() => deleteSettlement_(data.id, user)),
       // الشركاء والقروض
       savePartner:        admin(() => savePartner_(data)),
       deletePartner:      admin(() => deletePartner_(data, user)),
-      savePartnerTx:      admin(() => savePartnerTx_(data, user)),
-      deletePartnerTx:    admin(() => deletePartnerTx_(data.id, user)),
+      savePartnerTx:      admin(() => withCost_(data.ID ? rowMats_('PartnerTx', data.ID) : [], [data.Material_ID], data.Date, !!data.ID, () => savePartnerTx_(data, user))),
+      deletePartnerTx:    admin(() => withCost_(rowMats_('PartnerTx', data.id), [], null, true, () => deletePartnerTx_(data.id, user))),
       distributeProfit:   admin(() => distributeProfit_(data, user)),
       // النقدية
       savePayment:        addOrAdminEdit(() => savePayment_(data, user)),
@@ -130,8 +130,9 @@ function handle(req) {
       deleteWriteOff:     admin(() => deleteById_('WriteOffs', data.id, user)),
       setEquityBase:      admin(() => setEquityBase_(data, user)),
       saveOpeningCash:    admin(() => saveOpeningCash_(data, user)),
-      saveOpeningStock:   admin(() => saveOpeningStock_(data, user)),
-      deleteOpeningStock: admin(() => deleteOpeningStock_(data, user)),
+      saveOpeningStock:   admin(() => withCost_([], (Array.isArray(data.rows) ? data.rows : []).map(r => r && r.Material_ID), null, true, () => saveOpeningStock_(data, user))),
+      rebuildCosts:       admin(() => rebuildCosts_(data, user)),
+      deleteOpeningStock: admin(() => withCost_(openingStockList_().filter(x => String(x.ID) === String(data.id)).map(x => x.Material_ID), [], null, true, () => deleteOpeningStock_(data, user))),
       saveOpenings:       admin(() => saveOpenings_(data, user)),
       saveAsset:          admin(() => saveAsset_(data, user)),
       sellAsset:          admin(() => sellAsset_(data, user)),
@@ -2282,9 +2283,11 @@ function closePeriod_(data, user) {
   // التطبيق بيحسب رأس المال المتوقع في تاريخ الإقفال، فيبقى بداية المراجعة الجديدة
   if (data.equityBase && dayKey_(data.equityBase.date)) saveSetting_('Equity_Base', JSON.stringify({ date: dayKey_(data.equityBase.date), value: round_(num_(data.equityBase.value), 2), by: user.username, at: new Date().toISOString(), closed: true }));
 
+  const costBase = costBaseAt_(cutoff);
   PERIOD_SHEETS.forEach(n => {
     if (old[n].length) rewriteRows_(n, all[n].filter(r => old[n].indexOf(r) < 0));
   });
+  saveSetting_('Cost_Base', JSON.stringify(costBase));
   Object.keys(holderD).forEach(h => {
     const d = round_(holderD[h], 2);
     if (!d) return;
@@ -2313,4 +2316,127 @@ function saveSetting_(key, value) {
   if (row) updateRow_('Settings', row._row, { Value: value });
   else appendObj_('Settings', { Key: key, Value: value });
   return { success: true };
+}
+
+/* ====================== إعادة حساب التكلفة المتوسطة بترتيب التواريخ ======================
+   الحساب العادي بيمشي بترتيب التسجيل؛ لو اتعدّلت أو اتمسحت عملية قديمة أو اتسجلت عملية بتاريخ قديم
+   المتوسط بيبعد عن الحقيقة. هنا بنعيد تشغيل كل حركات الصنف بترتيب تواريخها:
+   الداخل بقيمة (شرا، بضاعة أول المدة، ناتج فرز/استخلاص) بيغيّر المتوسط،
+   والخارج (بيع، هالك/جرد، بضاعة شركاء) بتتكتب تكلفته بالمتوسط وقتها. خلطات الفرز ليها حسابها الخاص فمش بتدخل هنا. */
+function costBase_() {
+  try { const v = JSON.parse(settingValue_('Cost_Base') || '{}'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; }
+}
+function costSeq_(id) { const m = /-(\d{12})-/.exec(String(id || '')); return m ? m[1] : ''; }
+function costEvents_(matId) {
+  const id = String(matId), ev = [];
+  const push = (date, rid, o) => ev.push(Object.assign({ t: date === null ? -Infinity : (new Date(date).getTime() || 0), s: costSeq_(rid) }, o));
+  openingStockList_().filter(r => String(r.Material_ID) === id).forEach(r => push(null, r.ID, { q: num_(r.Qty), v: num_(r.Qty) * num_(r.Cost), opening: true }));
+  readSheet_('Transactions').filter(t => String(t.Material_ID) === id).forEach(t => {
+    const q = num_(t.Qty);
+    if (t.Type === 'شراء') push(t.Date, t.ID, { q, v: t.Cost_Total === '' || t.Cost_Total === undefined || t.Cost_Total === null ? num_(t.Total) : num_(t.Cost_Total) });
+    else push(t.Date, t.ID, { q: -q, sheet: 'Transactions', rec: t, field: 'Cost_Total', cq: q });
+  });
+  readSheet_('StockMoves').filter(m => String(m.Material_ID) === id).forEach(m => { const w = num_(m.Waste_Qty); if (w) push(m.Date, m.ID, { q: -w, sheet: 'StockMoves', rec: m, field: 'Cost_Value', cq: w }); });
+  readSheet_('PartnerTx').filter(r => r.Type === 'بضاعة' && String(r.Material_ID) === id).forEach(r => push(r.Date, r.ID, { q: -num_(r.Qty), sheet: 'PartnerTx', rec: r, field: 'Cost_Value', cq: num_(r.Qty) }));
+  readSheet_('Extracts').filter(r => String(r.Material_ID) === id).forEach(r => push(r.Date, r.ID, { q: num_(r.Qty), v: num_(r.Value) }));
+  readSheet_('Sorts').filter(r => String(r.Material_ID) === id).forEach(r => push(r.Date, r.ID, r.Role === 'ناتج' ? { q: num_(r.Qty), v: num_(r.Value) } : { q: -num_(r.Qty) }));
+  // نفس اللحظة: الداخل قبل الخارج
+  return ev.sort((a, b) => a.t - b.t || (a.s < b.s ? -1 : a.s > b.s ? 1 : 0) || ((b.v !== undefined) - (a.v !== undefined)));
+}
+/** تشغيل الحركات: يرجّع المتوسط في الآخر والتعديلات المطلوبة على تكلفة الخارج. until: لحد تاريخ معيّن (للإقفال) */
+function costReplay_(mat, until) {
+  const periods = readSheet_('Periods').length, base = costBase_()[mat.ID];
+  if (periods && !base) return null;
+  let ev = costEvents_(mat.ID);
+  if (base) { const bt = new Date(base.at).getTime(); ev = ev.filter(e => !e.opening && e.t > bt); }
+  let stock = base ? num_(base.q) : 0, avg = base ? num_(base.avg) : 0;
+  // رصيد ملوش حركة (رصيد اتكتب وقت إضافة الصنف): بيتحسب بسعر الشراء وقت الإضافة
+  const left = round_(num_(mat.Stock) - stock - ev.reduce((s, e) => s + e.q, 0));
+  if (left > 0.0001) {
+    let p0 = avg;
+    if (!base) { const pr = readSheet_('Prices').filter(p => String(p.Material_ID) === String(mat.ID)).sort((a, b) => new Date(a.Date) - new Date(b.Date))[0]; p0 = pr ? num_(pr.Buy_Price) : num_(mat.Buy_Price); }
+    ev.unshift({ t: -Infinity, s: '', q: left, v: left * p0 });
+  }
+  if (until !== undefined) ev = ev.filter(e => e.t <= until);
+  if (!base && !avg) { const pr = readSheet_('Prices').filter(p => String(p.Material_ID) === String(mat.ID)).sort((a, b) => new Date(a.Date) - new Date(b.Date))[0]; avg = pr ? num_(pr.Buy_Price) : 0; }
+  const fixes = [], pend = [];
+  const done = (e, cost) => { if (!e.rec) return; const c = round_(cost, 2); if (Math.abs(num_(e.rec[e.field]) - c) > 0.005) fixes.push({ sheet: e.sheet, rec: e.rec, field: e.field, from: num_(e.rec[e.field]), to: c }); };
+  ev.forEach(e => {
+    if (e.q > 0) {
+      // اللي اتباع قبل ما يدخل (بالتاريخ) بياخد تكلفة أول دخول بعده
+      let q = e.q, v = e.v !== undefined ? e.v : e.q * avg;
+      const unit = v / q;
+      while (pend.length && q > 1e-9) {
+        const p = pend[0], take = Math.min(p.short, q);
+        p.cost += take * unit; p.short -= take; q -= take; v -= take * unit;
+        if (p.short <= 1e-9) { done(p.e, p.cost); pend.shift(); }
+      }
+      stock = round_(stock + e.q);
+      if (q > 1e-9 && e.v !== undefined) { const b = Math.max(stock - q, 0); avg = round_((b * avg + v) / (b + q), 4); }
+    } else if (e.q < 0) {
+      const need = -e.q, a = avg || num_(mat.Buy_Price), covered = Math.max(Math.min(need, stock), 0);
+      if (need - covered > 1e-9) pend.push({ e, cost: covered * a, short: need - covered });
+      else done(e, need * a);
+      stock = round_(stock + e.q);
+    }
+  });
+  pend.forEach(p => done(p.e, p.cost + p.short * (avg || num_(mat.Buy_Price))));
+  return { avg, stock, fixes };
+}
+/** apply=false: يرجّع الفرق بس من غير ما يكتب */
+function rebuildCost_(matId, apply) {
+  const mat = findById_('Materials', matId);
+  if (!mat || mat.For_Sorting === 'نعم') return null;
+  const r = costReplay_(mat);
+  if (!r) return null;
+  const oldAvg = num_(mat.Avg_Cost), changed = Math.abs(oldAvg - r.avg) > 0.00005;
+  if (apply !== false) {
+    r.fixes.forEach(f => { const row = findById_(f.sheet, f.rec.ID); if (row) updateRow_(f.sheet, row._row, { [f.field]: f.to }); });
+    if (changed) updateRow_('Materials', mat._row, { Avg_Cost: r.avg });
+  }
+  return changed || r.fixes.length ? { id: mat.ID, name: mat.Name, from: oldAvg, to: r.avg, lines: r.fixes.length, diff: round_(r.fixes.reduce((s, f) => s + f.to - f.from, 0), 2) } : null;
+}
+/** فيه حركة للصنف بتاريخ بعد التاريخ ده؟ (يعني العملية دي اتسجلت بتاريخ قديم) */
+function costLater_(matId, date) {
+  const t = new Date(date).getTime(), id = String(matId);
+  if (isNaN(t)) return false;
+  return ['Transactions', 'StockMoves', 'PartnerTx', 'Extracts', 'Sorts'].some(n => readSheet_(n).some(r => String(r.Material_ID) === id && new Date(r.Date).getTime() > t));
+}
+/** بعد أي عملية على أصناف: تعديل/حذف ← إعادة حساب دايماً، إضافة ← لو بتاريخ قديم بس */
+function withCost_(before, after, date, force, fn) {
+  const res = fn();
+  if (res && res.success !== false) {
+    const ids = [];
+    before.concat(after).forEach(x => { x = String(x || ''); if (x && ids.indexOf(x) < 0) ids.push(x); });
+    ids.forEach(id => { if (force || costLater_(id, date || new Date())) rebuildCost_(id); });
+  }
+  return res;
+}
+function rowMats_(sheet, id, batchKey) {
+  const r = findById_(sheet, id);
+  if (r) return batchKey && r[batchKey] ? readSheet_(sheet).filter(x => String(x[batchKey]) === String(r[batchKey])).map(x => x.Material_ID) : [r.Material_ID];
+  return batchKey ? readSheet_(sheet).filter(x => String(x[batchKey]) === String(id)).map(x => x.Material_ID) : [];
+}
+function invoiceMats_(id) {
+  let lines = invoiceLines_(id);
+  if (!lines.length) { const t = findById_('Transactions', id); if (t) lines = invoiceLines_(t.Invoice_ID || t.ID); }
+  return lines.map(l => l.Material_ID);
+}
+/** المدير: إعادة حساب كل الأصناف (dry: يوريك اللي هيتغير من غير ما يكتب) */
+function rebuildCosts_(data, user) {
+  const dry = data.dry === true;
+  const rows = readSheet_('Materials').map(m => rebuildCost_(m.ID, !dry)).filter(Boolean);
+  if (!dry && rows.length) audit_(user, 'إعادة حساب التكلفة', 'Materials', '', null, { items: rows });
+  return { success: true, dry, rows, skipped: readSheet_('Periods').length ? readSheet_('Materials').filter(m => m.For_Sorting !== 'نعم' && !costBase_()[m.ID]).length : 0 };
+}
+/** وقت الإقفال: رصيد وتكلفة كل صنف عند تاريخ الإقفال (بداية إعادة الحساب بعد كده) */
+function costBaseAt_(cutoff) {
+  const prev = costBase_(), out = {}, t = new Date(cutoff).getTime();
+  readSheet_('Materials').forEach(m => {
+    if (m.For_Sorting === 'نعم') return;
+    const r = costReplay_(m, t);
+    if (r) out[m.ID] = { q: r.stock, avg: r.avg, at: new Date(cutoff).toISOString() };
+    else if (prev[m.ID]) out[m.ID] = prev[m.ID];
+  });
+  return out;
 }

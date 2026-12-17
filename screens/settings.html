@@ -86,6 +86,7 @@
         </div>
         <button x-show="isAdmin" @click="openRestore()" class="st-row"><i class="ic fa-solid fa-upload"></i><span class="t"><b>استرجاع نسخة</b><small>من ملف JSON اتعمل قبل كده</small></span><i class="fa-solid fa-chevron-left chev"></i></button>
         <button x-show="isAdmin" @click="openCloseWizard()" class="st-row"><i class="ic fa-solid fa-box-archive text-rose-600"></i><span class="t"><b>إقفال فترة</b><small>ترحيل الأرصدة وأرشفة الحركات القديمة</small></span><i class="fa-solid fa-chevron-left chev"></i></button>
+        <button x-show="isAdmin" @click="rebuildCostsRun()" class="st-row"><i class="ic fa-solid fa-calculator text-violet-600"></i><span class="t"><b>إعادة حساب تكلفة الأصناف</b><small>بترتيب التواريخ، لو اتعدلت أو اتمسحت فواتير قديمة</small></span><i class="fa-solid fa-chevron-left chev"></i></button>
         <button @click="exportAllExcel()" class="st-row"><i class="ic fa-solid fa-file-excel text-emerald-700"></i><span class="t"><b>تصدير كل البيانات</b><small>ملف Excel فيه كل جدول في ورقة</small></span><i class="fa-solid fa-chevron-left chev"></i></button>
         <button x-show="!isViewer" @click="openAudit()" class="st-row"><i class="ic fa-solid fa-clock-rotate-left"></i><span class="t"><b>سجل التعديلات والحذف</b><small>مين عدّل أو حذف إيه وإمتى</small></span><i class="fa-solid fa-chevron-left chev"></i></button>
         <template x-if="isAdmin && isOffline">

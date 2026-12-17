@@ -8,6 +8,8 @@ const app=(fn,...a)=>p.evaluate(([f,a])=>{const x=document.body._x_dataStack[0];
 await p.goto('http://127.0.0.1:5185/index.html');await p.waitForFunction(()=>document.body._x_dataStack&&document.body._x_dataStack[0],null,{timeout:20000});await p.waitForTimeout(300);
 await app(async x=>{x.openWizard('offline');Object.assign(x.wizard,{name:'a',pass:'1234',pass2:'1234'});await x.createOffline();});await p.waitForTimeout(400);
 eq('empty company: no findings',await app(x=>x.audAll.length),0);
+// شركة جديدة: مفيش شهر قبلها يتقارن بيه، فمفيش «مصروفات زادت»
+eq('new company: no expense spike',await app(async x=>{await x.callApi('saveExpense',{Description:'ونش',Category:'ونش',Amount:5000,Warehouse_ID:'WH-MAIN'});await x.fetchData();return x.audAll.some(f=>f.key==='e-spike');}),false);
 const seed=await app(async x=>{const A=(a,d)=>x.callApi(a,d),R=[];
  const d=n=>{const t=new Date();t.setDate(t.getDate()-n);return x.dateKey(t);};
  const cu=(await A('saveMaterial',{Name:'نحاس',Unit:'كجم',Sell_Price:110})).id;
@@ -18,6 +20,7 @@ const seed=await app(async x=>{const A=(a,d)=>x.callApi(a,d),R=[];
  R.push(await A('saveInvoice',{Type:'شراء',Date:d(50),Warehouse_ID:'WH-MAIN',Party:'سيد',Paid:0,lines:[{Material_ID:cu,Qty:200,Unit_Price:120},{Material_ID:al,Qty:100,Unit_Price:50}]}));
  R.push(await A('saveInvoice',{Type:'بيع',Date:d(40),Warehouse_ID:'WH-MAIN',Party:'حسن',Paid:0,lines:[{Material_ID:cu,Qty:50,Unit_Price:110},{Material_ID:al,Qty:60,Unit_Price:70}]}));
  R.push(await A('saveInvoice',{Type:'بيع',Date:d(5),Warehouse_ID:'WH-MAIN',Party:'عميل نقدي',lines:[{Material_ID:cu,Qty:10,Unit_Price:130}]}));
+ R.push(await A('saveInvoice',{Type:'بيع',Date:d(2),Warehouse_ID:'WH-MAIN',Party:'سامي',Zero_OK:true,lines:[{Material_ID:ca,Qty:10,Unit_Price:0}]}));
  R.push(await A('saveExpense',{Date:d(45),Description:'إيجار',Category:'إيجار',Amount:500,Warehouse_ID:'WH-MAIN'}));
  R.push(await A('saveExpense',{Date:d(3),Description:'إيجار',Category:'إيجار',Amount:3000,Warehouse_ID:'WH-MAIN'}));
  for(const n of [2,4,6])R.push(await A('saveExpense',{Date:d(n),Description:'حاجات',Amount:100,Warehouse_ID:'WH-MAIN'}));
@@ -56,6 +59,19 @@ eq('loss detail tables',await app(x=>{const f=x.audAll.find(f=>f.key==='p-lossli
 eq('print body',await app(x=>{let got='';const o=x.printHtml;x.printHtml=(t,b)=>{got=t+'|'+b;};x.printAuditor();x.printHtml=o;return [got.startsWith('تقرير المراجع الذكي|'),got.includes('بضاعة واقفة'),got.includes('المقترح')];}),[true,true,true]);
 await p.keyboard.press('Escape');await p.waitForTimeout(150);
 eq('escape closes',await app(x=>x.aud.show),false);
+// اللي اتخفى من كارت المراجعة بيروح قسم لوحده ومش بيتعد
+const before=await app(x=>[x.audShown.length,x.audCounts.r]);
+const hid=await app(async x=>{const f=x.audAll.find(f=>f.rk);await x.revPut('Review_Hide',JSON.stringify([f.rk]));return f.key;});await p.waitForTimeout(300);
+eq('hidden moved out of list and counts',await app((x,k)=>[x.audShown.some(f=>f.key===k),x.audHidden.map(f=>f.key)],hid),[false,[hid]]);
+eq('shown count dropped',await app(x=>x.audShown.length),before[0]-1);
+await app(x=>x.openAuditor());await p.waitForTimeout(200);
+await p.click('.au-hid');await p.waitForTimeout(150);
+eq('hidden section lists it',await p.evaluate(()=>[document.querySelectorAll('.au-f').length?[...document.querySelectorAll('.au-f')].filter(e=>e.offsetParent).length:0,!!document.querySelector('.au-hidnote').offsetParent]),[1,true]);
+await app(async x=>{x.aud.show=false;await x.revPut('Review_Hide','[]');});
+// إعادة حساب التكلفة من الإعدادات
+await app(x=>x.go('settings'));await p.waitForTimeout(200);
+await p.click('button.st-row:has-text("إعادة حساب تكلفة الأصناف")');await p.waitForTimeout(500);
+eq('rebuild: nothing to change',await p.evaluate(()=>document.body.innerText.includes('تكلفة كل الأصناف مظبوطة')),true);
 // المراقب: يشوف التقرير، من غير أزرار التعديل
 await app(x=>{x.user.role='viewer';});await p.waitForTimeout(200);
 eq('viewer: button',await p.evaluate(()=>!!document.querySelector('.tb-aud').offsetParent),true);

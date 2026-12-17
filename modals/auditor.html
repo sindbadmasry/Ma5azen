@@ -10,7 +10,7 @@
           <button @click="aud.show = false" class="au-ic" title="إغلاق"><i class="fa-solid fa-xmark"></i></button>
         </div>
       </div>
-      <p class="au-sub" x-text="audAll.length ? 'راجعت الفلوس والأسعار والمخزون والعملاء والمصروفات والعمال والتسجيل — ' + audAll.length + ' ملاحظة' : 'راجعت كل حاجة ومفيش ملاحظات'"></p>
+      <p class="au-sub" x-text="audShown.length ? 'راجعت الفلوس والأسعار والمخزون والعملاء والمصروفات والعمال والتسجيل — ' + audShown.length + ' ملاحظة' : 'راجعت كل حاجة ومفيش ملاحظات'"></p>
       <div class="au-lv">
         <span class="r"><b x-text="audCounts.r"></b> مهم</span>
         <span class="a"><b x-text="audCounts.a"></b> تحذير</span>
@@ -26,13 +26,15 @@
       </div>
 
       <div class="au-cats">
-        <button @click="aud.cat = ''" :class="!aud.cat ? 'on' : ''">الكل <b x-text="audAll.length"></b></button>
+        <button @click="aud.cat = ''" :class="!aud.cat ? 'on' : ''">الكل <b x-text="audShown.length"></b></button>
         <template x-for="c in audCats" :key="c.id">
           <button x-show="audCounts.cat[c.id]" @click="aud.cat = c.id" :class="aud.cat === c.id ? 'on' : ''"><i class="fa-solid" :class="c.icon"></i> <span x-text="c.n"></span> <b x-text="audCounts.cat[c.id]"></b></button>
         </template>
+        <button x-show="audHidden.length" @click="aud.cat = 'hidden'" :class="aud.cat === 'hidden' ? 'on' : ''" class="au-hid"><i class="fa-solid fa-eye-slash"></i> اللي خفيته من المراجعة <b x-text="audHidden.length"></b></button>
       </div>
+      <p x-show="aud.cat === 'hidden'" class="au-hidnote">دي تنبيهات انت خفيتها من كارت المراجعة، فمش بتتعد في الملاحظات. لو ظهرتها تاني من المراجعة هترجع هنا.</p>
 
-      <div class="au-list">
+      <div class="au-list" :class="aud.cat === 'hidden' ? 'au-dim' : ''">
         <template x-for="f in audList" :key="f.key">
           <div class="au-f" :class="'l-' + f.lvl">
             <span class="au-fi"><i class="fa-solid" :class="f.icon"></i></span>
@@ -43,7 +45,7 @@
             <button @click="aud.open = f.key" class="au-more">التفاصيل <i class="fa-solid fa-chevron-left"></i></button>
           </div>
         </template>
-        <div x-show="!audAll.length" class="au-empty"><i class="fa-solid fa-circle-check"></i><p>كله تمام — مفيش ملاحظات دلوقتي</p></div>
+        <div x-show="!audList.length && aud.cat !== 'hidden'" class="au-empty"><i class="fa-solid fa-circle-check"></i><p>كله تمام — مفيش ملاحظات دلوقتي</p></div>
       </div>
     </div>
   </div>

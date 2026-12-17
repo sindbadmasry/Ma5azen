@@ -56,6 +56,9 @@ window.KhordaParts.push(() => ({
       const sold30 = {};
       sales.filter(t => dk(t.Date) >= f30).forEach(t => { sold30[t.Material_ID] = (sold30[t.Material_ID] || 0) + this.num(t.Qty); });
       const A = this.profitStats(f30, T, ''), B = this.profitStats(f60, e30, '');
+      // المقارنة بالـ30 يوم اللي قبلها بس لو الشركة كانت بتسجّل من أولها
+      const first = [this.transactions, d.Expenses || []].reduce((m, L) => L.reduce((x, r) => { const k = dk(r.Date); return k && (!x || k < x) ? k : x; }, m), '');
+      const hasPrev = !!first && first <= f60;
 
       /* ========== الأسعار والربح ========== */
       const under = this.pricingAll.filter(r => r.st === 'loss' || r.st === 'thin');
@@ -93,7 +96,7 @@ window.KhordaParts.push(() => ({
           tip: 'حدّث أسعار البيع من التسعير الذكي، واتكلم مع البيّاع اللي عنده أكبر خسارة.',
           acts: [{ label: 'التسعير الذكي', icon: 'fa-wand-magic-sparkles', run: () => this.openPricing() }].concat(inv ? [{ label: 'آخر فاتورة', icon: 'fa-file-invoice', edit: true, run: () => this.openEdit({ type: 'inv', rec: inv }) }] : []) });
       }
-      if (A.sellTotal > 0 && B.sellTotal > 0) {
+      if (hasPrev && A.sellTotal > 0 && B.sellTotal > 0) {
         const ma = A.grossProfit / A.sellTotal * 100, mb = B.grossProfit / B.sellTotal * 100;
         if (mb - ma >= 3) {
           const per = (from, to) => { const m = {}; sales.filter(t => dk(t.Date) >= from && dk(t.Date) <= to).forEach(t => { const r = m[t.Material_ID] || (m[t.Material_ID] = { n: t.Material_Name, s: 0, c: 0 }); r.s += this.num(t.Total); r.c += this.num(t.Cost_Total); }); return m; };
@@ -214,7 +217,7 @@ window.KhordaParts.push(() => ({
       const cats = (from, to) => { const m = {}; (d.Expenses || []).filter(e => e.In_Cost !== 'نعم' && dk(e.Date) >= from && dk(e.Date) <= to).forEach(e => { const c = String(e.Category || '').trim() || 'غير مصنف'; m[c] = (m[c] || 0) + this.num(e.Amount); }); return m; };
       const ca = cats(f30, T), cb = cats(f60, e30), opexA = A.expenses + A.salaries;
       const spikes = Object.keys(ca).map(c => ({ c, a: ca[c], b: cb[c] || 0 })).filter(x => x.a - x.b >= Math.max(500, opexA * 0.05) && (x.b === 0 ? x.a >= 1000 : x.a / x.b >= 1.5)).sort((x, y) => (y.a - y.b) - (x.a - x.b));
-      if (spikes.length) add({ key: 'e-spike', cat: 'exp', lvl: 'a', icon: 'fa-chart-column', t: 'مصروفات زادت: ' + spikes.slice(0, 2).map(x => x.c).join(' و'),
+      if (hasPrev && spikes.length) add({ key: 'e-spike', cat: 'exp', lvl: 'a', icon: 'fa-chart-column', t: 'مصروفات زادت: ' + spikes.slice(0, 2).map(x => x.c).join(' و'),
         s: 'زيادة ' + fm(spikes.reduce((s, x) => s + x.a - x.b, 0)) + ' ج عن الـ30 يوم اللي قبلها',
         why: ['مقارنة كل بند في آخر 30 يوم بنفس البند في الـ30 يوم اللي قبلها. البنود اللي زادت 50% أو أكتر بمبلغ ملحوظ.'],
         tables: [{ h: ['البند', 'قبل', 'آخر 30 يوم', 'الزيادة'], rows: spikes.map(x => [x.c, fm(x.b), fm(x.a), fm(x.a - x.b)]) }],
@@ -247,7 +250,7 @@ window.KhordaParts.push(() => ({
         tip: 'اصرف المستحقات أو راجع لو فيه راتب متسجل غلط.', acts: [{ label: 'العمال', icon: 'fa-helmet-safety', run: () => { this.aud.show = false; this.go('exp'); } }] });
 
       /* ========== أخطاء التسجيل (نفس تنبيهات المراجعة) ========== */
-      this.revAlertsAll.filter(a => !a.key.startsWith('under:')).forEach(a => add({ key: 'x-' + a.key, cat: 'data', lvl: a.lvl === 'r' ? 'r' : 'a', icon: (a.icon || 'fa-bug'), t: a.t, s: a.s,
+      this.revAlertsAll.filter(a => !a.key.startsWith('under:')).forEach(a => add({ key: 'x-' + a.key, rk: a.fixed ? '' : a.key, cat: 'data', lvl: a.lvl === 'r' ? 'r' : 'a', icon: (a.icon || 'fa-bug'), t: a.t, s: a.s,
         why: [a.s, 'دي ملاحظة على التسجيل نفسه: غالباً رقم أو تاريخ أو مخزن اتكتب غلط، وتصليحها بيظبط الأرصدة والتقارير.'],
         tip: a.act ? 'افتح العملية وصلّحها، والملاحظة هتختفي لوحدها.' : 'راجع العملية وصلّحها.',
         acts: a.act ? [{ label: a.act.label, icon: 'fa-arrow-up-right-from-square', edit: !!a.act.edit, run: () => { this.aud.show = false; a.act.run(); } }] : [] }));
@@ -256,18 +259,35 @@ window.KhordaParts.push(() => ({
       return out.sort((x, y) => rank[x.lvl] - rank[y.lvl]);
     });
   },
+  /* تنبيهات المراجعة اللي المدير خفاها بتتحط في قسم لوحدها ومش بتتعد */
+  get audHidden() { const h = this.reviewHideSet; return this.audAll.filter(f => f.rk && h.has(f.rk)); },
+  get audShown() { const h = this.reviewHideSet; return this.audAll.filter(f => !(f.rk && h.has(f.rk))); },
   get audCounts() {
-    const a = this.audAll, c = { r: 0, a: 0, i: 0, cat: {} };
+    const a = this.audShown, c = { r: 0, a: 0, i: 0, cat: {} };
     a.forEach(f => { c[f.lvl]++; c.cat[f.cat] = (c.cat[f.cat] || 0) + 1; });
     return c;
   },
-  get audList() { return this.aud.cat ? this.audAll.filter(f => f.cat === this.aud.cat) : this.audAll; },
+  get audList() { const c = this.aud.cat; return c === 'hidden' ? this.audHidden : c ? this.audShown.filter(f => f.cat === c) : this.audShown; },
   get audF() { return this.audAll.find(f => f.key === this.aud.open) || null; },
   audActs(f) { return (f.acts || []).filter(a => !a.edit || this.isAdmin); },
   audRun(a) { this.aud.open = ''; a.run(); },
   audRow(t, i) { const fn = t.runs && t.runs[i]; if (fn) { this.aud.open = ''; fn(); } },
+  /* إعادة حساب التكلفة المتوسطة بترتيب التواريخ: الأول يوري اللي هيتغير وبعدين يطبّق بعد التأكيد */
+  async rebuildCostsRun() {
+    if (!this.isAdmin) return;
+    this.loading = true;
+    const res = await this.callApi('rebuildCosts', { dry: true });
+    this.loading = false;
+    if (!res || !res.success) return this.notify((res && res.error) || 'حدث خطأ', 'error');
+    const skip = res.skipped ? ' (' + res.skipped + ' صنف اتقفلت فترته قبل التحديث ده فمتحسبش)' : '';
+    if (!res.rows.length) return this.notify('تكلفة كل الأصناف مظبوطة' + skip);
+    const lines = res.rows.slice(0, 4).map(r => r.name + ' ' + this.fmt(r.from) + ' ← ' + this.fmt(r.to) + (r.lines ? ' (' + r.lines + ' سطر بيع/هالك)' : '')).join('، ') + (res.rows.length > 4 ? ' و' + (res.rows.length - 4) + ' كمان' : '');
+    const diff = this.round(res.rows.reduce((s, r) => s + r.diff, 0));
+    this.confirmAction('هيتعدل ' + res.rows.length + ' صنف: ' + lines + '. تكلفة البضاعة المباعة هتتغير ' + (diff >= 0 ? '+' : '') + this.fmt(diff) + ' ج، والربح عكسها' + skip,
+      () => this.run('rebuildCosts', {}, 'اتعادت حسابات تكلفة ' + res.rows.length + ' صنف'), 'أيوه، أعد الحساب');
+  },
   printAuditor() {
-    const e = s => this.escape(s), list = this.audAll;
+    const e = s => this.escape(s), list = this.audShown;
     const ov = this.audOverview.map(k => `<tr><td>${e(k.l)}</td><td>${this.fmt(k.v)}</td></tr>`).join('');
     const body = list.map(f => `<h3 style="text-align:right">[${e(this.audLvl(f.lvl))}] ${e(f.t)}</h3><p class="muted" style="text-align:right">${e(f.s || '')}</p>`
       + f.why.filter(Boolean).map(w => `<p style="font-size:13px">${e(w)}</p>`).join('')
