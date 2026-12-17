@@ -83,7 +83,7 @@ eq('today buy -> moves filtered',await app(x=>[x.currentTab,x.txFilter,x.filter.
 // مركز التقارير
 await app(x=>x.go('reports'));await W(250);
 eq('reports: period stats here',await p.locator('main .kpi-net:visible').count(),1);
-eq('reports: ready list',await p.locator('.rp-grid button:visible b').allTextContents(),['كشف حساب','رأس المال','توزيع الأرباح','أسعار اليوم','سجل التعديلات','Excel']);
+eq('reports: ready list',await p.locator('.rp-grid button:visible b').allTextContents(),['كشف حساب','رأس المال','توزيع الأرباح','التسعير الذكي','أسعار اليوم','سجل التعديلات','Excel']);
 await p.click('.rp-grid button:has-text("رأس المال")');await W(300);
 eq('capital report opens',await app(x=>x.capReport),true);
 await app(x=>{x.capReport=false;});
@@ -147,7 +147,7 @@ eq('workers tab has no expense list',await app(x=>{x.go('exp');return document.q
 await app(x=>x.go('stock'));await W(200);
 eq('stock: secondary tools hidden on phone',[await p.locator('.toolbar .tbtn.dk:visible').count(),await p.locator('.toolbar .mob').isVisible()],[0,true]);
 await p.click('.toolbar .mob > button');await W(100);
-eq('stock tools menu',await p.locator('.rm-menu:visible button:visible').allTextContents().then(t=>t.map(s=>s.trim())),['لوحة أسعار اليوم','طباعة كشف الجرد','كشف الجرد PDF','Excel']);
+eq('stock tools menu',await p.locator('.rm-menu:visible button:visible').allTextContents().then(t=>t.map(s=>s.trim())),['التسعير الذكي','لوحة أسعار اليوم','طباعة كشف الجرد','كشف الجرد PDF','Excel']);
 await app(x=>{x.rowMenu='';});await W(50);
 await p.locator('main .rm-btn:visible').first().click();await W(100);
 eq('item menu',await p.locator('.rm-menu:visible button:visible').allTextContents().then(t=>t.map(s=>s.trim())),['نقل لمخزن تاني','هالك','جرد الصنف','سجل الأسعار','تعديل الصنف','حذف']);

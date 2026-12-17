@@ -1,0 +1,131 @@
+<!-- ===================== التسعير الذكي (للمدير) ===================== -->
+<div x-show="pricing.show && seeAll" x-cloak class="fixed inset-0 z-[500] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4" @keydown.escape.window="pricing.why ? pricing.why = '' : pricing.show = false">
+  <div class="pr-box bg-white w-full max-w-3xl rounded-t-lg sm:rounded-lg max-h-[96vh] flex flex-col">
+    <div class="pr-top">
+      <div class="flex justify-between items-center">
+        <h3 class="font-black text-lg"><i class="fa-solid fa-wand-magic-sparkles ml-1 text-amber-600"></i> التسعير الذكي</h3>
+        <button @click="pricing.show = false" class="text-slate-400 text-xl" title="إغلاق"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <p class="pr-formula">السعر المقترح = التكلفة المتوسطة<span x-show="pricingCfg.load"> + نصيبها من المصروفات</span> + الهامش</p>
+      <div class="pr-cfg">
+        <label>الهامش
+          <span class="pr-num"><input type="number" min="0" step="1" :value="pricingCfg.margin" @change="pricingSet('margin', $event.target.value)" :disabled="!isAdmin" class="inp inp-sm text-center" aria-label="الهامش المستهدف"><b>%</b></span>
+        </label>
+        <label>المصروفات من آخر
+          <select :value="pricingCfg.days" @change="pricingSet('days', Number($event.target.value))" :disabled="!isAdmin" class="inp inp-sm">
+            <template x-for="d in [30, 90, 180, 365]" :key="d"><option :value="d" :selected="d === pricingCfg.days" x-text="d + ' يوم'"></option></template>
+          </select>
+        </label>
+        <label class="pr-chk"><input type="checkbox" :checked="pricingCfg.load" @change="pricingSet('load', $event.target.checked)" :disabled="!isAdmin" class="w-4 h-4 accent-amber-600">
+          <span>حمّل المصروفات على التكلفة <b class="tabular-nums" x-text="'(+' + fmt(round(pricingLoad.rate * 100, 1)) + '%)'"></b></span>
+        </label>
+      </div>
+      <div class="pr-chips">
+        <button @click="pricing.filter = 'need'" :class="pricing.filter === 'need' ? 'on' : ''">محتاج تعديل <b x-text="pricingCounts.need"></b></button>
+        <button @click="pricing.filter = 'loss'" :class="pricing.filter === 'loss' ? 'on' : ''">بيخسر <b x-text="pricingCounts.loss"></b></button>
+        <button @click="pricing.filter = 'high'" :class="pricing.filter === 'high' ? 'on' : ''">أعلى من المقترح <b x-text="pricingCounts.high"></b></button>
+        <button @click="pricing.filter = 'all'" :class="pricing.filter === 'all' ? 'on' : ''">الكل <b x-text="pricingCounts.all"></b></button>
+        <input type="search" x-model="pricing.q" placeholder="بحث عن صنف" class="inp inp-sm pr-q" aria-label="بحث عن صنف">
+      </div>
+    </div>
+
+    <div class="pr-list custom-scrollbar">
+      <template x-for="r in pricingRows" :key="r.id">
+        <div class="pr-row" :class="'s-' + r.st">
+          <div class="pr-h">
+            <div class="min-w-0">
+              <b class="pr-name" x-text="r.name"></b>
+              <small x-text="'الرصيد ' + fmt(r.stock) + ' ' + r.unit + (r.mix ? ' · خلطة فرز' : '')"></small>
+            </div>
+            <span class="pr-st" x-text="pricingStLabel(r.st)"></span>
+          </div>
+          <div class="pr-nums">
+            <div><small>التكلفة</small><b class="tabular-nums" x-text="r.cost ? fmt(round(r.full, 2)) : '—'"></b><i x-show="r.extra" class="tabular-nums" x-text="fmt(round(r.cost, 2)) + ' + ' + fmt(round(r.extra, 2))"></i></div>
+            <div><small>الحالي</small><b class="tabular-nums" x-text="r.cur ? fmt(r.cur) : '—'"></b><i x-show="r.markup !== null" class="tabular-nums" :class="r.markup < 0 ? 'neg' : ''" x-text="(r.markup >= 0 ? 'ربح ' : 'خسارة ') + fmt(round(Math.abs(r.markup), 1)) + '%'"></i></div>
+            <div><small>المقترح</small>
+              <input type="number" step="any" min="0" :value="pricing.edits[r.id] !== undefined ? pricing.edits[r.id] : (r.sug || '')" @input="pricing.edits[r.id] = $event.target.value" :disabled="!r.cost" :readonly="!isAdmin" class="inp inp-sm text-center tabular-nums pr-in" :aria-label="'السعر الجديد لـ ' + r.name">
+            </div>
+          </div>
+          <div class="pr-acts">
+            <span x-show="r.sold.loss" class="pr-warn" x-text="'اتباع بخسارة ' + r.sold.loss + ' مرة (' + fmt(r.sold.lossAmt) + ' ج)'"></span>
+            <span class="flex-1"></span>
+            <button @click="pricing.why = r.id" class="pr-why" :disabled="!r.cost"><i class="fa-solid fa-circle-question"></i> ليه؟</button>
+            <button x-show="isAdmin" @click="pricingApplyOne(r)" class="pr-ok" :disabled="!r.cost || !(pricingNew(r) > 0) || pricingNew(r) === r.cur"><i class="fa-solid fa-check"></i> طبّق</button>
+          </div>
+        </div>
+      </template>
+      <p x-show="!pricingRows.length" class="text-center text-sm font-bold text-slate-400 py-10" x-text="pricing.filter === 'need' ? 'كل الأسعار عند المستهدف أو أعلى' : 'لا توجد أصناف'"></p>
+    </div>
+
+    <div class="pr-foot">
+      <p x-show="!isAdmin" class="pr-ro"><i class="fa-solid fa-eye ml-1"></i> عرض بس: تطبيق الأسعار وتغيير الهامش للمدير</p>
+      <p x-text="'آخر ' + pricingLoad.days + ' يوم: مصروفات ' + fmt(pricingLoad.opex) + ' ج على بضاعة اتباعت بتكلفة ' + fmt(pricingLoad.cogs) + ' ج'"></p>
+      <button x-show="isAdmin" @click="pricingApplyNeed()" :disabled="!pricingAll.some(r => pricingNeed(r) && pricingNew(r) > r.cur)" class="pr-all"><i class="fa-solid fa-arrow-trend-up ml-1"></i> ارفع كل اللي تحت المستهدف للسعر المقترح</button>
+    </div>
+  </div>
+</div>
+
+<!-- ليه السعر ده؟ -->
+<div x-show="pricing.show && pricingWhy" x-cloak class="fixed inset-0 z-[600] bg-black/50 flex items-end sm:items-center justify-center sm:p-4" @click.self="pricing.why = ''">
+  <div class="pr-whybox bg-white w-full max-w-lg rounded-t-lg sm:rounded-lg p-4 max-h-[92vh] overflow-y-auto custom-scrollbar">
+      <div class="flex justify-between items-center mb-2">
+        <h3 class="font-black text-lg" x-text="'ليه ' + fmt(pw.r.sug) + ' ج لـ ' + pw.r.name + '؟'"></h3>
+        <button @click="pricing.why = ''" class="text-slate-400 text-xl" title="إغلاق"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <div class="pr-step">
+        <p class="pr-sh"><span>1</span> تكلفة الصنف</p>
+        <p x-show="pw.r.src === 'avg'">متوسط مرجح لكل اللي اتشرى ولسه في المخزن (سعر الشراء + النقل لو اتحمّل على البضاعة). بيتحدّث تلقائي مع كل فاتورة شراء.</p>
+        <p x-show="pw.r.src === 'buy'">مفيش متوسط مسجّل، فاتحسب بآخر سعر شراء للصنف.</p>
+        <table x-show="pw.buys.length" class="pr-t">
+          <thead><tr><th>آخر شراء</th><th>من</th><th>الكمية</th><th>التكلفة / وحدة</th></tr></thead>
+          <tbody><template x-for="(b, i) in pw.buys" :key="i"><tr><td x-text="fmtDate(b.date)"></td><td x-text="b.party"></td><td class="tabular-nums" x-text="fmt(b.qty)"></td><td class="tabular-nums" x-text="fmt(b.unit) + (b.extra ? ' (فيها نقل)' : '')"></td></tr></template></tbody>
+        </table>
+        <p x-show="!pw.buys.length" class="text-slate-500">مفيش فواتير شراء للصنف ده؛ التكلفة جاية من رصيد أول المدة أو الفرز.</p>
+        <p class="pr-res">التكلفة المتوسطة الحالية: <b class="tabular-nums" x-text="fmt(round(pw.r.cost, 2)) + ' ج / ' + pw.r.unit"></b>
+          <span x-show="pw.r.buy && Math.abs(pw.r.buy - pw.r.cost) > 0.01" class="text-slate-500" x-text="' (آخر سعر شراء ' + fmt(pw.r.buy) + ')'"></span></p>
+      </div>
+
+      <div class="pr-step">
+        <p class="pr-sh"><span>2</span> نصيبه من المصروفات</p>
+          <div x-show="pw.cfg.load">
+            <p x-text="'في آخر ' + pw.load.days + ' يوم اتصرف ' + fmt(pw.load.opex) + ' ج، واتباعت بضاعة تكلفتها ' + fmt(pw.load.cogs) + ' ج.'"></p>
+            <p class="text-slate-500" x-show="pw.load.parts.length" x-text="pw.load.parts.map(p => p.n + ' ' + fmt(p.v)).join(' · ')"></p>
+            <p x-show="pw.load.rate" x-text="'يعني كل 100 ج بضاعة بتتباع بتشيل ' + fmt(round(pw.load.rate * 100, 1)) + ' ج مصروفات.'"></p>
+            <p x-show="!pw.load.rate" class="text-slate-500">مفيش مبيعات أو مصروفات في الفترة دي، فمحملناش حاجة.</p>
+            <p class="pr-res">التكلفة الكاملة: <b class="tabular-nums" x-text="fmt(round(pw.r.cost, 2)) + ' + ' + fmt(round(pw.r.extra, 2)) + ' = ' + fmt(round(pw.r.full, 2)) + ' ج'"></b></p>
+          </div>
+        <p x-show="!pw.cfg.load" class="text-slate-500">تحميل المصروفات مقفول، فالهامش لازم يغطي المصروفات والربح مع بعض.</p>
+      </div>
+
+      <div class="pr-step">
+        <p class="pr-sh"><span>3</span> الهامش والتقريب</p>
+        <p class="tabular-nums" x-text="fmt(round(pw.r.full, 2)) + ' + ' + fmt(pw.cfg.margin) + '% = ' + fmt(round(pw.r.target, 2)) + ' ← اتقرّب لفوق لـ ' + fmt(pw.r.sug) + ' ج'"></p>
+      </div>
+
+      <div class="pr-step">
+        <p class="pr-sh"><span>4</span> السعر الحالي</p>
+        <p x-show="!pw.r.cur">الصنف مالوش سعر بيع، فالفاتورة بتفتح فاضية والبيّاع بيكتب السعر بنفسه.</p>
+        <p x-show="pw.r.cur" x-text="'سعر البيع المسجّل ' + fmt(pw.r.cur) + ' ج: ' + ({ loss: 'أقل من تكلفة الشراء نفسها، أي بيعة بالسعر ده خسارة.', thin: 'بيغطي تكلفة البضاعة بس مش مغطي المصروفات.', low: 'مغطي التكلفة والمصروفات لكن الهامش أقل من ' + pw.cfg.margin + '%.', high: 'أعلى من المقترح بكتير؛ راجع لو السوق بيسمح.', ok: 'عند المستهدف.' }[pw.r.st] || '')"></p>
+        <p x-show="pw.r.sold.n" class="text-slate-500" x-text="'في آخر ' + pw.load.days + ' يوم اتباع ' + fmt(pw.r.sold.qty) + ' ' + pw.r.unit + ' في ' + pw.r.sold.n + ' سطر، بمتوسط ' + fmt(pw.r.sold.avg) + ' ج'"></p>
+          <table x-show="pw.packs.length" class="pr-t">
+            <thead><tr><th>العبوة</th><th>سعرها</th><th>يعني / وحدة</th></tr></thead>
+            <tbody><template x-for="p in pw.packs" :key="p.name"><tr :class="p.per < pw.r.full ? 'neg' : ''"><td x-text="p.name + ' (' + fmt(p.factor) + ')'"></td><td class="tabular-nums" x-text="fmt(p.price)"></td><td class="tabular-nums" x-text="fmt(p.per)"></td></tr></template></tbody>
+          </table>
+      </div>
+
+      <div x-show="pw.losses.length" class="pr-step pr-lossbox">
+        <p class="pr-sh"><span>!</span> بيعات اتعملت تحت التكلفة</p>
+        <p class="text-slate-600">السعر في الفاتورة بيتملي تلقائي من سعر البيع المسجّل؛ لو السعر ده قديم ومحدّثتوش بعد ما التكلفة زادت، أو البيّاع نزّل السعر بإيده، البيعة بتطلع بخسارة.</p>
+        <table class="pr-t">
+          <thead><tr><th>التاريخ</th><th>العميل</th><th>اتباع بـ</th><th>التكلفة</th><th>الخسارة</th></tr></thead>
+          <tbody><template x-for="(l, i) in pw.losses" :key="i"><tr><td x-text="fmtDate(l.date)"></td><td x-text="l.party + (l.user ? ' · ' + l.user : '')"></td><td class="tabular-nums" x-text="fmt(l.price)"></td><td class="tabular-nums" x-text="fmt(l.cost)"></td><td class="tabular-nums neg" x-text="fmt(l.loss)"></td></tr></template></tbody>
+        </table>
+      </div>
+
+      <div class="flex gap-2 mt-3">
+        <button @click="pricing.why = ''" class="flex-1 py-3 bg-slate-100 rounded-2xl font-black">رجوع</button>
+        <button x-show="isAdmin" @click="pricingApplyOne(pw.r)" :disabled="pw.newPrice === pw.r.cur || !(pw.newPrice > 0)" class="flex-1 py-3 bg-amber-600 text-white rounded-2xl font-black disabled:opacity-40" x-text="'طبّق ' + fmt(pw.newPrice) + ' ج'"></button>
+      </div>
+    </div>
+</div>

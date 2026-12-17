@@ -12,6 +12,7 @@
         <div class="relative mob" @click.outside="rowMenu === 'stk' && (rowMenu = '')">
           <button @click="rowMenu = rowMenu === 'stk' ? '' : 'stk'" class="tbtn" title="أدوات"><i class="fa-solid fa-ellipsis"></i></button>
           <div x-show="rowMenu === 'stk'" x-cloak class="rm-menu rm-down" @click="rowMenu = ''">
+            <button x-show="seeAll" @click="openPricing()"><i class="fa-solid fa-wand-magic-sparkles text-violet-600"></i> التسعير الذكي</button>
             <button x-show="isAdmin" @click="openPriceBoard()"><i class="fa-solid fa-tags text-amber-600"></i> لوحة أسعار اليوم</button>
             <button @click="printStockCount()"><i class="fa-solid fa-print"></i> طباعة كشف الجرد</button>
             <button @click="asPdf(() => printStockCount())"><i class="fa-solid fa-file-pdf text-rose-600"></i> كشف الجرد PDF</button>

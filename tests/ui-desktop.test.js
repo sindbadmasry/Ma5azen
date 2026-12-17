@@ -67,6 +67,8 @@ await p.setViewportSize({width:390,height:844});await p.waitForTimeout(300);
 eq('mobile mode',await app(x=>x.deskW),false);
 eq('no tables on mobile',await p.locator('main table.dtable:visible').count(),0);
 eq('bottom bar visible',await p.locator('nav.bottombar').isVisible(),true);
+// زرار البحث على الموبايل للعامل (المدير والمراقب مكانه «التسعير الذكي»)
+await app(x=>{x.user.role='worker';});await p.waitForTimeout(150);
 await p.locator('header button[title="بحث"]').click();await p.locator('#gsm').fill('سيد');await p.waitForTimeout(200);
 eq('mobile search works',await p.locator('.gs-item:visible').count()>0,true);
 eq('no errors',errs,[]);
