@@ -7,6 +7,7 @@
 
       <!-- تقارير جاهزة: كل تقرير في البرنامج من مكان واحد -->
       <div class="rp-grid">
+        <button x-show="seeAll" @click="openAuditor()" class="rp-aud"><i class="fa-solid fa-user-shield text-violet-600"></i><b>المراجع الذكي</b><small x-text="audCounts.r ? audCounts.r + ' مهم · ' + audShown.length + ' ملاحظة' : (audShown.length ? audShown.length + ' ملاحظة على الشغل' : 'مفيش ملاحظات')"></small><em x-show="audCounts.r" x-text="audCounts.r"></em></button>
         <button @click="partyFilter = 'all'; go('parties')"><i class="fa-solid fa-file-lines text-blue-600"></i><b>كشف حساب</b><small>عميل أو مورد</small></button>
         <button @click="capReport = true"><i class="fa-solid fa-building-columns text-slate-700"></i><b>رأس المال</b><small>الداخل والخارج وفين الفلوس</small></button>
         <button x-show="isAdmin" @click="openDistribute()"><i class="fa-solid fa-hand-holding-dollar text-emerald-600"></i><b>توزيع الأرباح</b><small>على الشركاء</small></button>

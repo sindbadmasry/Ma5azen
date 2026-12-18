@@ -719,3 +719,5 @@ button.st-row:active { background: #f4f7fb; }
 .au-cats .au-hid.on { background: #64748b; border-color: #64748b; color: #fff; }
 .au-hidnote { font-size: 11px; font-weight: 700; color: #64748b; margin-bottom: 8px; }
 .au-dim .au-f { opacity: .75; }
+.rp-grid .rp-aud { position: relative; border-color: #ddd6fe; background: #faf8ff; }
+.rp-grid .rp-aud em { position: absolute; top: 8px; left: 8px; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: #dc2626; color: #fff; font-size: 11px; font-weight: 800; font-style: normal; line-height: 20px; text-align: center; }

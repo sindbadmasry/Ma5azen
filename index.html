@@ -96,8 +96,7 @@
           <p x-show="!gResults.length" class="gs-empty">لا توجد نتائج</p>
         </div>
       </div>
-      <button x-show="seeAll" @click="openAuditor()" class="tb-price tb-aud" title="المراجع الذكي"><i class="fa-solid fa-user-shield"></i><span>المراجع الذكي</span><em x-show="seeAll && audCounts.r" x-text="audCounts.r"></em></button>
-      <button x-show="!seeAll" @click="gMobile = !gMobile; gOpen = true; $nextTick(() => { const el = document.getElementById('gsm'); if (el) el.focus(); })" class="tb-btn md:hidden" title="بحث"><i class="fa-solid fa-magnifying-glass"></i></button>
+      <button @click="gMobile = !gMobile; gOpen = true; $nextTick(() => { const el = document.getElementById('gsm'); if (el) el.focus(); })" class="tb-btn md:hidden" title="بحث"><i class="fa-solid fa-magnifying-glass"></i></button>
       <button x-show="canWrite" @click="plusOpen = true" class="btn-add lg-only"><i class="fa-solid fa-plus"></i><span>تسجيل جديد</span></button>
       <button @click="fetchData(true)" class="tb-btn" title="تحديث"><i class="fa-solid fa-rotate" :class="loading ? 'animate-spin' : ''"></i></button>
       <button @click="go('settings')" :class="currentTab === 'settings' ? 'on' : ''" class="tb-btn" title="الإعدادات"><i class="fa-solid fa-gear"></i></button>
