@@ -179,7 +179,7 @@
 <div x-show="moveModal.show" x-cloak class="page-modal fixed inset-0 z-[500] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4">
   <div class="bg-white w-full max-w-lg rounded-t-lg sm:rounded-lg p-6 max-h-[92vh] overflow-y-auto custom-scrollbar">
     <div class="pm-head flex justify-between items-center mb-4">
-      <h3 class="font-black text-xl" x-text="(moveForm.ID ? 'تعديل: ' : '') + (moveForm.Type === 'نقل' ? 'نقل بين المخازن' : (moveForm.Type === 'هالك' ? 'تسجيل هالك' : 'جرد وتسوية رصيد'))"></h3>
+      <h3 class="font-black text-xl" x-text="(moveForm.ID ? 'تعديل: ' : '') + (moveForm.Type === 'نقل' ? 'نقل بين المخازن' : (moveForm.Type === 'هالك' ? 'تسجيل هالك' : moveForm.Type === 'إضافة' ? 'إضافة مخزون' : 'جرد وتسوية رصيد'))"></h3>
       <button @click="moveModal.show = false" class="text-slate-400 text-xl"><i class="fa-solid fa-xmark"></i></button>
     </div>
     <div class="pm-body space-y-3">
@@ -187,6 +187,7 @@
         <button @click="moveForm.Type = 'نقل'" :class="moveForm.Type === 'نقل' ? 'bg-violet-600 text-white' : 'bg-slate-100'" class="flex-1 p-2 rounded-xl font-black text-sm">نقل</button>
         <button @click="moveForm.Type = 'هالك'" :class="moveForm.Type === 'هالك' ? 'bg-rose-600 text-white' : 'bg-slate-100'" class="flex-1 p-2 rounded-xl font-black text-sm">هالك</button>
         <button x-show="isAdmin" @click="moveForm.Type = 'جرد'; moveForm.Pack_Name = ''" :class="moveForm.Type === 'جرد' ? 'bg-slate-800 text-white' : 'bg-slate-100'" class="flex-1 p-2 rounded-xl font-black text-sm">جرد</button>
+        <button x-show="isAdmin" @click="moveForm.Type = 'إضافة'" :class="moveForm.Type === 'إضافة' ? 'bg-emerald-600 text-white' : 'bg-slate-100'" class="flex-1 p-2 rounded-xl font-black text-sm">إضافة</button>
       </div>
       <div>
         <label class="lbl">الصنف</label>
@@ -251,8 +252,15 @@
       <template x-if="moveForm.Type === 'هالك'">
         <div><label class="lbl" x-text="'كمية الهالك (' + moveUnitName + ')'"></label><input type="number" step="any" x-model="moveForm.Waste_Qty" class="inp"></div>
       </template>
+      <template x-if="moveForm.Type === 'إضافة'">
+        <div class="space-y-2">
+          <div><label class="lbl" x-text="'الكمية المضافة (' + moveUnitName + ')'"></label><input type="number" step="any" x-model="moveForm.Qty_Received" class="inp mv-add-qty"></div>
+          <p class="p-3 bg-emerald-50 rounded-xl text-[11px] font-bold text-emerald-800 leading-relaxed">بتزوّد الرصيد من غير مورد ولا فاتورة، بالتكلفة المتوسطة (المتوسط مش بيتغير). الكمية دي بتتخصم من الهالك: صافي الهالك = الهالك − الإضافات، وفي الجرد بتبان كزيادة اتحسبت.<span x-show="isAdmin && moveMat" x-text="' قيمتها ' + fmt(round(num(moveForm.Qty_Received) * moveFactor * matAvg(moveForm.Material_ID))) + ' ج.'"></span></p>
+        </div>
+      </template>
       <template x-if="moveForm.Type === 'جرد'">
         <div class="space-y-2">
+          <p x-show="moveAdds > 0" class="p-2 bg-emerald-50 rounded-xl text-[11px] font-black text-emerald-800 mv-adds" x-text="'اتضاف ' + fmt(moveAdds) + ' ' + unitOf(moveForm.Material_ID) + ' من غير توريد من آخر جرد — داخلين في الدفتري وبيتخصموا من العجز'"></p>
           <div><label class="lbl" x-text="'الرصيد الفعلي بعد الوزن (' + unitOf(moveForm.Material_ID) + ')'"></label><input type="number" step="any" x-model="moveForm.Actual_Qty" class="inp"></div>
           <p x-show="moveForm.Actual_Qty !== ''" class="p-3 rounded-xl text-xs font-black" :class="moveAvailable - num(moveForm.Actual_Qty) > 0 ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'"
              x-text="(moveAvailable - num(moveForm.Actual_Qty) > 0 ? 'عجز: ' : 'زيادة: ') + fmt(Math.abs(moveAvailable - num(moveForm.Actual_Qty)))"></p>
@@ -262,7 +270,7 @@
         <div><label class="lbl">التاريخ</label><input type="date" x-model="moveForm.Date" :class="dateCls(moveForm.Date)" class="inp"><small x-show="moveForm.Date && moveForm.Date !== today()" class="date-note" x-text="relDay(moveForm.Date) + ' — ' + dayLabel(moveForm.Date)"></small></div>
         <div><label class="lbl" x-text="moveForm.Type === 'نقل' ? 'ملاحظات (رقم العربية...)' : 'السبب'"></label><input type="text" x-model="moveForm.Notes" class="inp"></div>
       </div>
-      <button @click="saveMove()" class="w-full py-4 text-white rounded-2xl font-black text-lg" :class="moveForm.Type === 'نقل' ? 'bg-violet-600' : (moveForm.Type === 'هالك' ? 'bg-rose-600' : 'bg-slate-800')" x-text="moveForm.ID ? 'حفظ التعديل' : 'حفظ'"></button>
+      <button @click="saveMove()" class="w-full py-4 text-white rounded-2xl font-black text-lg" :class="moveForm.Type === 'نقل' ? 'bg-violet-600' : (moveForm.Type === 'هالك' ? 'bg-rose-600' : moveForm.Type === 'إضافة' ? 'bg-emerald-600' : 'bg-slate-800')" x-text="moveForm.ID ? 'حفظ التعديل' : 'حفظ'"></button>
     </div>
   </div>
 </div>

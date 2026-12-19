@@ -25,6 +25,10 @@ await app(x=>x.go('parties'));await p.waitForTimeout(200);
 await p.locator('.bg-white:has-text("مصنع") .jrd-chip').first().click();await p.waitForTimeout(300);
 eq('jard open',await app(x=>[x.jrd.show,x.jrd.name]),[true,'مصنع']);
 const J=()=>app(x=>{const j=x.jard;return {mats:j.mats.map(m=>[m.type,m.name,m.qty,x.round(m.avg),m.total,m.min,m.max]),total:j.total,count:j.count,open:j.open,end:j.end,recv:j.recv,invRecv:j.invRecv,invPaid:j.invPaid};});
+// افتراضي بالطن
+eq('ton default',await app(x=>[x.jrd.unit,x.jard.mats.map(m=>[m.name,m.qty,m.unit,x.round(m.avg),m.min,m.max]),x.jard.sellQty]),['طن',[['نحاس',0.02,'طن',100000,100000,100000],['نحاس',0.015,'طن',123333.33,120000,130000],['حديد',0.1,'طن',12000,12000,12000]],0.115]);
+eq('ton ui',await p.evaluate(()=>[...document.querySelectorAll('.jr-tbl tbody td.n')].filter(e=>e.offsetParent).slice(0,2).map(e=>e.textContent)),['0.02 طن','100,000']);
+await p.click('.jr-u-kg');await p.waitForTimeout(150);
 eq('jard all',await J(),{mats:[['شراء','نحاس',20,100,2000,100,100],['بيع','نحاس',15,123.33,1850,120,130],['بيع','حديد',100,12,1200,12,12]],total:5050,count:4,open:1000,end:900,recv:500,invRecv:650,invPaid:0});
 eq('jard state ui',await p.evaluate(()=>[document.querySelector('.jr-state').textContent,document.querySelector('.jr-end').textContent,document.querySelector('.jr-total').textContent]),['مدين (عليه)','900 ج','5,050']);
 if(SHOTS)await p.screenshot({path:SHOTS+'/jard.png'});
@@ -37,6 +41,30 @@ await app(x=>{x.jrd.name='مصنع';x.jrd.det=true;});await p.waitForTimeout(150
 eq('detail lines',await p.evaluate(()=>[...document.querySelectorAll('.jr-box .jr-ln')].filter(e=>e.offsetParent).length),4);
 eq('wa text',await app(x=>{let t='';const o=x.waOpen;x.waOpen=(ph,s)=>{t=s;};x.waJard();x.waOpen=o;return [t.includes('بيع نحاس: 15 كجم × 123.33 = 1,850 ج'),t.includes('الرصيد آخر المدة: مدين (عليه) 900 ج')];}),[true,true]);
 await app(x=>{x.jrd.show=false;});
+
+// ===== إضافة مخزون من غير توريد =====
+await app(x=>x.go('stock'));await p.waitForTimeout(200);
+const fe=await app(x=>x.materials.find(m=>m.Name==='حديد').ID);
+eq('stock before',await app((x,id)=>[x.stockIn(id,'WH-MAIN'),x.matAvg(id)],fe),[100,10]);
+await p.locator('.bg-white.border-2:has-text("حديد") .rm-btn').first().click();await p.waitForTimeout(150);
+await p.locator('.rm-menu:visible button:has-text("إضافة مخزون")').click();await p.waitForTimeout(200);
+eq('add modal',await app(x=>[x.moveModal.show,x.moveForm.Type]),[true,'إضافة']);
+await p.fill('.mv-add-qty','30');
+await app(async x=>{await x.saveMove();});await p.waitForTimeout(400);
+eq('after add',await app((x,id)=>{const m=x.data.StockMoves.find(m=>m.Type==='إضافة');return [x.stockIn(id,'WH-MAIN'),x.matAvg(id),Number(m.Qty_Received),Number(m.Waste_Qty),Number(m.Cost_Value)];},fe),[130,10,30,-30,-300]);
+await app(async (x,id)=>{await x.callApi('saveStockMove',{Type:'هالك',Material_ID:id,From_Warehouse:'WH-MAIN',Waste_Qty:50});await x.fetchData();},fe);
+eq('net waste',await app(x=>x.profitStats('','','').wasteLoss),200);
+await app((x,id)=>x.openMoveModal('جرد',x.materialById(id)),fe);await p.waitForTimeout(200);
+eq('count shows adds',await p.evaluate(()=>document.querySelector('.mv-adds').textContent),'اتضاف 30 كجم من غير توريد من آخر جرد — داخلين في الدفتري وبيتخصموا من العجز');
+await app(async x=>{x.moveForm.Actual_Qty=70;await x.saveMove();});await p.waitForTimeout(400);
+eq('after count',await app((x,id)=>[x.stockIn(id,'WH-MAIN'),x.profitStats('','','').wasteLoss],fe),[70,300]);
+await app((x,id)=>x.openMoveModal('جرد',x.materialById(id)),fe);await p.waitForTimeout(150);
+eq('adds reset after count',await app(x=>x.moveAdds),0);
+await app(x=>{x.moveModal.show=false;});
+eq('moves list label',await app(x=>x.revMoveText(x.data.StockMoves.find(m=>m.Type==='إضافة')).replace(/<[^>]+>/g,'')),'إضافة مخزون 30 كجم حديد في المخزن الرئيسي');
+const addId=await app(x=>x.data.StockMoves.find(m=>m.Type==='إضافة').ID);
+await app(async (x,id)=>{await x.callApi('deleteStockMove',{id});await x.fetchData();},addId);
+eq('delete reverses',await app((x,id)=>x.stockIn(id,'WH-MAIN'),fe),40);
 
 // ===== بداية الشهر =====
 eq('default month',await app(x=>[x.payStart,x.payRange('2026-12'),x.payRange('2026-02')]),[1,['2026-12-01','2026-12-31'],['2026-02-01','2026-02-28']]);
@@ -94,6 +122,8 @@ await app(x=>{x.user.role='viewer';x.openWorkerMonth(x.workerById(x.workers[0].I
 eq('viewer: no start select / pay',await p.evaluate(()=>[!!document.querySelector('.wm-start-sel').offsetParent,!!document.querySelector('.wm-pay').offsetParent]),[false,false]);
 await app(x=>{x.wm.show=false;x.user.role='worker';x.data.limited=true;x.go('parties');});await p.waitForTimeout(200);
 eq('worker: no jard',await p.locator('.jrd-chip:visible').count(),0);
+await app(x=>x.go('stock'));await p.waitForTimeout(150);
+eq('worker: no add stock',await p.locator('.rm-menu button:has-text("إضافة مخزون"):visible').count(),0);
 await app(x=>x.openJard('مصنع'));eq('worker cannot open',await app(x=>x.jrd.show),false);
 eq('no errors',errs,[]);
 console.log(ok+' ok, '+fail+' failed');

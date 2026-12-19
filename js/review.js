@@ -126,6 +126,7 @@ window.KhordaParts.push(() => ({
       const e = s => this.escape(s), q = (v) => '<b>' + e(this.revQty(m.Material_ID, v)) + '</b>';
       if (m.Type === 'نقل') return 'نقل ' + q(m.Qty_Sent) + ' من ' + e(this.whName(m.From_Warehouse)) + ' ← ' + e(this.whName(m.To_Warehouse)) + (this.num(m.Waste_Qty) > 0 ? ' — هالك ' + e(this.qtyNice(this.materialById(m.Material_ID), this.num(m.Waste_Qty))) : '');
       if (m.Type === 'هالك') return 'هالك ' + q(m.Waste_Qty) + ' في ' + e(this.whName(m.From_Warehouse));
+      if (m.Type === 'إضافة') return 'إضافة مخزون ' + q(m.Qty_Received) + ' في ' + e(this.whName(m.From_Warehouse));
       return 'جرد ' + e(m.Material_Name) + ' في ' + e(this.whName(m.From_Warehouse)) + ': الفعلي ' + q(m.Qty_Received);
     },
     revText(sheet, r) {

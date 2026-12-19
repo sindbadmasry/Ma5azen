@@ -1,14 +1,15 @@
 /* جرد حساب العميل/المورد (الأصناف والكميات والمبالغ في فترة + الرصيد مدين/دائن)
    وحساب شهر العامل (الأجر + الحوافز − الخصومات − السلف − المصروف = الباقي له)، وبداية شهر الرواتب */
+const r3 = v => Math.round(v * 1000) / 1000;
 window.KhordaParts.push(() => ({
-  jrd: { show: false, name: '', from: '', to: '', preset: 'all', det: false },
+  jrd: { show: false, name: '', from: '', to: '', preset: 'all', det: false, unit: 'طن' },
   wm: { show: false, id: '', period: '' },
 
   /* ===================== جرد العميل / المورد ===================== */
   openJard(name) {
     if (this.limited) return;
     this.rowMenu = '';
-    this.jrd = { show: true, name, from: '', to: this.today(), preset: 'all', det: false };
+    this.jrd = { show: true, name, from: '', to: this.today(), preset: 'all', det: false, unit: 'طن' };
   },
   jardPreset(k) {
     const t = this.today(), d = new Date(t + 'T12:00:00');
@@ -20,6 +21,16 @@ window.KhordaParts.push(() => ({
     } else if (k === 'year') from = t.slice(0, 4) + '-01-01';
     Object.assign(this.jrd, { preset: k, from, to });
   },
+  /* وحدة الجرد: الكيلو والطن بيتحولوا لبعض، وباقي الوحدات زي ما هي */
+  jardConv(unit) {
+    const u = String(unit || '').trim(), kg = ['كجم', 'كيلو', 'كيلوجرام', 'كغ', 'kg'].includes(u), ton = u === 'طن';
+    if (kg) return this.jrd.unit === 'طن' ? { f: 0.001, u: 'طن' } : { f: 1, u: 'كجم' };
+    if (ton) return this.jrd.unit === 'كجم' ? { f: 1000, u: 'كجم' } : { f: 1, u: 'طن' };
+    return { f: 1, u };
+  },
+  /* الكمية بـ3 أرقام عشرية (الطن) */
+  qfmt(v) { return this.num(v).toLocaleString('en-US', { maximumFractionDigits: 3 }); },
+  jardLine(t) { const c = this.jardConv(this.unitOf(t.Material_ID)); return { qty: r3(this.num(t.Qty) * c.f), price: this.round(this.num(t.Unit_Price) / c.f), unit: c.u }; },
   get jard() {
     const { name, from, to } = this.jrd;
     if (!this.jrd.show || !name) return { mats: [], lines: [], open: 0, end: 0, buy: 0, sell: 0, buyQty: 0, sellQty: 0, recv: 0, paid: 0, other: 0, total: 0, count: 0 };
@@ -34,7 +45,7 @@ window.KhordaParts.push(() => ({
       m.qty += q; m.total += this.num(t.Total); m.n++;
       if (q) { m.min = Math.min(m.min, p); m.max = Math.max(m.max, p); }
     });
-    const mats = Object.values(map).map(m => ({ ...m, qty: this.round(m.qty), total: this.round(m.total), avg: m.qty ? m.total / m.qty : 0, min: m.min === Infinity ? 0 : m.min }))
+    const mats = Object.values(map).map(m => { const c = this.jardConv(m.unit); return { ...m, unit: c.u, qty: r3(m.qty * c.f), total: this.round(m.total), avg: m.qty ? m.total / (m.qty * c.f) : 0, min: m.min === Infinity ? 0 : this.round(m.min / c.f), max: this.round(m.max / c.f) }; })
       .sort((a, b) => (a.type === b.type ? 0 : a.type === 'شراء' ? -1 : 1) || b.total - a.total);
     const sum = (type, f) => mats.filter(m => m.type === type).reduce((s, m) => s + m[f], 0);
     // الرصيد: كل اللي قبل «من» (والافتتاحي) = رصيد أول المدة، واللي جوه الفترة بيتجمع
@@ -51,7 +62,7 @@ window.KhordaParts.push(() => ({
     });
     const buy = this.round(sum('شراء', 'total')), sell = this.round(sum('بيع', 'total'));
     return {
-      mats, lines, buy, sell, buyQty: this.round(sum('شراء', 'qty')), sellQty: this.round(sum('بيع', 'qty')),
+      mats, lines, buy, sell, buyQty: r3(sum('شراء', 'qty')), sellQty: r3(sum('بيع', 'qty')),
       // المدفوع/المقبوض كاش على الفواتير نفسها
       invPaid: this.round(invA - sell), invRecv: this.round(invB - buy),
       recv: this.round(recv), paid: this.round(paid), other: this.round(other),
@@ -66,10 +77,10 @@ window.KhordaParts.push(() => ({
   },
   printJard() {
     const e = s => this.escape(s), j = this.jard, n = this.jrd.name;
-    const mats = j.mats.map(m => `<tr><td>${e(m.name)}</td><td>${e(m.type)}</td><td>${this.fmt(m.qty)} ${e(m.unit)}</td><td>${this.fmt(this.round(m.avg))}</td><td>${this.fmt(m.total)}</td></tr>`).join('');
-    const det = this.jrd.det ? `<h3>التفاصيل</h3><table><tr><th>التاريخ</th><th>النوع</th><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr>${j.lines.map(t => `<tr><td>${e(this.fmtDate(t.Date))}</td><td>${e(t.Type)}</td><td>${e(t.Material_Name)}</td><td>${this.fmt(t.Qty)}</td><td>${this.fmt(t.Unit_Price)}</td><td>${this.fmt(t.Total)}</td></tr>`).join('')}</table>` : '';
+    const mats = j.mats.map(m => `<tr><td>${e(m.name)}</td><td>${e(m.type)}</td><td>${this.qfmt(m.qty)} ${e(m.unit)}</td><td>${this.fmt(this.round(m.avg))}</td><td>${this.fmt(m.total)}</td></tr>`).join('');
+    const det = this.jrd.det ? `<h3>التفاصيل</h3><table><tr><th>التاريخ</th><th>النوع</th><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr>${j.lines.map(t => `<tr><td>${e(this.fmtDate(t.Date))}</td><td>${e(t.Type)}</td><td>${e(t.Material_Name)}</td><td>${this.qfmt(this.jardLine(t).qty)} ${e(this.jardLine(t).unit)}</td><td>${this.fmt(this.jardLine(t).price)}</td><td>${this.fmt(t.Total)}</td></tr>`).join('')}</table>` : '';
     const row = (k, v) => `<tr><td>${e(k)}</td><td>${v}</td></tr>`;
-    const body = `${this.printHeader()}<h3>جرد حساب: ${e(n)}</h3><p class="muted">${e(this.jardRange)}</p>
+    const body = `${this.printHeader()}<h3>جرد حساب: ${e(n)}</h3><p class="muted">${e(this.jardRange)} · الكميات بالـ${e(this.jrd.unit)}</p>
       <table><tr><th>الصنف</th><th>النوع</th><th>الكمية</th><th>متوسط السعر</th><th>الإجمالي</th></tr>${mats || '<tr><td colspan="5">مفيش تعاملات في الفترة</td></tr>'}</table>${det}
       <h3>الخلاصة</h3><table>
       ${row('رصيد أول المدة', e(this.balanceText(j.open)))}
@@ -83,7 +94,7 @@ window.KhordaParts.push(() => ({
   waJard() {
     const j = this.jard, n = this.jrd.name;
     const text = [this.shopName, 'جرد حساب: ' + n, this.jardRange, '',
-      ...j.mats.map(m => m.type + ' ' + m.name + ': ' + this.fmt(m.qty) + ' ' + m.unit + ' × ' + this.fmt(this.round(m.avg)) + ' = ' + this.fmt(m.total) + ' ج'), '',
+      ...j.mats.map(m => m.type + ' ' + m.name + ': ' + this.qfmt(m.qty) + ' ' + m.unit + ' × ' + this.fmt(this.round(m.avg)) + ' = ' + this.fmt(m.total) + ' ج'), '',
       'إجمالي التعاملات: ' + this.fmt(j.total) + ' ج',
       'رصيد أول المدة: ' + this.balanceText(j.open),
       'الرصيد آخر المدة: ' + this.jardState(j.end) + (Math.abs(j.end) >= 0.01 ? ' ' + this.fmt(Math.abs(j.end)) + ' ج' : '')].join('\n');

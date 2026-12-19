@@ -2,12 +2,12 @@ const COMPANIES_KEY = 'khorda_companies', CURRENT_KEY = 'khorda_current';
 // رابط التطبيق على الويب (للدعوات وفحص التحديثات): من الإعدادات، أو الموقع المفتوح منه الآن، أو GitHub Pages
 const APP_URL = (window.KHORDA_CONFIG && KHORDA_CONFIG.appUrl) ||
   (location.protocol === 'https:' && !/^(localhost|127\.)/.test(location.hostname) ? location.origin + location.pathname.replace(/[^/]*$/, '') : 'https://sindbadmasry.github.io/Ma5azen/');
-const APP_VERSION = '6.22.0';
+const APP_VERSION = '6.23.0';
 const SESSION_KEY = 'scrap_session';
 const XLSX_URL = 'vendor/xlsx.full.min.js';
 const SHEET_LABELS = {
   Warehouses: 'المخازن', Cashboxes: 'الخزائن', Materials: 'الأصناف', Stock: 'أرصدة المخازن', Transactions: 'البيع والشراء',
-  StockMoves: 'النقل والهالك والجرد', Payments: 'السندات', Expenses: 'المصروفات', Advances: 'السلف والعهد', CashTransfers: 'تحويلات الخزائن', PartyTransfers: 'تحويلات بين الحسابات',
+  StockMoves: 'النقل والهالك والجرد والإضافة', Payments: 'السندات', Expenses: 'المصروفات', Advances: 'السلف والعهد', CashTransfers: 'تحويلات الخزائن', PartyTransfers: 'تحويلات بين الحسابات',
   Workers: 'العمال', WorkerTx: 'حركات العمال والرواتب', Attendance: 'الحضور', Parties: 'العملاء والموردين', Sorts: 'الفرز (قديم)', Extracts: 'الاستخلاص', Settlements: 'تصفيات الفرز', CashCounts: 'جرد الخزن', WriteOffs: 'الشطب والخصومات', Assets: 'الأصول الثابتة', AssetTx: 'شراء وبيع الأصول', Partners: 'الشركاء والمُقرضين', PartnerTx: 'حركات الشركاء والقروض', Prices: 'سجل الأسعار', Periods: 'الفترات المقفلة', AuditLog: 'سجل التعديلات', Users: 'المستخدمين', Settings: 'الإعدادات'
 };
 const EMPTY_DATA = () => ({ Warehouses: [], Cashboxes: [], Materials: [], Stock: [], Transactions: [], StockMoves: [], Payments: [], Expenses: [], Advances: [], CashTransfers: [], PartyTransfers: [], Workers: [], WorkerTx: [], Attendance: [], Parties: [], Sorts: [], Extracts: [], Settlements: [], CashCounts: [], WriteOffs: [], Assets: [], AssetTx: [], Partners: [], PartnerTx: [], Prices: [], Periods: [], Settings: [], Users: [] });

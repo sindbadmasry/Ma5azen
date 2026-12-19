@@ -16,6 +16,10 @@
           <button @click="jardPreset(o.k)" :class="jrd.preset === o.k ? 'on' : ''" x-text="o.n"></button>
         </template>
       </div>
+      <div class="jr-unit"><span>وحدة الجرد:</span>
+        <button @click="jrd.unit = 'طن'" :class="jrd.unit === 'طن' ? 'on' : ''" class="jr-u-ton">طن</button>
+        <button @click="jrd.unit = 'كجم'" :class="jrd.unit === 'كجم' ? 'on' : ''" class="jr-u-kg">كجم</button>
+      </div>
       <div class="grid grid-cols-2 gap-2">
         <div><label class="lbl">من</label><input type="date" x-model="jrd.from" @change="jrd.preset = ''" class="inp inp-sm jr-from"></div>
         <div><label class="lbl">إلى</label><input type="date" x-model="jrd.to" @change="jrd.preset = ''" class="inp inp-sm jr-to"></div>
@@ -27,12 +31,12 @@
         <div :class="jard.end > 0.009 ? 'dr' : jard.end < -0.009 ? 'cr' : ''"><small>الحالة آخر المدة</small><b class="jr-state" x-text="jardState(jard.end)"></b><em class="jr-end" x-text="Math.abs(jard.end) >= 0.01 ? fmt(Math.abs(jard.end)) + ' ج' : '—'"></em></div>
       </div>
       <table class="jr-tbl">
-        <thead><tr><th class="text-right">الصنف</th><th>الكمية</th><th>متوسط السعر</th><th>الإجمالي</th></tr></thead>
+        <thead><tr><th class="text-right">الصنف</th><th>الكمية</th><th x-text="'متوسط سعر ال' + jrd.unit"></th><th>الإجمالي</th></tr></thead>
         <tbody>
           <template x-for="m in jard.mats" :key="m.type + m.id">
             <tr>
               <td><span class="jr-t" :class="m.type === 'بيع' ? 's' : 'b'" x-text="m.type === 'بيع' ? 'بعنا' : 'اشترينا'"></span> <b x-text="m.name"></b><small x-show="m.n > 1 && m.max - m.min > 0.001" x-text="'من ' + fmt(m.min) + ' لـ ' + fmt(m.max)"></small></td>
-              <td class="n" x-text="fmt(m.qty) + ' ' + m.unit"></td>
+              <td class="n" x-text="qfmt(m.qty) + ' ' + m.unit"></td>
               <td class="n" x-text="fmt(round(m.avg))"></td>
               <td class="n font-black" x-text="fmt(m.total)"></td>
             </tr>
@@ -42,8 +46,8 @@
       </table>
       <div class="jr-lines">
         <p><span>رصيد أول المدة</span><b x-text="balanceText(jard.open)"></b></p>
-        <p x-show="jard.buy"><span x-text="'اشترينا منه (' + fmt(jard.buyQty) + ')'"></span><b x-text="fmt(jard.buy)"></b></p>
-        <p x-show="jard.sell"><span x-text="'بعنا له (' + fmt(jard.sellQty) + ')'"></span><b x-text="fmt(jard.sell)"></b></p>
+        <p x-show="jard.buy"><span x-text="'اشترينا منه (' + qfmt(jard.buyQty) + ' ' + jrd.unit + ')'"></span><b x-text="fmt(jard.buy)"></b></p>
+        <p x-show="jard.sell"><span x-text="'بعنا له (' + qfmt(jard.sellQty) + ' ' + jrd.unit + ')'"></span><b x-text="fmt(jard.sell)"></b></p>
         <p x-show="jard.invPaid"><span>اتصرف له كاش على الفواتير</span><b x-text="fmt(jard.invPaid)"></b></p>
         <p x-show="jard.invRecv"><span>اتقبض منه كاش على الفواتير</span><b x-text="fmt(jard.invRecv)"></b></p>
         <p x-show="jard.recv"><span>قبضنا منه (سندات)</span><b x-text="fmt(jard.recv)"></b></p>
@@ -54,7 +58,7 @@
       <label class="flex items-center gap-2 text-xs font-black"><input type="checkbox" x-model="jrd.det" class="w-4 h-4 accent-amber-600"> اعرض كل سطر</label>
       <div x-show="jrd.det" class="space-y-1">
         <template x-for="t in (jrd.det ? jard.lines : [])" :key="t.ID">
-          <div class="jr-ln"><span x-text="fmtDate(t.Date)"></span><span x-text="t.Type + ' ' + t.Material_Name"></span><span class="n" x-text="fmt(t.Qty) + ' × ' + fmt(t.Unit_Price)"></span><b class="n" x-text="fmt(t.Total)"></b></div>
+          <div class="jr-ln"><span x-text="fmtDate(t.Date)"></span><span x-text="t.Type + ' ' + t.Material_Name"></span><span class="n" x-text="qfmt(jardLine(t).qty) + ' ' + jardLine(t).unit + ' × ' + fmt(jardLine(t).price)"></span><b class="n" x-text="fmt(t.Total)"></b></div>
         </template>
       </div>
       <button @click="jrd.show = false; openLedger('party', jrd.name)" class="w-full py-2 bg-slate-100 rounded-xl text-xs font-black"><i class="fa-solid fa-file-lines ml-1"></i> كشف الحساب بالتفصيل</button>

@@ -203,11 +203,11 @@
             <tbody>
               <template x-for="m in sorted('mv', filteredMoves, moveCols)" :key="m.ID">
                 <tr>
-                  <td><span class="badge" :class="m.Type === 'نقل' ? 'bg-violet-100 text-violet-700' : (m.Type === 'جرد' ? 'bg-slate-100 text-slate-700' : 'bg-rose-100 text-rose-700')" x-text="m.Type"></span> <span x-show="m.Edited_By" class="edited">معدّل</span></td>
+                  <td><span class="badge" :class="m.Type === 'نقل' ? 'bg-violet-100 text-violet-700' : (m.Type === 'جرد' ? 'bg-slate-100 text-slate-700' : m.Type === 'إضافة' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700')" x-text="m.Type"></span> <span x-show="m.Edited_By" class="edited">معدّل</span></td>
                   <td class="whitespace-nowrap" x-text="fmtDate(m.Date, true)"></td>
                   <td class="font-black" x-text="m.Material_Name"></td>
                   <td class="text-xs" x-text="m.Type === 'نقل' ? whName(m.From_Warehouse) + ' ← ' + whName(m.To_Warehouse) : whName(m.From_Warehouse)"></td>
-                  <td class="n text-xs" x-text="m.Type === 'نقل' ? moveQtyText(m, m.Qty_Sent) + ' ← ' + moveQtyText(m, m.Qty_Received) : (m.Type === 'جرد' ? fmt(m.Qty_Sent) + ' ← ' + fmt(m.Qty_Received) : moveQtyText(m, m.Waste_Qty))"></td>
+                  <td class="n text-xs" x-text="m.Type === 'نقل' ? moveQtyText(m, m.Qty_Sent) + ' ← ' + moveQtyText(m, m.Qty_Received) : (m.Type === 'جرد' ? fmt(m.Qty_Sent) + ' ← ' + fmt(m.Qty_Received) : m.Type === 'إضافة' ? '+' + moveQtyText(m, m.Qty_Received) : moveQtyText(m, m.Waste_Qty))"></td>
                   <td class="n" :class="num(m.Waste_Qty) > 0 ? 'text-rose-600' : (num(m.Waste_Qty) < 0 ? 'text-emerald-600' : 'text-slate-400')" x-text="num(m.Waste_Qty) ? (num(m.Waste_Qty) > 0 ? '' : '+') + fmt(Math.abs(m.Waste_Qty)) : '—'"></td>
                   <td x-show="seeAll" class="n" x-text="num(m.Cost_Value) ? fmt(m.Cost_Value) : '—'"></td>
                   <td class="text-xs text-slate-500" x-text="m.User"></td>
@@ -231,14 +231,14 @@
             <div class="bg-white p-4 rounded-2xl shadow-sm" :class="m.Type === 'نقل' ? 'tx-move' : 'tx-waste'">
               <div class="flex justify-between items-start">
                 <div>
-                  <p class="font-black"><span class="text-[10px] px-2 py-0.5 rounded-full ml-1" :class="m.Type === 'نقل' ? 'bg-violet-100 text-violet-700' : 'bg-rose-100 text-rose-700'" x-text="m.Type"></span><span x-text="m.Material_Name"></span> <span x-show="m.Edited_By" class="edited">معدّل</span></p>
+                  <p class="font-black"><span class="text-[10px] px-2 py-0.5 rounded-full ml-1" :class="m.Type === 'نقل' ? 'bg-violet-100 text-violet-700' : m.Type === 'إضافة' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'" x-text="m.Type"></span><span x-text="m.Material_Name"></span> <span x-show="m.Edited_By" class="edited">معدّل</span></p>
                   <p class="text-xs font-bold text-slate-500 mt-1" x-text="m.Type === 'نقل' ? whName(m.From_Warehouse) + ' ← ' + whName(m.To_Warehouse) : whName(m.From_Warehouse)"></p>
                   <p class="text-[10px] font-bold text-slate-400" x-text="fmtDate(m.Date, true) + ' - ' + m.User"></p>
                 </div>
                 <div class="text-left text-[11px] font-bold">
                   <template x-if="m.Type === 'نقل'"><div><p>مرسل: <b x-text="moveQtyText(m, m.Qty_Sent)"></b></p><p>مستلم: <b x-text="moveQtyText(m, m.Qty_Received)"></b></p></div></template>
                   <template x-if="m.Type === 'جرد'"><div><p>دفتري: <b x-text="fmt(m.Qty_Sent)"></b></p><p>فعلي: <b x-text="fmt(m.Qty_Received)"></b></p></div></template>
-                  <p x-show="num(m.Waste_Qty) !== 0" class="font-black" :class="num(m.Waste_Qty) > 0 ? 'text-rose-600' : 'text-emerald-600'" x-text="(num(m.Waste_Qty) > 0 ? 'هالك/عجز: ' : 'زيادة: ') + moveQtyText(m, Math.abs(m.Waste_Qty))"></p>
+                  <p x-show="num(m.Waste_Qty) !== 0" class="font-black" :class="num(m.Waste_Qty) > 0 ? 'text-rose-600' : 'text-emerald-600'" x-text="(num(m.Waste_Qty) > 0 ? 'هالك/عجز: ' : m.Type === 'إضافة' ? 'إضافة (بتتخصم من الهالك): ' : 'زيادة: ') + moveQtyText(m, Math.abs(m.Waste_Qty))"></p>
                   <p x-show="seeAll && num(m.Cost_Value) !== 0" class="text-slate-400" x-text="'القيمة: ' + fmt(m.Cost_Value) + ' ج'"></p>
                 </div>
               </div>

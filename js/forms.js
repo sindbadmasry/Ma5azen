@@ -274,7 +274,7 @@ window.KhordaParts.push(() => ({
         this.moveForm = {
           ID: rec.ID, orig: rec.Date, Type: rec.Type, Material_ID: rec.Material_ID, From_Warehouse: rec.From_Warehouse, To_Warehouse: rec.To_Warehouse || '',
           Pack_Name: rec.Type === 'جرد' ? '' : (rec.Pack_Name || ''),
-          Qty_Sent: rec.Type === 'نقل' ? this.num(rec.Qty_Sent) / f : '', Qty_Received: rec.Type === 'نقل' ? this.num(rec.Qty_Received) / f : '',
+          Qty_Sent: rec.Type === 'نقل' ? this.num(rec.Qty_Sent) / f : '', Qty_Received: rec.Type === 'نقل' || rec.Type === 'إضافة' ? this.num(rec.Qty_Received) / f : '',
           Waste_Qty: rec.Type === 'هالك' ? this.num(rec.Waste_Qty) / f : '', Actual_Qty: rec.Type === 'جرد' ? rec.Qty_Received : '',
           Date: this.dateKey(rec.Date), Notes: rec.Notes, T: this.newTransport(rec, rec.From_Warehouse)
         };
@@ -287,6 +287,12 @@ window.KhordaParts.push(() => ({
     get moveMat() { return this.materialById(this.moveForm.Material_ID); },
     get moveFactor() { const p = this.packOf(this.moveMat, this.moveForm.Pack_Name); return p ? this.num(p.Factor) : 1; },
     get moveUnitName() { return this.moveForm.Pack_Name || (this.moveMat ? this.moveMat.Unit : ''); },
+    /* إضافات من غير توريد من آخر جرد للصنف في المخزن ده (بتتخصم من الهالك) */
+    get moveAdds() {
+      const f = this.moveForm, mv = (this.data.StockMoves || []).filter(m => String(m.Material_ID) === String(f.Material_ID) && String(m.From_Warehouse) === String(f.From_Warehouse) && m.ID !== f.ID);
+      const t = m => new Date(m.Date).getTime() || 0, last = Math.max(0, ...mv.filter(m => m.Type === 'جرد').map(t));
+      return this.round(mv.filter(m => m.Type === 'إضافة' && t(m) > last).reduce((s, m) => s + this.num(m.Qty_Received), 0), 3);
+    },
     get moveAvailable() { return this.stockIn(this.moveForm.Material_ID, this.moveForm.From_Warehouse); },
     get moveWaste() {
       if (this.moveForm.Qty_Received === '' || this.moveForm.Qty_Received === undefined) return 0;
@@ -298,6 +304,7 @@ window.KhordaParts.push(() => ({
       if (f.Type === 'نقل' && (!f.To_Warehouse || f.To_Warehouse === f.From_Warehouse)) return this.notify('اختر مخزن الاستلام', 'error');
       if (f.Type === 'نقل' && this.num(f.Qty_Sent) <= 0) return this.notify('أدخل الكمية المرسلة', 'error');
       if (f.Type === 'هالك' && this.num(f.Waste_Qty) <= 0) return this.notify('أدخل كمية الهالك', 'error');
+      if (f.Type === 'إضافة' && this.num(f.Qty_Received) <= 0) return this.notify('أدخل الكمية المضافة', 'error');
       if (f.Type === 'جرد' && f.Actual_Qty === '') return this.notify('أدخل الرصيد الفعلي', 'error');
       const trErr = f.Type === 'نقل' ? this.trCheck(f.T, this.moveQty) : '';
       if (trErr) return this.notify(trErr, 'error');

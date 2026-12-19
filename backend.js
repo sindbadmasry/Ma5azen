@@ -107,7 +107,7 @@ function handle(req) {
       deleteTransaction:  admin(() => deleteInvoice_(data.id, user)),
       uploadPhoto:        () => uploadPhoto_(data, user),
       // نقل / هالك / جرد
-      saveStockMove:      addOrAdminEdit(() => { if (data.Type === 'جرد') requireAdmin_(user); return withCost_(data.ID ? rowMats_('StockMoves', data.ID) : [], [data.Material_ID], data.Date, !!data.ID, () => saveStockMove_(data, user)); }),
+      saveStockMove:      addOrAdminEdit(() => { if (data.Type === 'جرد' || data.Type === 'إضافة') requireAdmin_(user); return withCost_(data.ID ? rowMats_('StockMoves', data.ID) : [], [data.Material_ID], data.Date, !!data.ID, () => saveStockMove_(data, user)); }),
       deleteStockMove:    admin(() => withCost_(rowMats_('StockMoves', data.id), [], null, true, () => deleteStockMove_(data, user))),
       // الفرز: القديم بالدفعات للقراءة والحذف فقط، والجديد استخلاص مستمر + تصفية
       deleteSort:         admin(() => withCost_(rowMats_('Sorts', data.id, 'Batch_ID'), [], null, true, () => deleteSort_(data.id, user))),
@@ -1049,7 +1049,7 @@ function moveInput_(m) {
 }
 
 function createStockMove_(data, user, opts) {
-  const type = ['نقل', 'هالك', 'جرد'].indexOf(data.Type) >= 0 ? data.Type : '';
+  const type = ['نقل', 'هالك', 'جرد', 'إضافة'].indexOf(data.Type) >= 0 ? data.Type : '';
   if (!type) throw new Error('نوع الحركة غير صالح');
   const mat = findById_('Materials', data.Material_ID);
   if (!mat) throw new Error('اختر الصنف');
@@ -1085,6 +1085,12 @@ function createStockMove_(data, user, opts) {
     if (qty > available + 0.0001) throw new Error('المتاح من ' + mat.Name + ' في ' + from.Name + ' هو ' + available + ' فقط');
     adjustStock_(mat.ID, from.ID, -qty);
     obj.Waste_Qty = qty;
+  } else if (type === 'إضافة') {
+    // إضافة مخزون من غير توريد: بتزوّد الرصيد بالتكلفة المتوسطة وبتتسجل هالك بالسالب (بتتخصم من الهالك)
+    const qty = round_(num_(data.Qty_Received) * factor);
+    if (qty <= 0) throw new Error('أدخل الكمية المضافة');
+    adjustStock_(mat.ID, from.ID, qty);
+    obj.Qty_Received = qty; obj.Waste_Qty = -qty;
   } else {
     if (data.Actual_Qty === '' || data.Actual_Qty === undefined || data.Actual_Qty === null) throw new Error('أدخل الرصيد الفعلي');
     const actual = round_(num_(data.Actual_Qty));
@@ -1095,7 +1101,7 @@ function createStockMove_(data, user, opts) {
     obj.Qty_Sent = available; obj.Qty_Received = actual; obj.Waste_Qty = diff;
   }
   obj.Cost_Value = round_(num_(obj.Waste_Qty) * avg, 2);
-  stamp_(obj, opts, type === 'نقل' ? 'TR' : type === 'هالك' ? 'WS' : 'AD', user);
+  stamp_(obj, opts, type === 'نقل' ? 'TR' : type === 'هالك' ? 'WS' : type === 'إضافة' ? 'AS' : 'AD', user);
   appendObj_('StockMoves', obj);
   if (tr) {
     try { addTransport_(tr, obj.ID, obj.Date, 'نقل ' + mat.Name + ' من ' + from.Name + ' إلى ' + findById_('Warehouses', obj.To_Warehouse).Name, opts, user); }

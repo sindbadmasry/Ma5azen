@@ -229,8 +229,9 @@ window.KhordaParts.push(() => ({
       let rows;
       if (m.Type === 'نقل') rows = `<tr><th>من</th><th>إلى</th><th>مرسل</th><th>مستلم</th><th>هالك</th></tr><tr><td>${e(this.whName(m.From_Warehouse))}</td><td>${e(this.whName(m.To_Warehouse))}</td><td>${e(this.moveQtyText(m, m.Qty_Sent))}</td><td>${e(this.moveQtyText(m, m.Qty_Received))}</td><td>${e(this.moveQtyText(m, m.Waste_Qty))}</td></tr>`;
       else if (m.Type === 'جرد') rows = `<tr><th>المخزن</th><th>دفتري</th><th>فعلي</th><th>الفرق</th></tr><tr><td>${e(this.whName(m.From_Warehouse))}</td><td>${this.fmt(m.Qty_Sent)}</td><td>${this.fmt(m.Qty_Received)}</td><td>${this.fmt(-this.num(m.Waste_Qty))} ${e(this.unitOf(m.Material_ID))}</td></tr>`;
+      else if (m.Type === 'إضافة') rows = `<tr><th>المخزن</th><th>الكمية المضافة</th></tr><tr><td>${e(this.whName(m.From_Warehouse))}</td><td>${e(this.moveQtyText(m, m.Qty_Received))}</td></tr>`;
       else rows = `<tr><th>المخزن</th><th>كمية الهالك</th></tr><tr><td>${e(this.whName(m.From_Warehouse))}</td><td>${e(this.moveQtyText(m, m.Waste_Qty))}</td></tr>`;
-      const title = m.Type === 'نقل' ? 'إذن نقل بين المخازن' : m.Type === 'هالك' ? 'محضر هالك' : 'محضر جرد';
+      const title = m.Type === 'نقل' ? 'إذن نقل بين المخازن' : m.Type === 'هالك' ? 'محضر هالك' : m.Type === 'إضافة' ? 'محضر إضافة مخزون' : 'محضر جرد';
       const body = `${this.printHeader()}<h3>${title}</h3><p class="muted">رقم: ${e(m.ID)} — التاريخ: ${e(this.fmtDate(m.Date, true))}</p>
         <p><b>الصنف:</b> ${e(m.Material_Name)}</p><table>${rows}</table>${m.Notes ? `<p>ملاحظات: ${e(m.Notes)}</p>` : ''}
         <div class="sign"><span>المسلِّم: ............</span><span>المستلِم: ............</span><span>المعتمد: ............</span></div>`;
