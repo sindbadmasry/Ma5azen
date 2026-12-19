@@ -27,7 +27,8 @@ eq('jard open',await app(x=>[x.jrd.show,x.jrd.name]),[true,'مصنع']);
 const J=()=>app(x=>{const j=x.jard;return {mats:j.mats.map(m=>[m.type,m.name,m.qty,x.round(m.avg),m.total,m.min,m.max]),total:j.total,count:j.count,open:j.open,end:j.end,recv:j.recv,invRecv:j.invRecv,invPaid:j.invPaid};});
 // افتراضي بالطن
 eq('ton default',await app(x=>[x.jrd.unit,x.jard.mats.map(m=>[m.name,m.qty,m.unit,x.round(m.avg),m.min,m.max]),x.jard.sellQty]),['طن',[['نحاس',0.02,'طن',100000,100000,100000],['نحاس',0.015,'طن',123333.33,120000,130000],['حديد',0.1,'طن',12000,12000,12000]],0.115]);
-eq('ton ui',await p.evaluate(()=>[...document.querySelectorAll('.jr-tbl tbody td.n')].filter(e=>e.offsetParent).slice(0,2).map(e=>e.textContent)),['0.02 طن','100,000']);
+eq('no avg column',await p.evaluate(()=>[...document.querySelectorAll('.jr-tbl th')].map(e=>e.textContent)),['الصنف','الكمية','الإجمالي']);
+eq('ton ui',await p.evaluate(()=>[...document.querySelectorAll('.jr-tbl tbody td.n')].filter(e=>e.offsetParent).slice(0,2).map(e=>e.textContent)),['0.02 طن','2,000']);
 await p.click('.jr-u-kg');await p.waitForTimeout(150);
 eq('jard all',await J(),{mats:[['شراء','نحاس',20,100,2000,100,100],['بيع','نحاس',15,123.33,1850,120,130],['بيع','حديد',100,12,1200,12,12]],total:5050,count:4,open:1000,end:900,recv:500,invRecv:650,invPaid:0});
 eq('jard state ui',await p.evaluate(()=>[document.querySelector('.jr-state').textContent,document.querySelector('.jr-end').textContent,document.querySelector('.jr-total').textContent]),['مدين (عليه)','900 ج','5,050']);
@@ -39,7 +40,7 @@ await app(x=>x.jardPreset('all'));
 eq('supplier credit state',await app(x=>{x.jrd.name='تاجر';return [x.jardState(x.jard.end),x.jard.end];}),['دائن (له)',-2000]);
 await app(x=>{x.jrd.name='مصنع';x.jrd.det=true;});await p.waitForTimeout(150);
 eq('detail lines',await p.evaluate(()=>[...document.querySelectorAll('.jr-box .jr-ln')].filter(e=>e.offsetParent).length),4);
-eq('wa text',await app(x=>{let t='';const o=x.waOpen;x.waOpen=(ph,s)=>{t=s;};x.waJard();x.waOpen=o;return [t.includes('بيع نحاس: 15 كجم × 123.33 = 1,850 ج'),t.includes('الرصيد آخر المدة: مدين (عليه) 900 ج')];}),[true,true]);
+eq('wa text',await app(x=>{let t='';const o=x.waOpen;x.waOpen=(ph,s)=>{t=s;};x.waJard();x.waOpen=o;return [t.includes('بيع نحاس: 15 كجم = 1,850 ج'),t.includes('الرصيد آخر المدة: مدين (عليه) 900 ج')];}),[true,true]);
 await app(x=>{x.jrd.show=false;});
 
 // ===== إضافة مخزون من غير توريد =====

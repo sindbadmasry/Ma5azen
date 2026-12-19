@@ -77,11 +77,11 @@ window.KhordaParts.push(() => ({
   },
   printJard() {
     const e = s => this.escape(s), j = this.jard, n = this.jrd.name;
-    const mats = j.mats.map(m => `<tr><td>${e(m.name)}</td><td>${e(m.type)}</td><td>${this.qfmt(m.qty)} ${e(m.unit)}</td><td>${this.fmt(this.round(m.avg))}</td><td>${this.fmt(m.total)}</td></tr>`).join('');
+    const mats = j.mats.map(m => `<tr><td>${e(m.name)}</td><td>${e(m.type)}</td><td>${this.qfmt(m.qty)} ${e(m.unit)}</td><td>${this.fmt(m.total)}</td></tr>`).join('');
     const det = this.jrd.det ? `<h3>التفاصيل</h3><table><tr><th>التاريخ</th><th>النوع</th><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr>${j.lines.map(t => `<tr><td>${e(this.fmtDate(t.Date))}</td><td>${e(t.Type)}</td><td>${e(t.Material_Name)}</td><td>${this.qfmt(this.jardLine(t).qty)} ${e(this.jardLine(t).unit)}</td><td>${this.fmt(this.jardLine(t).price)}</td><td>${this.fmt(t.Total)}</td></tr>`).join('')}</table>` : '';
     const row = (k, v) => `<tr><td>${e(k)}</td><td>${v}</td></tr>`;
     const body = `${this.printHeader()}<h3>جرد حساب: ${e(n)}</h3><p class="muted">${e(this.jardRange)} · الكميات بالـ${e(this.jrd.unit)}</p>
-      <table><tr><th>الصنف</th><th>النوع</th><th>الكمية</th><th>متوسط السعر</th><th>الإجمالي</th></tr>${mats || '<tr><td colspan="5">مفيش تعاملات في الفترة</td></tr>'}</table>${det}
+      <table><tr><th>الصنف</th><th>النوع</th><th>الكمية</th><th>الإجمالي</th></tr>${mats || '<tr><td colspan="4">مفيش تعاملات في الفترة</td></tr>'}</table>${det}
       <h3>الخلاصة</h3><table>
       ${row('رصيد أول المدة', e(this.balanceText(j.open)))}
       ${j.buy ? row('اشترينا منه', this.fmt(j.buy) + ' ج') : ''}${j.sell ? row('بعنا له', this.fmt(j.sell) + ' ج') : ''}
@@ -94,7 +94,7 @@ window.KhordaParts.push(() => ({
   waJard() {
     const j = this.jard, n = this.jrd.name;
     const text = [this.shopName, 'جرد حساب: ' + n, this.jardRange, '',
-      ...j.mats.map(m => m.type + ' ' + m.name + ': ' + this.qfmt(m.qty) + ' ' + m.unit + ' × ' + this.fmt(this.round(m.avg)) + ' = ' + this.fmt(m.total) + ' ج'), '',
+      ...j.mats.map(m => m.type + ' ' + m.name + ': ' + this.qfmt(m.qty) + ' ' + m.unit + ' = ' + this.fmt(m.total) + ' ج'), '',
       'إجمالي التعاملات: ' + this.fmt(j.total) + ' ج',
       'رصيد أول المدة: ' + this.balanceText(j.open),
       'الرصيد آخر المدة: ' + this.jardState(j.end) + (Math.abs(j.end) >= 0.01 ? ' ' + this.fmt(Math.abs(j.end)) + ' ج' : '')].join('\n');

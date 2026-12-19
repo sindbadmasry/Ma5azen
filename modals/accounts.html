@@ -31,17 +31,16 @@
         <div :class="jard.end > 0.009 ? 'dr' : jard.end < -0.009 ? 'cr' : ''"><small>الحالة آخر المدة</small><b class="jr-state" x-text="jardState(jard.end)"></b><em class="jr-end" x-text="Math.abs(jard.end) >= 0.01 ? fmt(Math.abs(jard.end)) + ' ج' : '—'"></em></div>
       </div>
       <table class="jr-tbl">
-        <thead><tr><th class="text-right">الصنف</th><th>الكمية</th><th x-text="'متوسط سعر ال' + jrd.unit"></th><th>الإجمالي</th></tr></thead>
+        <thead><tr><th class="text-right">الصنف</th><th>الكمية</th><th>الإجمالي</th></tr></thead>
         <tbody>
           <template x-for="m in jard.mats" :key="m.type + m.id">
             <tr>
-              <td><span class="jr-t" :class="m.type === 'بيع' ? 's' : 'b'" x-text="m.type === 'بيع' ? 'بعنا' : 'اشترينا'"></span> <b x-text="m.name"></b><small x-show="m.n > 1 && m.max - m.min > 0.001" x-text="'من ' + fmt(m.min) + ' لـ ' + fmt(m.max)"></small></td>
+              <td><span class="jr-t" :class="m.type === 'بيع' ? 's' : 'b'" x-text="m.type === 'بيع' ? 'بعنا' : 'اشترينا'"></span> <b x-text="m.name"></b></td>
               <td class="n" x-text="qfmt(m.qty) + ' ' + m.unit"></td>
-              <td class="n" x-text="fmt(round(m.avg))"></td>
               <td class="n font-black" x-text="fmt(m.total)"></td>
             </tr>
           </template>
-          <tr x-show="!jard.mats.length"><td colspan="4" class="text-center text-slate-400 py-4">مفيش فواتير في الفترة دي</td></tr>
+          <tr x-show="!jard.mats.length"><td colspan="3" class="text-center text-slate-400 py-4">مفيش فواتير في الفترة دي</td></tr>
         </tbody>
       </table>
       <div class="jr-lines">
