@@ -721,3 +721,41 @@ button.st-row:active { background: #f4f7fb; }
 .au-dim .au-f { opacity: .75; }
 .rp-grid .rp-aud { position: relative; border-color: #ddd6fe; background: #faf8ff; }
 .rp-grid .rp-aud em { position: absolute; top: 8px; left: 8px; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: #dc2626; color: #fff; font-size: 11px; font-weight: 800; font-style: normal; line-height: 20px; text-align: center; }
+/* جرد الحساب وحساب الشهر */
+.jrd-chip { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border-radius: 999px; background: #fff7e6; color: #9a5b00; border: 1px solid #f5d9a8; font-size: 10px; font-weight: 800; vertical-align: middle; }
+.jrd-chip.wm-btn { background: #eef6ff; color: #075985; border-color: #bfdcf5; }
+.jr-top { padding: 14px 16px 10px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+.jr-chips { display: flex; gap: 6px; overflow-x: auto; }
+.jr-chips button { padding: 5px 10px; border-radius: 999px; background: #f1f5f9; color: #475569; font-size: 11px; font-weight: 800; white-space: nowrap; }
+.jr-chips button.on { background: #1f2d3d; color: #fff; }
+.jr-sum { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.jr-sum > div { padding: 10px; border-radius: 8px; background: #f8fafc; border: 1px solid var(--line); display: flex; flex-direction: column; }
+.jr-sum small { font-size: 10px; font-weight: 800; color: #8fa2b6; }
+.jr-sum b { font-size: 17px; font-weight: 900; }
+.jr-sum em { font-style: normal; font-size: 11px; font-weight: 800; color: #64748b; }
+.jr-sum .dr { background: #ecfdf5; border-color: #a7f3d0; } .jr-sum .dr b { color: #047857; }
+.jr-sum .cr { background: #fff1f2; border-color: #fecdd3; } .jr-sum .cr b { color: #be123c; }
+.jr-tbl { width: 100%; font-size: 12px; border-collapse: collapse; }
+.jr-tbl th { background: #f8fafc; color: #64748b; padding: 6px; font-size: 11px; }
+.jr-tbl td { border-top: 1px solid var(--line); padding: 6px; }
+.jr-tbl td small { display: block; font-size: 10px; color: #94a3b8; font-weight: 700; }
+.jr-tbl .n, .jr-ln .n { text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.jr-t { font-size: 10px; font-weight: 800; padding: 0 6px; border-radius: 999px; }
+.jr-t.b { background: #ecfdf5; color: #047857; } .jr-t.s { background: #eff6ff; color: #1d4ed8; }
+.jr-lines, .wm-lines { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.jr-lines p, .wm-lines p { display: flex; justify-content: space-between; gap: 8px; padding: 7px 10px; font-size: 12px; font-weight: 700; border-top: 1px solid var(--line); }
+.jr-lines p:first-child, .wm-lines p:first-child { border-top: 0; }
+.jr-lines b, .wm-lines b { font-variant-numeric: tabular-nums; font-weight: 900; }
+.jr-lines .tot, .wm-lines .tot { background: #1f2d3d; color: #fff; font-size: 13px; }
+.wm-lines .tot.neg { background: #be123c; }
+.wm-lines small { color: #94a3b8; font-size: 10px; }
+.wm-lines .pos { color: #047857; } .wm-lines .neg, .wm-left.neg { color: #be123c; }
+.jr-ln { display: grid; grid-template-columns: auto 1fr auto auto; gap: 8px; font-size: 11px; font-weight: 700; padding: 6px 8px; background: #f8fafc; border-radius: 6px; }
+.wm-left { font-size: 10px; font-weight: 900; color: #047857; }
+.wm-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
+.wm-nav > div { text-align: center; display: flex; flex-direction: column; }
+.wm-nav small { font-size: 10px; color: #64748b; font-weight: 700; }
+.wm-nav button { width: 34px; height: 34px; border-radius: 8px; background: #f1f5f9; color: #475569; }
+.wm-start { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 800; color: #475569; margin-top: 8px; }
+.wm-start select { width: 70px; }
+.wm-early { padding: 10px; border-radius: 8px; background: #fff7e6; border: 1px solid #f5d9a8; font-size: 11px; font-weight: 700; color: #7c4a03; }

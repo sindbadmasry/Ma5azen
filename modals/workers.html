@@ -75,6 +75,11 @@
         <div x-show="salWeekly" class="text-[11px] font-black text-sky-700 self-end pb-3" x-text="periodLabel(salForm.Period) + ' — حضور ' + fmt(salForm.Days || 0) + ' يوم'"></div>
         <div x-show="salWorker && salWorker.Pay_Type === 'يومي'"><label class="lbl" x-text="'عدد الأيام × ' + fmt(salWorker && salWorker.Rate)"></label><input type="number" step="any" x-model="salForm.Days" @input="salForm.Gross = round(num(salForm.Days) * num(salWorker.Rate)); salSuggest()" class="inp"></div>
       </div>
+      <label x-show="salWorker && salWorker.Pay_Type === 'شهري'" class="flex items-center gap-2 text-xs font-black"><input type="checkbox" x-model="salForm.early" @change="salFromAttendance()" class="w-4 h-4 accent-amber-600 sal-early"> إنهاء الشهر بدري على أيام الحضور (الراتب ÷ 30 × الأيام)</label>
+      <div x-show="salForm.early && salWorker && salWorker.Pay_Type === 'شهري'" class="grid grid-cols-2 gap-2 items-end">
+        <div><label class="lbl" x-text="'أيام الحضور (' + periodLabel(salForm.Period) + ')'"></label><input type="number" step="any" x-model="salForm.Days" @input="salForm.Gross = round(num(salWorker.Rate) / 30 * num(salForm.Days)); salSuggest()" class="inp sal-days"></div>
+        <p class="text-[11px] font-black text-sky-700 pb-3" x-text="fmt(salWorker && salWorker.Rate) + ' ÷ 30 × ' + fmt(salForm.Days || 0) + ' = ' + fmt(salForm.Gross)"></p>
+      </div>
       <label x-show="salWeekly" class="flex items-center gap-2 text-xs font-black"><input type="checkbox" x-model="salForm.byAtt" @change="salFromAttendance()" class="w-4 h-4 accent-amber-600"> خصم أيام الغياب (الأسبوع 6 أيام عمل)</label>
       <p x-show="salAlreadyPaid" class="text-[11px] font-black text-rose-600"><i class="fa-solid fa-triangle-exclamation"></i> تم صرف راتب لهذا العامل عن نفس الفترة من قبل</p>
       <div class="p-3 bg-slate-50 rounded-2xl text-xs font-bold space-y-1">

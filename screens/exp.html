@@ -26,14 +26,15 @@
           <div class="bg-white p-4 rounded-2xl shadow-sm" :class="w.Active === 'لا' ? 'opacity-60' : ''">
             <div class="flex justify-between items-start">
               <div>
-                <p class="font-black"><span x-text="w.Name"></span> <span x-show="w.Active === 'لا'" class="text-[10px] px-2 rounded-full bg-slate-200">موقوف</span></p>
+                <p class="font-black"><span x-text="w.Name"></span> <span x-show="w.Active === 'لا'" class="text-[10px] px-2 rounded-full bg-slate-200">موقوف</span> <button x-show="!limited" @click="openWorkerMonth(w)" class="jrd-chip wm-btn" title="حساب الشهر"><i class="fa-solid fa-calculator"></i> حساب الشهر</button></p>
                 <p class="text-[11px] font-bold text-slate-500" x-text="(w.Job || 'عامل') + (w.Warehouse_ID ? ' - ' + whName(w.Warehouse_ID) : '')"></p>
                 <p class="text-[10px] font-bold text-slate-400" x-text="payTypeLabel(w.Pay_Type) + ' ' + fmt(w.Rate) + ' ج' + (w.Phone ? ' - ' + w.Phone : '')"></p>
               </div>
               <div class="text-left">
                 <p x-show="!limited" class="font-black tabular-nums" :class="workerBalance(w.ID) > 0.001 ? 'text-emerald-600' : (workerBalance(w.ID) < -0.001 ? 'text-rose-600' : 'text-slate-400')" x-text="workerText(workerBalance(w.ID))"></p>
                 <p x-show="!limited" class="text-[10px] font-bold text-slate-400" x-text="lastSalaryText(w.ID)"></p>
-                <p class="text-[10px] font-black text-sky-700" x-text="'حضور الشهر: ' + fmt(attendanceDays(w.ID, thisMonth())) + ' يوم'"></p>
+                <p class="text-[10px] font-black text-sky-700" x-text="'حضور الشهر: ' + fmt(attendanceDays(w.ID, curPayPeriod)) + ' يوم'"></p>
+                <p x-show="!limited" class="wm-left" :class="workerMonthRemain(w) < -0.009 ? 'neg' : ''" x-text="(workerMonthRemain(w) < -0.009 ? 'عليه بعد الشهر: ' : 'الباقي له بالشهر: ') + fmt(Math.abs(workerMonthRemain(w)))"></p>
               </div>
             </div>
             <div class="flex gap-2 mt-3 flex-wrap">

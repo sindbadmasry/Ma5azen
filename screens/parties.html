@@ -38,7 +38,7 @@
             <tbody>
               <template x-for="p in sorted('pt', filteredParties, partyCols)" :key="p.Name">
                 <tr>
-                  <td class="font-black" x-text="p.Name"></td>
+                  <td class="font-black"><span x-text="p.Name"></span> <button x-show="!limited" @click="openJard(p.Name)" class="jrd-chip" title="جرد التعاملات"><i class="fa-solid fa-boxes-stacked"></i> جرد</button></td>
                   <td><span class="badge bg-slate-100 text-slate-600" x-text="p.Kind"></span></td>
                   <td><a x-show="p.Phone" :href="'tel:' + p.Phone" class="text-amber-700" dir="ltr" x-text="p.Phone"></a></td>
                   <td x-show="!limited" class="n font-black" :class="p.balance > 0.001 ? 'text-emerald-600' : (p.balance < -0.001 ? 'text-rose-600' : 'text-slate-400')" x-text="fmt(Math.abs(p.balance))"></td>
@@ -63,7 +63,7 @@
           <div class="bg-white p-4 rounded-2xl shadow-sm">
             <div class="flex justify-between items-center">
               <div>
-                <p class="font-black"><span x-text="p.Name"></span> <span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-500" x-text="p.Kind"></span></p>
+                <p class="font-black"><span x-text="p.Name"></span> <span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-500" x-text="p.Kind"></span> <button x-show="!limited" @click="openJard(p.Name)" class="jrd-chip" title="جرد التعاملات"><i class="fa-solid fa-boxes-stacked"></i> جرد</button></p>
                 <a x-show="p.Phone" :href="'tel:' + p.Phone" class="text-[11px] font-bold text-amber-700" x-text="p.Phone"></a>
               </div>
               <div x-show="!limited" class="text-left">

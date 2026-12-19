@@ -326,7 +326,7 @@ window.KhordaParts.push(() => ({
     periodLabel(p) {
       if (!p) return '';
       if (String(p).startsWith('W')) { const [a, b] = this.weekRange(p); return 'أسبوع ' + a.slice(5).replace('-', '/') + ' إلى ' + b.slice(5).replace('-', '/'); }
-      return 'شهر ' + p;
+      return 'شهر ' + p + (this.payStart !== 1 ? ' (' + this.shortRange(p) + ')' : '');
     },
     attendanceDaysIn(workerId, period) {
       if (!String(period).startsWith('W')) return this.attendanceDays(workerId, period);

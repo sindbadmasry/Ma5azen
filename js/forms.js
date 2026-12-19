@@ -433,10 +433,10 @@ window.KhordaParts.push(() => ({
     get salAlreadyPaid() { return this.workerTxs(this.salForm.Worker_ID).some(t => t.Type === 'راتب' && t.Period === this.salForm.Period && t.ID !== this.salForm.ID); },
     salSuggest() { this.salForm.Amount = Math.max(this.round(this.num(this.salForm.Gross) + this.salBalance), 0); },
     openSalaryModal(w, rec) {
-      if (rec) this.salForm = { ID: rec.ID, orig: rec.Date, Worker_ID: rec.Worker_ID, Period: rec.Period, WeekDay: String(rec.Period).startsWith('W') ? String(rec.Period).slice(1) : '', byAtt: false, Days: rec.Days, Gross: rec.Gross, Amount: rec.Amount, Source: this.srcOf(rec), Date: this.dateKey(rec.Date), Notes: rec.Notes };
+      if (rec) this.salForm = { ID: rec.ID, orig: rec.Date, Worker_ID: rec.Worker_ID, Period: rec.Period, WeekDay: String(rec.Period).startsWith('W') ? String(rec.Period).slice(1) : '', byAtt: false, early: !!(rec.Days !== '' && rec.Days !== undefined && rec.Days !== null && this.workerById(rec.Worker_ID) && this.workerById(rec.Worker_ID).Pay_Type === 'شهري'), Days: rec.Days, Gross: rec.Gross, Amount: rec.Amount, Source: this.srcOf(rec), Date: this.dateKey(rec.Date), Notes: rec.Notes };
       else {
         const weekly = w.Pay_Type === 'أسبوعي';
-        this.salForm = { ID: '', Worker_ID: w.ID, Period: weekly ? this.weekPeriod(this.today()) : this.thisMonth(), WeekDay: this.today(), byAtt: false, Days: '', Gross: w.Pay_Type === 'يومي' ? 0 : this.num(w.Rate), Amount: 0, Source: 'CB:' + this.whCashbox(w.Warehouse_ID || this.workWh), Date: this.entryDate, Notes: '' };
+        this.salForm = { ID: '', Worker_ID: w.ID, Period: weekly ? this.weekPeriod(this.today()) : this.curPayPeriod, WeekDay: this.today(), byAtt: false, early: false, Days: '', Gross: w.Pay_Type === 'يومي' ? 0 : this.num(w.Rate), Amount: 0, Source: 'CB:' + this.whCashbox(w.Warehouse_ID || this.workWh), Date: this.entryDate, Notes: '' };
         this.salFromAttendance();
       }
       this.salModal.show = true;
@@ -444,6 +444,11 @@ window.KhordaParts.push(() => ({
     salFromAttendance() {
       const w = this.salWorker;
       if (w && w.Pay_Type === 'يومي') { this.salForm.Days = this.attendanceDays(w.ID, this.salForm.Period); this.salForm.Gross = this.round(this.num(this.salForm.Days) * this.num(w.Rate)); }
+      if (w && w.Pay_Type === 'شهري') {
+        // إنهاء الشهر بدري: الراتب ÷ 30 × أيام الحضور
+        if (this.salForm.early) { this.salForm.Days = this.attendanceDays(w.ID, this.salForm.Period); this.salForm.Gross = this.round(this.num(w.Rate) / 30 * this.num(this.salForm.Days)); }
+        else { this.salForm.Days = ''; this.salForm.Gross = this.num(w.Rate); }
+      }
       if (w && w.Pay_Type === 'أسبوعي') {
         this.salForm.Days = this.attendanceDaysIn(w.ID, this.salForm.Period);
         this.salForm.Gross = this.salForm.byAtt ? this.round(this.num(w.Rate) / 6 * Math.min(this.num(this.salForm.Days), 6)) : this.num(w.Rate);
@@ -458,12 +463,12 @@ window.KhordaParts.push(() => ({
       if (await this.run('saveWorkerTx', p, 'تم حفظ الراتب')) { this.keepDate(f); this.salModal.show = false; }
     },
     openPayroll(kind) {
-      this.payroll = { show: true, kind: kind || 'monthly', Period: kind === 'weekly' ? this.weekPeriod(this.today()) : this.thisMonth(), WeekDay: this.today(), Source: 'CB:' + this.generalCb, Date: this.entryDate, rows: [] };
+      this.payroll = { show: true, kind: kind || 'monthly', Period: kind === 'weekly' ? this.weekPeriod(this.today()) : this.curPayPeriod, WeekDay: this.today(), Source: 'CB:' + this.generalCb, Date: this.entryDate, rows: [] };
       this.buildPayrollRows();
     },
     setPayrollKind(kind) {
       this.payroll.kind = kind;
-      this.payroll.Period = kind === 'weekly' ? this.weekPeriod(this.payroll.WeekDay || this.today()) : this.thisMonth();
+      this.payroll.Period = kind === 'weekly' ? this.weekPeriod(this.payroll.WeekDay || this.today()) : this.curPayPeriod;
       this.buildPayrollRows();
     },
     buildPayrollRows() {
@@ -524,7 +529,8 @@ window.KhordaParts.push(() => ({
 
     /* ---------- الحضور ---------- */
     attendanceDays(workerId, period) {
-      return (this.data.Attendance || []).filter(a => String(a.Worker_ID) === String(workerId) && this.dateKey(a.Date).startsWith(period)).reduce((s, a) => s + (STATUS_DAYS[a.Status] || 0), 0);
+      const [from, to] = this.payRange(period);
+      return (this.data.Attendance || []).filter(a => { const k = this.dateKey(a.Date); return String(a.Worker_ID) === String(workerId) && k >= from && k <= to; }).reduce((s, a) => s + (STATUS_DAYS[a.Status] || 0), 0);
     },
     openAttendance() { this.attW = { show: true, day: this.today(), rows: [] }; this.loadAttDay(); },
     loadAttDay() {

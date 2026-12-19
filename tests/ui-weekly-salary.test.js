@@ -21,7 +21,7 @@ let ok=0,fail=0;const eq=(n,a,b)=>{const p=JSON.stringify(a)===JSON.stringify(b)
  // salary modal for that week
  await app((x,id)=>{x.openSalaryModal(x.workerById(id));x.salForm.WeekDay='2026-12-01';x.salForm.Period=x.weekPeriod('2026-12-01');x.salFromAttendance();},w.ID);await p.waitForTimeout(200);
  eq('full week: gross 1200, pay 1000 after loan',await app(x=>[x.salForm.Period,x.salForm.Days,x.num(x.salForm.Gross),x.salForm.Amount]),['W2026-11-28',5,1200,1000]);
- await p.locator('div[x-show="salModal.show"] input[type=checkbox]').check();await p.waitForTimeout(100);
+ await p.locator('div[x-show="salModal.show"] input[type=checkbox]:not(.sal-early)').check();await p.waitForTimeout(100);
  eq('deduct absence: 1200/6*5=1000, pay 800',await app(x=>[x.num(x.salForm.Gross),x.salForm.Amount]),[1000,800]);
  await p.screenshot({path:require('os').tmpdir()+'/weekly_salary.png'});
  await p.locator('div[x-show="salModal.show"] button:has-text("حفظ")').click();await p.waitForTimeout(600);

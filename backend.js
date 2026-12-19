@@ -1754,7 +1754,7 @@ function saveWorkerTx_(data, user) {
     Warehouse_ID: clean_(worker.Warehouse_ID), Notes: clean_(data.Notes)
   };
   if (type === 'راتب') {
-    obj.Days = worker.Pay_Type !== 'شهري' && data.Days !== '' && data.Days !== undefined ? num_(data.Days) : '';
+    obj.Days = data.Days !== '' && data.Days !== undefined && data.Days !== null ? num_(data.Days) : '';
     obj.Gross = round_(num_(data.Gross), 2);
     if (obj.Gross < 0 || obj.Amount < 0) throw new Error('المبالغ غير صالحة');
     if (!obj.Period) throw new Error('حدد فترة الراتب (الشهر أو الأسبوع)');
