@@ -4,6 +4,39 @@ const r3 = v => Math.round(v * 1000) / 1000;
 window.KhordaParts.push(() => ({
   jrd: { show: false, name: '', from: '', to: '', preset: 'all', det: false, unit: 'طن' },
   wm: { show: false, id: '', period: '' },
+  dsc: { show: false, from: '', to: '', type: '', q: '' },
+
+  /* ===================== تقرير الخصومات ===================== */
+  openDiscounts() {
+    if (this.limited) return;
+    this.dsc = { show: true, from: this.today().slice(0, 7) + '-01', to: this.today(), type: '', q: '' };
+  },
+  get discRows() {
+    const { from, to, type, q } = this.dsc;
+    if (!this.dsc.show) return [];
+    const s = String(q || '').trim().toLowerCase();
+    return this.transactions.filter(t => (this.num(t.Disc_Qty) || this.num(t.Disc_Amount)) && (!type || t.Type === type)).filter(t => {
+      const k = this.dateKey(t.Date);
+      return (!from || k >= from) && (!to || k <= to) && (!s || String(t.Party).toLowerCase().includes(s) || String(t.Material_Name).toLowerCase().includes(s));
+    }).map(t => {
+      const f = this.num(t.Pack_Factor) || 1, base = this.num(t.Unit_Price) / f, dq = this.num(t.Disc_Qty), da = this.num(t.Disc_Amount);
+      return { t, date: this.dateKey(t.Date), type: t.Type, party: t.Party, mat: t.Material_Name, unit: this.unitOf(t.Material_ID), dq, dqv: this.round(dq * base), da, all: this.round(dq * base + da) };
+    }).sort((a, b) => b.date.localeCompare(a.date));
+  },
+  get discSum() {
+    const out = { 'شراء': { dq: 0, dqv: 0, da: 0, all: 0, n: 0 }, 'بيع': { dq: 0, dqv: 0, da: 0, all: 0, n: 0 } };
+    this.discRows.forEach(r => { const o = out[r.type]; if (!o) return; o.dq += r.dq; o.dqv += r.dqv; o.da += r.da; o.all += r.all; o.n++; });
+    Object.values(out).forEach(o => ['dq', 'dqv', 'da', 'all'].forEach(k => { o[k] = this.round(o[k]); }));
+    return out;
+  },
+  printDiscounts() {
+    const e = s => this.escape(s), S = this.discSum, d = this.dsc;
+    const rows = this.discRows.map(r => `<tr><td>${e(this.fmtDate(r.date))}</td><td>${e(r.type)}</td><td>${e(r.party)}</td><td>${e(r.mat)}</td><td>${r.dq ? this.fmt(r.dq) + ' ' + e(r.unit) : '—'}</td><td>${r.dq ? this.fmt(r.dqv) : '—'}</td><td>${r.da ? this.fmt(r.da) : '—'}</td><td>${this.fmt(r.all)}</td></tr>`).join('');
+    const sum = t => `<tr><td>${t === 'شراء' ? 'خصومات الشراء (لينا)' : 'خصومات البيع (علينا)'}</td><td>${S[t].n}</td><td>${this.fmt(S[t].dq)}</td><td>${this.fmt(S[t].dqv)}</td><td>${this.fmt(S[t].da)}</td><td>${this.fmt(S[t].all)}</td></tr>`;
+    this.printHtml('تقرير الخصومات', `${this.printHeader()}<h3>تقرير الخصومات</h3><p class="muted">${e(d.from ? 'من ' + this.fmtDate(d.from) : 'من البداية')} — ${e(d.to ? 'لحد ' + this.fmtDate(d.to) : 'لحد النهارده')}${d.type ? ' · ' + e(d.type) : ''}${d.q ? ' · ' + e(d.q) : ''}</p>
+      <table><tr><th></th><th>عدد</th><th>خصم وزن</th><th>قيمته</th><th>خصم مبلغ</th><th>الإجمالي</th></tr>${sum('شراء')}${sum('بيع')}</table>
+      <h3>التفاصيل</h3><table><tr><th>التاريخ</th><th>النوع</th><th>الطرف</th><th>الصنف</th><th>خصم وزن</th><th>قيمته</th><th>خصم مبلغ</th><th>الإجمالي</th></tr>${rows || '<tr><td colspan="8">مفيش خصومات</td></tr>'}</table>`);
+  },
 
   /* ===================== جرد العميل / المورد ===================== */
   openJard(name) {

@@ -85,6 +85,21 @@
               <button type="button" x-show="w.fix" @click="w.fix && w.fix.fn()" class="mini-use" x-text="w.fix ? w.fix.label : ''"></button>
             </div>
           </template>
+          <!-- الخصم -->
+          <button type="button" x-show="!l.dOn" @click="l.dOn = true" class="disc-add"><i class="fa-solid fa-scissors ml-1"></i> خصم وزن أو مبلغ</button>
+          <div x-show="l.dOn" class="disc-box">
+            <div class="flex justify-between items-center"><span class="lbl m-0"><i class="fa-solid fa-scissors ml-1"></i> الخصم</span><button type="button" @click="l.dOn = false" class="text-[11px] font-black text-rose-600">إلغاء الخصم</button></div>
+            <div class="grid grid-cols-2 gap-2">
+              <div><label class="lbl">خصم وزن</label>
+                <div class="flex items-center gap-1"><input type="number" step="any" min="0" inputmode="decimal" x-model="l.Disc_Qty" class="inp disc-qty flex-1" placeholder="0">
+                  <div x-show="isKgMat(lineMat(l))" class="tseg tseg-sm"><button type="button" @click="l.dTon = false" :class="!l.dTon ? 'on' : ''">كجم</button><button type="button" @click="l.dTon = true" :class="l.dTon ? 'on' : ''">طن</button></div>
+                  <span x-show="!isKgMat(lineMat(l))" class="unit-tag" x-text="lineMat(l) ? lineMat(l).Unit : ''"></span>
+                </div></div>
+              <div><label class="lbl">خصم مبلغ (ج)</label><input type="number" step="any" min="0" inputmode="decimal" x-model="l.Disc_Amount" class="inp disc-amt" placeholder="0"></div>
+            </div>
+            <p x-show="lineDiscBase(l) > 0" class="hint-row font-black disc-net" x-text="(invForm.Type === 'شراء' ? 'يدخل المخزن ويتحاسب على ' : 'يتحاسب على ') + fmt(lineBilledBase(l)) + ' ' + unitOf(l.Material_ID) + (invForm.Type === 'بيع' ? ' — ويطلع من المخزن ' + fmt(lineBase(l)) : '')"></p>
+            <p x-show="lineDiscValue(l) > 0" class="hint-row text-rose-700 font-black" x-text="'قيمة الخصم: ' + fmt(lineDiscValue(l)) + ' ج (قبل الخصم ' + fmt(lineGrossTotal(l)) + ')'"></p>
+          </div>
           <div class="line-tot"><span>قيمة السطر</span><b :class="lineTotal(l) === 0 && l.Unit_Price !== '' && lineBase(l) > 0 ? 'text-rose-600' : ''" x-text="fmt(lineTotal(l)) + ' ج'"></b></div>
         </div>
       </template>

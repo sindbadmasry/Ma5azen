@@ -14,7 +14,7 @@ const SHEETS = {
   Cashboxes:     ['ID', 'Name', 'Warehouse_ID', 'Is_General', 'Opening_Balance', 'Notes', 'Created_At'],
   Materials:     ['ID', 'Name', 'Unit', 'Buy_Price', 'Sell_Price', 'Stock', 'Avg_Cost', 'Min_Stock', 'Notes', 'Created_At', 'Category', 'Packages', 'For_Sorting', 'Extract_Price'],
   Stock:         ['Material_ID', 'Warehouse_ID', 'Qty'],
-  Transactions:  ['ID', 'Date', 'Type', 'Party', 'Material_ID', 'Material_Name', 'Gross', 'Tare', 'Qty', 'Unit_Price', 'Total', 'Paid', 'Cost_Total', 'Notes', 'User', 'Warehouse_ID', 'Cashbox_ID', 'Advance_Holder', 'Pack_Name', 'Pack_Factor', 'Pack_Qty', 'Edited_By', 'Edited_At', 'Invoice_ID', 'Truck_No', 'Driver', 'Photos', 'Partner_ID'],
+  Transactions:  ['ID', 'Date', 'Type', 'Party', 'Material_ID', 'Material_Name', 'Gross', 'Tare', 'Qty', 'Unit_Price', 'Total', 'Paid', 'Cost_Total', 'Notes', 'User', 'Warehouse_ID', 'Cashbox_ID', 'Advance_Holder', 'Pack_Name', 'Pack_Factor', 'Pack_Qty', 'Edited_By', 'Edited_At', 'Invoice_ID', 'Truck_No', 'Driver', 'Photos', 'Partner_ID', 'Disc_Qty', 'Disc_Amount'],
   StockMoves:    ['ID', 'Date', 'Type', 'Material_ID', 'Material_Name', 'From_Warehouse', 'To_Warehouse', 'Qty_Sent', 'Qty_Received', 'Waste_Qty', 'Cost_Value', 'Notes', 'User', 'Pack_Name', 'Pack_Factor', 'Edited_By', 'Edited_At'],
   Payments:      ['ID', 'Date', 'Party', 'Type', 'Amount', 'Notes', 'User', 'Cashbox_ID', 'Advance_Holder', 'Edited_By', 'Edited_At', 'Partner_ID'],
   Expenses:      ['ID', 'Date', 'Description', 'Amount', 'Notes', 'User', 'Cashbox_ID', 'Advance_Holder', 'Warehouse_ID', 'Category', 'Edited_By', 'Edited_At', 'Partner_ID', 'Ref_ID', 'Party', 'Credit', 'In_Cost', 'Rate_Mode', 'Rate'],
@@ -110,6 +110,7 @@ function handle(req) {
       saveStockMove:      addOrAdminEdit(() => { if (data.Type === 'جرد' || data.Type === 'إضافة') requireAdmin_(user); return withCost_(data.ID ? rowMats_('StockMoves', data.ID) : [], [data.Material_ID], data.Date, !!data.ID, () => saveStockMove_(data, user)); }),
       deleteStockMove:    admin(() => withCost_(rowMats_('StockMoves', data.id), [], null, true, () => deleteStockMove_(data, user))),
       // الفرز: القديم بالدفعات للقراءة والحذف فقط، والجديد استخلاص مستمر + تصفية
+      saveSort:           admin(() => withCost_(data.ID ? rowMats_('Sorts', data.ID, 'Batch_ID') : [], [data.Source_ID].concat((Array.isArray(data.outputs) ? data.outputs : []).map(o => o && o.Material_ID)), data.Date, !!data.ID, () => saveSort_(data, user))),
       deleteSort:         admin(() => withCost_(rowMats_('Sorts', data.id, 'Batch_ID'), [], null, true, () => deleteSort_(data.id, user))),
       saveExtract:        addOrAdminEdit(() => withCost_(data.ID ? rowMats_('Extracts', data.ID, 'Batch_ID') : [], (Array.isArray(data.outputs) ? data.outputs : []).map(o => o && o.Material_ID), data.Date, !!data.ID, () => saveExtract_(data, user))),
       deleteExtract:      admin(() => withCost_(rowMats_('Extracts', data.id, 'Batch_ID'), [], null, true, () => deleteExtract_(data.id, user))),
@@ -850,7 +851,8 @@ function invoiceInput_(lines) {
     Paid: round_(lines.reduce((s, l) => s + num_(l.Paid), 0), 2),
     Cashbox_ID: h.Cashbox_ID, Advance_Holder: h.Advance_Holder, Partner_ID: h.Partner_ID, Truck_No: h.Truck_No, Driver: h.Driver, Photos: h.Photos,
     Transport: transportOf_(h.Invoice_ID || h.ID),
-    lines: lines.map(l => ({ Material_ID: l.Material_ID, Gross: l.Gross, Tare: l.Tare, Qty: l.Qty, Pack_Name: l.Pack_Name, Pack_Factor: l.Pack_Factor, Pack_Qty: l.Pack_Qty, Unit_Price: l.Unit_Price }))
+    // الشراء: الكمية المتسجلة صافية بعد خصم الوزن، فالمدخل الأصلي = الكمية + الخصم
+    lines: lines.map(l => ({ Material_ID: l.Material_ID, Gross: l.Gross, Tare: l.Tare, Qty: l.Type === 'شراء' && !num_(l.Gross) && !clean_(l.Pack_Name) ? round_(num_(l.Qty) + num_(l.Disc_Qty)) : l.Qty, Pack_Name: l.Pack_Name, Pack_Factor: l.Pack_Factor, Pack_Qty: l.Pack_Qty, Unit_Price: l.Unit_Price, Disc_Qty: l.Disc_Qty, Disc_Amount: l.Disc_Amount }))
   };
 }
 
@@ -888,13 +890,20 @@ function createInvoice_(data, user, opts) {
     const gross = packName ? 0 : num_(l.Gross);
     const tare = packName ? 0 : num_(l.Tare);
     const units = packName ? num_(l.Pack_Qty) : (gross > 0 ? gross - tare : num_(l.Qty));
-    const qty = round_(units * factor);
-    if (qty <= 0) throw new Error('الكمية في السطر ' + (i + 1) + ' (' + mat.Name + ') يجب أن تكون أكبر من صفر');
+    const full = round_(units * factor);
+    if (full <= 0) throw new Error('الكمية في السطر ' + (i + 1) + ' (' + mat.Name + ') يجب أن تكون أكبر من صفر');
     const price = num_(l.Unit_Price);
     if (price < 0) throw new Error('السعر غير صالح في السطر ' + (i + 1));
+    // الخصم: وزن (بوحدة الصنف) ومبلغ ثابت على السطر. الشراء بيدخل المخزن الصافي، والبيع بيطلع الوزن الكامل
+    const dq = round_(num_(l.Disc_Qty)), da = round_(num_(l.Disc_Amount), 2);
+    if (dq < 0 || da < 0) throw new Error('الخصم غير صالح في السطر ' + (i + 1));
+    if (dq >= full - 0.0001 && dq > 0) throw new Error('خصم الوزن أكبر من الكمية في السطر ' + (i + 1) + ' (' + mat.Name + ')');
+    const lineTotal = round_((units - dq / factor) * price - da, 2);
+    if (lineTotal < -0.001) throw new Error('خصم المبلغ أكبر من قيمة السطر ' + (i + 1) + ' (' + mat.Name + ')');
+    const qty = type === 'شراء' ? round_(full - dq) : full;
     // بيع بسعر صفر لازم يكون مقصود (الواجهة بتطلب تأكيد)
     if (type === 'بيع' && price === 0 && !data.Zero_OK) throw new Error('سعر البيع صفر في السطر ' + (i + 1) + ' (' + mat.Name + ') — اكتب السعر أو أكّد إن ده مقصود');
-    return { mat: mat, packName: packName, factor: factor, gross: gross, tare: tare, units: units, qty: qty, price: price, total: round_(units * price, 2) };
+    return { mat: mat, packName: packName, factor: factor, gross: gross, tare: tare, units: units, qty: qty, price: price, total: Math.max(lineTotal, 0), dq: dq, da: da };
   });
   if (type === 'بيع') {
     const need = {};
@@ -954,7 +963,8 @@ function createInvoice_(data, user, opts) {
         Qty: l.qty, Unit_Price: l.price, Total: l.total, Paid: l.paid, Cost_Total: costTotal, Notes: clean_(data.Notes),
         User: opts.user || user.username, Warehouse_ID: wh.ID, Cashbox_ID: money.Cashbox_ID, Advance_Holder: money.Advance_Holder, Partner_ID: money.Partner_ID,
         Pack_Name: l.packName, Pack_Factor: l.packName ? l.factor : '', Pack_Qty: l.packName ? l.units : '',
-        Truck_No: clean_(data.Truck_No), Driver: clean_(data.Driver), Photos: clean_(data.Photos)
+        Truck_No: clean_(data.Truck_No), Driver: clean_(data.Driver), Photos: clean_(data.Photos),
+        Disc_Qty: l.dq || '', Disc_Amount: l.da || ''
       };
       if (opts.editedBy) { obj.Edited_By = opts.editedBy; obj.Edited_At = opts.editedAt || new Date(); }
       appendObj_('Transactions', obj);
@@ -1316,11 +1326,81 @@ function removeSort_(rows) {
         if (remaining > 0) updateRow_('Materials', mat._row, { Avg_Cost: round_(Math.max(stock * num_(mat.Avg_Cost) - num_(r.Value), 0) / remaining, 4) });
         adjustStock_(mat.ID, whId, -q);
       } else {
-        adjustStock_(mat.ID, whId, num_(r.Qty));
+        // رجّع قيمة الكمية المفروزة للأصل
+        const stock = Math.max(num_(mat.Stock), 0), q = num_(r.Qty), v = r.Value === '' || r.Value === undefined || r.Value === null ? q * num_(mat.Avg_Cost) : num_(r.Value);
+        if (stock + q > 0) updateRow_('Materials', mat._row, { Avg_Cost: round_((stock * num_(mat.Avg_Cost) + v) / (stock + q), 4) });
+        adjustStock_(mat.ID, whId, q);
       }
     }
     deleteRow_('Sorts', findById_('Sorts', r.ID)._row);
   });
+}
+
+/* الفرز: أي صنف يتفرز منه أصناف (موجودة أو جديدة) بسعر بيتكتب يدوي.
+   الأصل بيتخصم منه الكمية المفروزة (النواتج + الهالك) وقيمتها (النواتج بسعرها + الهالك بمتوسطه)،
+   فالتكلفة بتنتقل من الأصل للنواتج من غير مكسب، والهالك بس هو اللي بيتحسب خسارة فرز. */
+function saveSort_(data, user) {
+  if (!data.ID) return createSort_(data, user, {});
+  const old = sortRows_(data.ID);
+  if (!old.length) throw new Error('عملية الفرز غير موجودة');
+  const raw = old.find(r => r.Role === 'خام');
+  const oldInput = { Source_ID: raw.Material_ID, Warehouse_ID: raw.Warehouse_ID, Date: raw.Date, Notes: raw.Notes, Waste_Qty: raw.Waste_Qty,
+    outputs: old.filter(r => r.Role !== 'خام').map(r => ({ Material_ID: r.Material_ID, Qty: r.Qty, Price: num_(r.Qty) ? num_(r.Value) / num_(r.Qty) : 0 })) };
+  removeSort_(old);
+  try {
+    const res = createSort_(data, user, { id: data.ID, user: raw.User, editedBy: user.username });
+    audit_(user, 'تعديل', 'Sorts', data.ID, old, sortRows_(data.ID));
+    return res;
+  } catch (e) {
+    createSort_(oldInput, { username: raw.User, role: 'admin' }, { id: data.ID, user: raw.User, editedBy: raw.Edited_By, editedAt: raw.Edited_At, force: true });
+    throw e;
+  }
+}
+
+function createSort_(data, user, opts) {
+  const wh = resolveWarehouse_(data.Warehouse_ID);
+  checkWh_(user, wh.ID);
+  const src = findById_('Materials', data.Source_ID);
+  if (!src) throw new Error('اختر الصنف اللي هيتفرز');
+  const outs = (Array.isArray(data.outputs) ? data.outputs : []).map((o, i) => {
+    const mat = findById_('Materials', o.Material_ID);
+    if (!mat) throw new Error('اختر الناتج في سطر ' + (i + 1));
+    if (mat.ID === src.ID) throw new Error('الناتج لازم يكون صنف غير الأصل');
+    const q = round_(num_(o.Qty));
+    if (q <= 0) throw new Error('كمية ' + mat.Name + ' لازم تكون أكبر من صفر');
+    const price = num_(o.Price);
+    if (price < 0) throw new Error('سعر ' + mat.Name + ' غير صالح');
+    const inSrc = convQty_(q, mat.Unit, src.Unit);
+    if (inSrc === null) throw new Error('وحدة ' + mat.Name + ' (' + mat.Unit + ') لازم تتحول لوحدة ' + src.Name + ' (' + src.Unit + ')');
+    return { mat, qty: q, price, value: round_(q * price, 2), inSrc };
+  });
+  if (!outs.length) throw new Error('أضف ناتج واحد على الأقل');
+  const ids = outs.map(o => o.mat.ID);
+  if (ids.some((x, i) => ids.indexOf(x) !== i)) throw new Error('الناتج مكرر، اجمع كميته في سطر واحد');
+  const waste = round_(num_(data.Waste_Qty));
+  if (waste < 0) throw new Error('الهالك غير صالح');
+  const consumed = round_(outs.reduce((s, o) => s + o.inSrc, 0) + waste, 3);
+  const available = stockQty_(src.ID, wh.ID);
+  if (consumed > available + 0.0001) throw new Error('المتاح من ' + src.Name + ' في ' + wh.Name + ' هو ' + available + ' ' + src.Unit + ' فقط');
+  const srcAvg = num_(src.Avg_Cost) || num_(src.Buy_Price), srcStock = Math.max(num_(src.Stock), 0), srcValue = srcStock * srcAvg;
+  const outValue = round_(outs.reduce((s, o) => s + o.value, 0), 2), wasteCost = round_(waste * srcAvg, 2), inValue = round_(outValue + wasteCost, 2);
+  if (!opts.force && inValue > srcValue + 0.5) throw new Error('قيمة النواتج والهالك (' + round_(inValue, 2) + ') أكبر من قيمة ' + src.Name + ' كله (' + round_(srcValue, 2) + ') — قلّل الأسعار');
+  const batch = opts.id || newId_('SRT');
+  const date = dateOf_(data.Date), notes = clean_(data.Notes);
+  const rem = srcStock - consumed;
+  updateRow_('Materials', src._row, { Avg_Cost: rem > 0.0001 ? round_(Math.max(srcValue - inValue, 0) / rem, 4) : srcAvg });
+  adjustStock_(src.ID, wh.ID, -consumed);
+  const stamp = o => { if (opts.editedBy) { o.Edited_By = opts.editedBy; o.Edited_At = opts.editedAt || new Date(); } return o; };
+  appendObj_('Sorts', stamp({ ID: batch + '-0', Batch_ID: batch, Date: date, Role: 'خام', Material_ID: src.ID, Material_Name: src.Name, Warehouse_ID: wh.ID,
+    Qty: consumed, Value: inValue, Waste_Qty: waste, Notes: notes, User: opts.user || user.username }));
+  outs.forEach((o, i) => {
+    const mat = findById_('Materials', o.mat.ID), mAvg = num_(mat.Avg_Cost) || num_(mat.Buy_Price), base = Math.max(num_(mat.Stock), 0);
+    updateRow_('Materials', mat._row, { Avg_Cost: round_((base * mAvg + o.value) / (base + o.qty), 4) });
+    adjustStock_(mat.ID, wh.ID, o.qty);
+    appendObj_('Sorts', stamp({ ID: batch + '-' + (i + 1), Batch_ID: batch, Date: date, Role: 'ناتج', Material_ID: mat.ID, Material_Name: mat.Name, Warehouse_ID: wh.ID,
+      Qty: o.qty, Value: o.value, Waste_Qty: '', Notes: notes, User: opts.user || user.username }));
+  });
+  return { success: true, id: batch, consumed: consumed, value: inValue };
 }
 
 function deleteSort_(id, user) {
@@ -2345,7 +2425,7 @@ function costEvents_(matId) {
   readSheet_('StockMoves').filter(m => String(m.Material_ID) === id).forEach(m => { const w = num_(m.Waste_Qty); if (w) push(m.Date, m.ID, { q: -w, sheet: 'StockMoves', rec: m, field: 'Cost_Value', cq: w }); });
   readSheet_('PartnerTx').filter(r => r.Type === 'بضاعة' && String(r.Material_ID) === id).forEach(r => push(r.Date, r.ID, { q: -num_(r.Qty), sheet: 'PartnerTx', rec: r, field: 'Cost_Value', cq: num_(r.Qty) }));
   readSheet_('Extracts').filter(r => String(r.Material_ID) === id).forEach(r => push(r.Date, r.ID, { q: num_(r.Qty), v: num_(r.Value) }));
-  readSheet_('Sorts').filter(r => String(r.Material_ID) === id).forEach(r => push(r.Date, r.ID, r.Role === 'ناتج' ? { q: num_(r.Qty), v: num_(r.Value) } : { q: -num_(r.Qty) }));
+  readSheet_('Sorts').filter(r => String(r.Material_ID) === id).forEach(r => push(r.Date, r.ID, r.Role === 'ناتج' ? { q: num_(r.Qty), v: num_(r.Value) } : { q: -num_(r.Qty), ov: num_(r.Value) }));
   // نفس اللحظة: الداخل قبل الخارج
   return ev.sort((a, b) => a.t - b.t || (a.s < b.s ? -1 : a.s > b.s ? 1 : 0) || ((b.v !== undefined) - (a.v !== undefined)));
 }
@@ -2379,6 +2459,11 @@ function costReplay_(mat, until) {
       }
       stock = round_(stock + e.q);
       if (q > 1e-9 && e.v !== undefined) { const b = Math.max(stock - q, 0); avg = round_((b * avg + v) / (b + q), 4); }
+    } else if (e.q < 0 && e.ov !== undefined) {
+      // فرز: الكمية بتطلع بقيمة محددة (مش بالمتوسط)، فمتوسط الباقي بيتغير
+      const val = Math.max(stock, 0) * avg - e.ov;
+      stock = round_(stock + e.q);
+      if (stock > 1e-9) avg = round_(Math.max(val, 0) / stock, 4);
     } else if (e.q < 0) {
       const need = -e.q, a = avg || num_(mat.Buy_Price), covered = Math.max(Math.min(need, stock), 0);
       if (need - covered > 1e-9) pend.push({ e, cost: covered * a, short: need - covered });

@@ -11,7 +11,9 @@
         <button @click="partyFilter = 'all'; go('parties')"><i class="fa-solid fa-file-lines text-blue-600"></i><b>كشف حساب</b><small>عميل أو مورد</small></button>
         <button @click="capReport = true"><i class="fa-solid fa-building-columns text-slate-700"></i><b>رأس المال</b><small>الداخل والخارج وفين الفلوس</small></button>
         <button x-show="isAdmin" @click="openDistribute()"><i class="fa-solid fa-hand-holding-dollar text-emerald-600"></i><b>توزيع الأرباح</b><small>على الشركاء</small></button>
+        <button x-show="seeAll" @click="openSortRep()" class="rp-srt"><i class="fa-solid fa-filter text-teal-600"></i><b>الفرز</b><small>اللي اتفرز وطلع منه إيه</small></button>
         <button x-show="sortSources.length" @click="openSortReport()"><i class="fa-solid fa-scale-unbalanced text-teal-600"></i><b>كشف الفرز</b><small>الخلطات واللي طلع منها</small></button>
+        <button x-show="!limited" @click="openDiscounts()" class="rp-dsc"><i class="fa-solid fa-scissors text-amber-600"></i><b>الخصومات</b><small>خصم الوزن والمبلغ على الفواتير</small></button>
         <button x-show="seeAll" @click="openPricing()"><i class="fa-solid fa-wand-magic-sparkles text-violet-600"></i><b>التسعير الذكي</b><small>سعر مقترح من التكلفة</small></button>
         <button x-show="isAdmin" @click="openPriceBoard()"><i class="fa-solid fa-tags text-amber-600"></i><b>أسعار اليوم</b><small>لوحة الأسعار</small></button>
         <button @click="openAudit()"><i class="fa-solid fa-clock-rotate-left text-slate-500"></i><b>سجل التعديلات</b><small>مين عدّل إيه</small></button>

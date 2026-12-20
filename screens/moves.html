@@ -163,14 +163,14 @@
             </div>
           </template>
           <template x-for="b in filteredSorts" :key="b.ID">
-            <div class="bg-white p-4 rounded-2xl shadow-sm border-r-4 border-slate-300 opacity-90">
+            <div class="bg-white p-4 rounded-2xl shadow-sm border-r-4 border-teal-500">
               <div class="flex justify-between items-start gap-2">
                 <div>
-                  <p class="font-black"><span class="text-[10px] px-2 py-0.5 rounded-full ml-1 bg-slate-100 text-slate-600">فرز قديم</span><span x-text="b.raw.Material_Name + ' ' + fmt(b.raw.Qty) + ' ' + unitOf(b.raw.Material_ID)"></span></p>
+                  <p class="font-black"><span class="text-[10px] px-2 py-0.5 rounded-full ml-1 bg-teal-100 text-teal-700">فرز</span><span x-text="b.raw.Material_Name + ' ' + fmt(b.raw.Qty) + ' ' + unitOf(b.raw.Material_ID)"></span></p>
                   <p class="text-[10px] font-bold text-slate-400" x-text="fmtDate(b.Date, true) + ' - ' + whName(b.Warehouse_ID) + ' - ' + b.User + (b.Notes ? ' - ' + b.Notes : '')"></p>
                 </div>
                 <div x-show="seeAll" class="text-left text-[11px] font-bold">
-                  <p class="font-black" :class="b.gain >= 0 ? 'text-emerald-600' : 'text-rose-600'" x-text="(b.gain >= 0 ? 'ربح: ' : 'خسارة: ') + fmt(Math.abs(b.gain))"></p>
+                  <p x-show="Math.abs(b.gain) > 0.009" class="font-black" :class="b.gain >= 0 ? 'text-emerald-600' : 'text-rose-600'" x-text="(b.gain >= 0 ? 'ربح: ' : 'خسارة هالك: ') + fmt(Math.abs(b.gain))"></p>
                 </div>
               </div>
               <div class="mt-2 space-y-1">
@@ -179,9 +179,13 @@
                 </template>
                 <div class="px-3 py-1.5 bg-rose-50 rounded-xl flex justify-between text-xs font-bold text-rose-700"><span x-text="'هالك ' + fmt(b.wasteQty) + ' ' + unitOf(b.raw.Material_ID)"></span><span x-text="'استخلاص ' + sortYield(b) + '%'"></span></div>
               </div>
+              <div x-show="isAdmin" class="flex gap-2 mt-2 justify-end">
+                <button @click="openSort(null, b)" class="mini bg-amber-50 text-amber-700"><i class="fa-solid fa-pen ml-1"></i> تعديل</button>
+                <button @click="confirmDelete('deleteSort', b.ID, 'حذف عملية الفرز؟ الكميات والقيمة هترجع للأصل.')" class="mini bg-rose-50 text-rose-600"><i class="fa-solid fa-trash ml-1"></i> حذف</button>
+              </div>
             </div>
           </template>
-          <p x-show="!filteredExtracts.length && !filteredSorts.length && txFilter === 'sort'" class="text-center text-slate-400 font-bold py-8">لا توجد عمليات استخلاص</p>
+          <p x-show="!filteredExtracts.length && !filteredSorts.length && txFilter === 'sort'" class="text-center text-slate-400 font-bold py-8">لا توجد عمليات فرز</p>
         </div>
       </template>
 

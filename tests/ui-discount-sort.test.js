@@ -1,0 +1,83 @@
+// خصم الوزن/المبلغ في الفاتورة + تقرير الخصومات + الفرز الحر (ناتج موجود/جديد + هالك)
+const {chromium}=require('playwright');
+let ok=0,fail=0;const eq=(n,a,b)=>{const p=JSON.stringify(a)===JSON.stringify(b);p?ok++:fail++;console.log((p?'✓ ':'✗ ')+n+(p?'':'  got='+JSON.stringify(a)+' want='+JSON.stringify(b)));};
+(async()=>{const srv=await require('./helpers/server')(5182);const b=await chromium.launch();
+const p=await b.newPage({viewport:{width:390,height:844}});const errs=[];p.on('pageerror',e=>errs.push(e.message));
+const app=(fn,...a)=>p.evaluate(([f,a])=>{const x=document.body._x_dataStack[0];return new Function('x','a','return ('+f+')(x,...a)')(x,a)},[fn.toString(),a]);
+await p.goto('http://127.0.0.1:5182/index.html');await p.waitForFunction(()=>document.body._x_dataStack&&document.body._x_dataStack[0],null,{timeout:20000});await p.waitForTimeout(300);
+await app(async x=>{x.openWizard('offline');Object.assign(x.wizard,{name:'a',pass:'1234',pass2:'1234'});await x.createOffline();});await p.waitForTimeout(400);
+const ids=await app(async x=>{const A=(a,d)=>x.callApi(a,d);
+ const cu=(await A('saveMaterial',{Name:'نحاس',Unit:'كجم'})).id, mix=(await A('saveMaterial',{Name:'خلطة',Unit:'كجم'})).id, al=(await A('saveMaterial',{Name:'ألومنيوم',Unit:'كجم'})).id;
+ await x.fetchData();return {cu,mix,al};});
+
+// ===== خصم وزن في الشراء: المخزن ياخد الصافي =====
+await app(x=>x.openInvoice('شراء'));await p.waitForTimeout(200);
+await app((x,id)=>{const l=x.invForm.lines[0];l.Material_ID=id;l.Qty=1000;l.Unit_Price=10;x.invForm.Party='تاجر';x.invForm.Paid=0;},ids.cu);await p.waitForTimeout(100);
+await p.locator('.disc-add').first().click();await p.waitForTimeout(100);
+eq('disc box open',await p.locator('.disc-box:visible').count(),1);
+await p.fill('.disc-qty','50');await p.fill('.disc-amt','100');await p.waitForTimeout(100);
+eq('line total',await app(x=>[x.lineTotal(x.invForm.lines[0]),x.lineDiscValue(x.invForm.lines[0]),x.invTotal]),[9400,600,9400]);
+await app(async x=>{await x.saveInvoice();});await p.waitForTimeout(400);
+const buy=()=>app((x,id)=>{const t=x.data.Transactions.find(t=>t.Type==='شراء'&&t.Material_ID===id);return [Number(t.Qty),Number(t.Total),Number(t.Disc_Qty),Number(t.Disc_Amount),x.stockIn(id,'WH-MAIN'),x.round(x.matAvg(id))];},ids.cu);
+eq('purchase net',await buy(),[950,9400,50,100,950,9.89]);
+// تعديل: الخصم يرجع زي ما هو
+await app(x=>{const t=x.data.Transactions.find(t=>t.Type==='شراء');x.openEdit({type:'inv',rec:x.invoices.find(i=>i.ID===t.Invoice_ID)});});await p.waitForTimeout(300);
+eq('edit reloads',await app(x=>{const l=x.invForm.lines[0];return [x.num(l.Qty),l.dOn,x.num(l.Disc_Qty),x.num(l.Disc_Amount),x.invTotal];}),[1000,true,50,100,9400]);
+await app(x=>{x.invForm.lines[0].Disc_Amount='';});await app(async x=>{await x.saveInvoice();});await p.waitForTimeout(400);
+eq('edit saved',await buy(),[950,9500,50,0,950,10]);
+
+// ===== خصم في البيع بالطن: المخزن يطلع الوزن كامل =====
+await app(x=>x.openInvoice('بيع'));await p.waitForTimeout(200);
+await app((x,id)=>{const l=x.invForm.lines[0];l.Material_ID=id;l.Qty=500;l.Unit_Price=12;l.dOn=true;l.dTon=true;l.Disc_Qty=0.02;x.invForm.Party='مصنع';x.invForm.Paid=0;},ids.cu);await p.waitForTimeout(100);
+eq('sale ton disc',await app(x=>[x.lineDiscBase(x.invForm.lines[0]),x.lineTotal(x.invForm.lines[0])]),[20,5760]);
+await app(async x=>{await x.saveInvoice();});await p.waitForTimeout(400);
+eq('sale full weight',await app((x,id)=>{const t=x.data.Transactions.find(t=>t.Type==='بيع');return [Number(t.Qty),Number(t.Total),Number(t.Disc_Qty),Number(t.Cost_Total),x.stockIn(id,'WH-MAIN')];},ids.cu),[500,5760,20,5000,450]);
+eq('wa disc',await app(x=>{let s='';const o=x.waOpen;x.waOpen=(a,t)=>{s=t;};const t=x.data.Transactions.find(t=>t.Type==='بيع');x.waInvoice(x.invoices.find(i=>i.ID===t.Invoice_ID));x.waOpen=o;return s.includes('خصم');}),true);
+// خصم أكبر من الكمية مرفوض
+eq('bad disc',await app(async (x,id)=>(await x.callApi('saveInvoice',{Type:'بيع',Warehouse_ID:'WH-MAIN',Party:'مصنع',Paid:0,lines:[{Material_ID:id,Qty:10,Unit_Price:5,Disc_Qty:10}]})).success,ids.cu),false);
+
+// ===== تقرير الخصومات =====
+await app(x=>x.go('reports'));await p.waitForTimeout(200);
+await p.click('.rp-dsc');await p.waitForTimeout(200);
+eq('disc report',await app(x=>[x.dsc.show,x.discRows.length,x.discSum['شراء'].dq,x.discSum['شراء'].dqv,x.discSum['بيع'].dq,x.discSum['بيع'].dqv,x.discSum['بيع'].all]),[true,2,50,500,20,240,240]);
+await app(x=>{x.dsc.show=false;});
+
+// ===== الفرز =====
+await app(async (x,ids)=>{await x.callApi('saveInvoice',{Type:'شراء',Warehouse_ID:'WH-MAIN',Party:'تاجر',Paid:0,lines:[{Material_ID:ids.mix,Qty:1000,Unit_Price:20}]});await x.fetchData();},ids);
+await app(x=>x.go('stock'));await p.waitForTimeout(200);
+await p.locator('.bg-white.border-2:has-text("خلطة") .rm-btn').first().click();await p.waitForTimeout(150);
+await p.locator('.rm-menu:visible button:has-text("فرز الصنف")').click();await p.waitForTimeout(200);
+eq('sort open',await app((x,id)=>[x.sortF.show,x.sortF.Source_ID===id,x.sortF.Warehouse_ID],ids.mix),[true,true,'WH-MAIN']);
+await app((x,id)=>{const o=x.sortF.outputs[0];o.Material_ID=id;o.Qty=200;o.Price=40;const n=x.newSortOut();n.isNew=true;n.newName='نحاس أحمر';n.Qty=100;n.Price=50;x.sortF.outputs.push(n);x.sortF.Waste_Qty=50;},ids.al);await p.waitForTimeout(150);
+eq('preview',await app(x=>{const v=x.sortPrev;return [v.consumed,v.remQty,x.round(v.remAvg),v.bad||''];}),[350,650,9.23,'']);
+eq('preview ui',await p.evaluate(()=>[document.querySelector('.srt-consumed').textContent,document.querySelector('.srt-rem').textContent.split(' ·')[0]]),['350 كجم','650 كجم']);
+await p.click('.srt-save');await p.waitForTimeout(600);
+const S=()=>app((x,ids)=>{const n=x.materials.find(m=>m.Name==='نحاس أحمر');return [x.stockIn(ids.mix,'WH-MAIN'),x.round(x.matAvg(ids.mix)),x.stockIn(ids.al,'WH-MAIN'),x.round(x.matAvg(ids.al)),n?x.stockIn(n.ID,'WH-MAIN'):null,n?x.round(x.matAvg(n.ID)):null];},ids);
+eq('after sort',await S(),[650,9.23,200,40,100,50]);
+eq('sort loss',await app(x=>x.round(x.sortBatches[0].gain)),-1000);
+// قيمة أكبر من الأصل مرفوضة
+eq('too much value',await app(async (x,ids)=>(await x.callApi('saveSort',{Source_ID:ids.mix,Warehouse_ID:'WH-MAIN',outputs:[{Material_ID:ids.al,Qty:100,Price:500}]})).success,ids),false);
+eq('too much qty',await app(async (x,ids)=>(await x.callApi('saveSort',{Source_ID:ids.mix,Warehouse_ID:'WH-MAIN',outputs:[{Material_ID:ids.al,Qty:900,Price:1}]})).success,ids),false);
+
+// تقرير الفرز
+await app(x=>x.go('reports'));await p.waitForTimeout(200);await p.click('.rp-srt');await p.waitForTimeout(200);
+eq('sort report',await app(x=>{const s=x.sortRepSum[0];return [x.sortRepBatches.length,s.name,s.qty,s.waste,s.wastePct,s.outs.length];}),[1,'خلطة',350,50,14.3,2]);
+await app(x=>{x.sortR.show=false;});
+
+// تعديل من الحركات
+await app(x=>{x.openEdit({type:'sort',rec:x.sortBatches[0]});});await p.waitForTimeout(200);
+eq('edit loads',await app(x=>[x.sortF.ID!=='',x.sortF.outputs.length,x.num(x.sortF.Waste_Qty)]),[true,2,50]);
+await app(x=>{x.sortF.Waste_Qty='';});await app(async x=>{await x.saveSort();});await p.waitForTimeout(600);
+eq('after edit',await S(),[700,10,200,40,100,50]);
+// حذف يرجع كل حاجة
+const bid=await app(x=>x.sortBatches[0].ID);
+await app(async (x,id)=>{await x.callApi('deleteSort',{id});await x.fetchData();},bid);
+eq('after delete',await S(),[1000,20,0,0,0,0]);
+
+// الصلاحيات
+await app(x=>{x.user.role='viewer';});await app(x=>x.openSort());eq('viewer no form',await app(x=>x.sortF.show),false);
+await app(x=>{x.user.role='worker';x.data.limited=true;x.go('reports');});await p.waitForTimeout(150);
+eq('worker no disc card',await p.locator('.rp-dsc:visible').count(),0);
+eq('no errors',errs,[]);
+console.log(ok+' ok, '+fail+' failed');
+await b.close();srv.close();process.exit(fail?1:0);})();

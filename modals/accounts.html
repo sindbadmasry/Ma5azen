@@ -123,3 +123,42 @@
     </template>
   </div>
 </div>
+
+<!-- ===================== تقرير الخصومات ===================== -->
+<div x-show="dsc.show && !limited" x-cloak class="fixed inset-0 z-[450] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4" @keydown.escape.window="dsc.show && (dsc.show = false)">
+  <div class="dsc-box bg-white w-full max-w-2xl rounded-t-lg sm:rounded-lg max-h-[96vh] flex flex-col">
+    <div class="jr-top">
+      <div class="flex justify-between items-center">
+        <h3 class="font-black text-lg"><i class="fa-solid fa-scissors ml-1 text-amber-600"></i> تقرير الخصومات</h3>
+        <div class="flex gap-1">
+          <button @click="printDiscounts()" class="p-2 bg-slate-100 rounded-xl text-slate-600" title="طباعة"><i class="fa-solid fa-print"></i></button>
+          <button @click="asPdf(() => printDiscounts())" class="p-2 bg-rose-50 rounded-xl text-rose-700" title="PDF"><i class="fa-solid fa-file-pdf"></i></button>
+          <button @click="dsc.show = false" class="p-2 text-slate-400 text-xl" title="إغلاق"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div><label class="lbl">من</label><input type="date" x-model="dsc.from" class="inp inp-sm"></div>
+        <div><label class="lbl">إلى</label><input type="date" x-model="dsc.to" class="inp inp-sm"></div>
+      </div>
+      <div class="jr-chips">
+        <template x-for="o in [{k:'',n:'الكل'},{k:'شراء',n:'الشراء'},{k:'بيع',n:'البيع'}]" :key="o.k"><button @click="dsc.type = o.k" :class="dsc.type === o.k ? 'on' : ''" x-text="o.n"></button></template>
+        <button @click="dsc.from = ''" :class="!dsc.from ? 'on' : ''">من البداية</button>
+      </div>
+      <input type="text" x-model="dsc.q" placeholder="بحث بالعميل أو المورد أو الصنف..." class="inp inp-sm">
+    </div>
+    <div class="overflow-y-auto custom-scrollbar flex-1 p-4 space-y-3">
+      <div class="jr-sum">
+        <div class="dr"><small>خصومات الشراء (لينا)</small><b class="dsc-buy" x-text="fmt(discSum['شراء'].all)"></b><em x-text="discSum['شراء'].n + ' سطر · وزن ' + fmt(discSum['شراء'].dq) + ' · مبلغ ' + fmt(discSum['شراء'].da)"></em></div>
+        <div class="cr"><small>خصومات البيع (علينا)</small><b class="dsc-sell" x-text="fmt(discSum['بيع'].all)"></b><em x-text="discSum['بيع'].n + ' سطر · وزن ' + fmt(discSum['بيع'].dq) + ' · مبلغ ' + fmt(discSum['بيع'].da)"></em></div>
+      </div>
+      <template x-for="r in discRows" :key="r.t.ID">
+        <div class="dsc-row" @click="isAdmin && openEdit({type:'inv', rec: invoices.find(i => i.ID === (r.t.Invoice_ID || r.t.ID))})">
+          <div class="flex justify-between gap-2"><b x-text="r.party"></b><span class="jr-t" :class="r.type === 'بيع' ? 's' : 'b'" x-text="r.type"></span></div>
+          <p><span x-text="fmtDate(r.date) + ' · ' + r.mat"></span></p>
+          <p class="font-black"><span x-show="r.dq" x-text="'وزن ' + fmt(r.dq) + ' ' + r.unit + ' (' + fmt(r.dqv) + ' ج)'"></span><span x-show="r.dq && r.da"> + </span><span x-show="r.da" x-text="'مبلغ ' + fmt(r.da) + ' ج'"></span><span class="float-left" x-text="'= ' + fmt(r.all) + ' ج'"></span></p>
+        </div>
+      </template>
+      <p x-show="!discRows.length" class="text-center text-slate-400 font-bold py-6">مفيش خصومات في الفترة دي</p>
+    </div>
+  </div>
+</div>

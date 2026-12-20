@@ -196,16 +196,16 @@ window.KhordaParts.push(() => ({
     printInvoice(inv) {
       const e = s => this.escape(s);
       const rest = inv.Total - inv.Paid;
-      const hasScale = inv.lines.some(l => l.Gross);
+      const hasScale = inv.lines.some(l => l.Gross), hasDisc = inv.lines.some(l => this.discText(l));
       const rows = inv.lines.map((l, i) => {
         const unit = l.Pack_Name || this.unitOf(l.Material_ID);
         const qty = l.Pack_Name ? `${this.fmt(l.Pack_Qty)} ${e(l.Pack_Name)}<br><small>(${this.fmt(l.Qty)} ${e(this.unitOf(l.Material_ID))})</small>` : `${this.fmt(l.Qty)} ${e(unit)}`;
-        return `<tr><td>${i + 1}</td><td>${e(l.Material_Name)}</td>${hasScale ? `<td>${l.Gross ? this.fmt(l.Gross) : ''}</td><td>${l.Gross ? this.fmt(l.Tare) : ''}</td>` : ''}<td>${qty}</td><td>${this.fmt(l.Unit_Price)} / ${e(unit)}</td><td>${this.fmt(l.Total)}</td></tr>`;
+        return `<tr><td>${i + 1}</td><td>${e(l.Material_Name)}</td>${hasScale ? `<td>${l.Gross ? this.fmt(l.Gross) : ''}</td><td>${l.Gross ? this.fmt(l.Tare) : ''}</td>` : ''}<td>${qty}</td><td>${this.fmt(l.Unit_Price)} / ${e(unit)}</td>${hasDisc ? `<td>${e(this.discText(l))}</td>` : ''}<td>${this.fmt(l.Total)}</td></tr>`;
       }).join('');
       const body = `${this.printHeader()}<h3>فاتورة ${e(inv.Type)}</h3>
         <p class="muted">رقم: ${e(inv.ID)} — التاريخ: ${e(this.fmtDate(inv.Date, true))} — ${e(this.whName(this.txWh(inv)))}</p>
         <p><b>${inv.Type === 'شراء' ? 'المورد' : 'العميل'}:</b> ${e(inv.Party)}${inv.Truck_No ? ` — <b>العربية:</b> ${e(inv.Truck_No)}` : ''}${inv.Driver ? ` — <b>السواق:</b> ${e(inv.Driver)}` : ''}</p>
-        <table><tr><th>#</th><th>الصنف</th>${hasScale ? '<th>قائم</th><th>فارغ</th>' : ''}<th>الكمية</th><th>السعر</th><th>القيمة</th></tr>${rows}</table>
+        <table><tr><th>#</th><th>الصنف</th>${hasScale ? '<th>قائم</th><th>فارغ</th>' : ''}<th>الكمية</th><th>السعر</th>${hasDisc ? '<th>الخصم</th>' : ''}<th>القيمة</th></tr>${rows}</table>
         <p class="total">الإجمالي: ${this.fmt(inv.Total)} ج</p><p>المدفوع: ${this.fmt(inv.Paid)} ج</p>
         ${rest > 0.001 ? `<p>المتبقي: ${this.fmt(rest)} ج</p>` : ''}
         ${inv.Notes ? `<p>ملاحظات: ${e(inv.Notes)}</p>` : ''}<p class="muted">المستخدم: ${e(inv.User)}</p>`;

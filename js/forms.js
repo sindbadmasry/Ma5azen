@@ -16,6 +16,7 @@ window.KhordaParts.push(() => ({
       else if (ref.type === 'ct') this.openCashTransferModal(r);
       else if (ref.type === 'pt') this.openPartyTransfer('', r);
       else if (ref.type === 'ex') this.openExtractModal(r);
+      else if (ref.type === 'sort') this.openSort(null, r);
       else if (ref.type === 'ptx') this.openPtxModal(null, r.Type, r);
       else if (ref.type === 'cc') this.openCashCount(r.Cashbox_ID, r);
       else if (ref.type === 'wo') this.openWriteOff(r.Party, r);
@@ -27,7 +28,7 @@ window.KhordaParts.push(() => ({
     openTxModal(type, mat, rec) { this.openInvoice(type, mat, rec); },
     invSummary(i) { return i.lines.map(l => l.Material_Name + ' ' + this.txQtyText(l)).join('، '); },
     newLine(mat) {
-      const l = { key: ++this.lineKey, Material_ID: mat ? mat.ID : '', Pack_Name: '', useScale: false, Gross: '', Tare: '', Qty: '', Unit_Price: '', ton: false };
+      const l = { key: ++this.lineKey, Material_ID: mat ? mat.ID : '', Pack_Name: '', useScale: false, Gross: '', Tare: '', Qty: '', Unit_Price: '', ton: false, dOn: false, Disc_Qty: '', dTon: false, Disc_Amount: '' };
       if (mat) this.onLineMaterial(l);
       return l;
     },
@@ -38,7 +39,8 @@ window.KhordaParts.push(() => ({
           ID: inv.ID, orig: inv.Date, Type: inv.Type, Warehouse_ID: this.txWh(inv), Party: cash ? '' : inv.Party,
           Paid: Math.abs(inv.Paid - inv.Total) < 0.01 ? '' : inv.Paid, Source: this.srcOf(inv), Date: this.dateKey(inv.Date), Notes: inv.Notes || '',
           Truck_No: inv.Truck_No || '', Driver: inv.Driver || '', Photos: this.photoIds(inv.Photos), newPhotos: [],
-          lines: inv.lines.map(t => ({ key: ++this.lineKey, Material_ID: t.Material_ID, Pack_Name: t.Pack_Name || '', useScale: !!t.Gross, Gross: t.Gross, Tare: t.Tare, Qty: t.Pack_Name ? t.Pack_Qty : t.Qty, Unit_Price: t.Unit_Price, ton: false })),
+          lines: inv.lines.map(t => ({ key: ++this.lineKey, Material_ID: t.Material_ID, Pack_Name: t.Pack_Name || '', useScale: !!t.Gross, Gross: t.Gross, Tare: t.Tare, Qty: t.Pack_Name ? t.Pack_Qty : (inv.Type === 'شراء' && !t.Gross ? this.round(this.num(t.Qty) + this.num(t.Disc_Qty)) : t.Qty), Unit_Price: t.Unit_Price, ton: false,
+            dOn: !!(this.num(t.Disc_Qty) || this.num(t.Disc_Amount)), Disc_Qty: this.num(t.Disc_Qty) || '', dTon: false, Disc_Amount: this.num(t.Disc_Amount) || '' })),
           T: this.newTransport(inv, this.txWh(inv), inv.Type === 'شراء'), part: false, ackSig: '', prevParty: '', savedMsg: '',
           more: !!(inv.Truck_No || inv.Driver || inv.Notes || this.photoIds(inv.Photos).length)
         };
@@ -110,7 +112,12 @@ window.KhordaParts.push(() => ({
     lineUnitName(l) { return l.Pack_Name || (this.lineMat(l) ? this.lineMat(l).Unit : 'وحدة'); },
     lineUnits(l) { return l.useScale && !l.Pack_Name ? Math.round((this.num(l.Gross) - this.num(l.Tare)) * 1000) / 1000 : this.num(l.Qty); },
     lineBase(l) { return Math.round(this.lineUnits(l) * this.lineFactor(l) * 1000) / 1000; },
-    lineTotal(l) { return this.round(this.lineUnits(l) * this.lineUnitPrice(l)); },
+    /* الخصم: وزن بوحدة الصنف (للأصناف بالكيلو تقدر تكتبه طن) + مبلغ ثابت على السطر */
+    lineDiscBase(l) { if (!l.dOn) return 0; return Math.round(this.num(l.Disc_Qty) * (l.dTon && this.isKgMat(this.lineMat(l)) ? 1000 : 1) * 1000) / 1000; },
+    lineBilledBase(l) { return Math.round((this.lineBase(l) - this.lineDiscBase(l)) * 1000) / 1000; },
+    lineGrossTotal(l) { return this.round(this.lineUnits(l) * this.lineUnitPrice(l)); },
+    lineTotal(l) { return this.round((this.lineUnits(l) - this.lineDiscBase(l) / (this.lineFactor(l) || 1)) * this.lineUnitPrice(l) - (l.dOn ? this.num(l.Disc_Amount) : 0)); },
+    lineDiscValue(l) { return this.round(this.lineGrossTotal(l) - this.lineTotal(l)); },
     /* السعر المقترح: سعر الصنف لو متسجل، وإلا آخر سعر اتعامل بيه (للعميل/المورد ده الأول). مفيش سعر = الخانة فاضية مش صفر */
     onLineMaterial(l) {
       const m = this.lineMat(l);
@@ -149,6 +156,9 @@ window.KhordaParts.push(() => ({
         if (!l.Material_ID) return this.notify('اختر الصنف في السطر ' + (i + 1), 'error');
         if (this.lineUnits(l) <= 0) return this.notify('الكمية في السطر ' + (i + 1) + ' يجب أن تكون أكبر من صفر', 'error');
         if (l.Unit_Price === '' || l.Unit_Price === null || this.num(l.Unit_Price) < 0) return this.notify('اكتب السعر في السطر ' + (i + 1), 'error');
+        if (this.num(l.Disc_Qty) < 0 || this.num(l.Disc_Amount) < 0) return this.notify('الخصم غير صالح في السطر ' + (i + 1), 'error');
+        if (this.lineDiscBase(l) > 0 && this.lineBilledBase(l) <= 0) return this.notify('خصم الوزن أكبر من الكمية في السطر ' + (i + 1), 'error');
+        if (this.lineTotal(l) < -0.001) return this.notify('خصم المبلغ أكبر من قيمة السطر ' + (i + 1), 'error');
       }
       if (this.invShortages.length) return this.notify(this.invShortages[0], 'error');
       const mode = this.invPayMode;
@@ -175,7 +185,8 @@ window.KhordaParts.push(() => ({
         lines: f.lines.map(l => {
           const scale = l.useScale && !l.Pack_Name;
           return { Material_ID: l.Material_ID, Gross: scale ? l.Gross : '', Tare: scale ? l.Tare : '', Qty: l.Pack_Name ? '' : this.lineUnits(l),
-            Pack_Name: l.Pack_Name, Pack_Factor: l.Pack_Name ? this.lineFactor(l) : '', Pack_Qty: l.Pack_Name ? this.lineUnits(l) : '', Unit_Price: this.rnd(this.lineUnitPrice(l), 6) };
+            Pack_Name: l.Pack_Name, Pack_Factor: l.Pack_Name ? this.lineFactor(l) : '', Pack_Qty: l.Pack_Name ? this.lineUnits(l) : '', Unit_Price: this.rnd(this.lineUnitPrice(l), 6),
+            Disc_Qty: l.dOn ? this.lineDiscBase(l) : '', Disc_Amount: l.dOn ? this.round(this.num(l.Disc_Amount)) : '' };
         })
       };
       if (f.lines.some(l => this.num(l.Unit_Price) === 0)) payload.Zero_OK = true;
@@ -250,8 +261,13 @@ window.KhordaParts.push(() => ({
     },
     partyPhone(name) { const p = (this.data.Parties || []).find(x => String(x.Name).trim() === String(name).trim()); return p ? p.Phone : ''; },
     waOpen(phone, text) { window.open('https://wa.me/' + this.waNumber(phone) + '?text=' + encodeURIComponent(text), '_blank'); },
+    /* نص خصم سطر الفاتورة (لو فيه) */
+    discText(t) {
+      const q = this.num(t.Disc_Qty), a = this.num(t.Disc_Amount);
+      return [q ? 'خصم وزن ' + this.fmt(q) + ' ' + this.unitOf(t.Material_ID) : '', a ? 'خصم ' + this.fmt(a) + ' ج' : ''].filter(Boolean).join(' + ');
+    },
     waInvoice(inv) {
-      const lines = inv.lines.map(l => '• ' + l.Material_Name + ': ' + this.txQtyText(l) + ' × ' + this.fmt(l.Unit_Price) + ' = ' + this.fmt(l.Total));
+      const lines = inv.lines.map(l => '• ' + l.Material_Name + ': ' + this.txQtyText(l) + ' × ' + this.fmt(l.Unit_Price) + (this.discText(l) ? ' (' + this.discText(l) + ')' : '') + ' = ' + this.fmt(l.Total));
       const rest = inv.Total - inv.Paid;
       const parts = [this.shopName, 'فاتورة ' + inv.Type + ' رقم ' + inv.ID, 'التاريخ: ' + this.fmtDate(inv.Date, true), inv.Truck_No ? 'رقم العربية: ' + inv.Truck_No : '', '', ...lines, '',
         'الإجمالي: ' + this.fmt(inv.Total) + ' ج', 'المدفوع: ' + this.fmt(inv.Paid) + ' ج', rest > 0.001 ? 'المتبقي: ' + this.fmt(rest) + ' ج' : ''];

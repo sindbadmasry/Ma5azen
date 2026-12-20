@@ -58,7 +58,9 @@ eq('closed after save',await app(x=>x.matModal.show),false);
 
 // ---------- خلطة للفرز ----------
 await app(x=>x.openMaterialModal());await wait(200);
-await p.fill('#mf-name','خلطة الكسارة');await p.click('.mf .fold-h');await p.click('.mf-chk');await wait(100);
+await p.fill('#mf-name','خلطة الكسارة');await p.click('.mf .fold-h');await wait(100);
+eq('new item: no sorting flag (فرز حر)',await p.locator('.mf-chk:visible').count(),0);
+await app(x=>{x.matForm.For_Sorting=true;});await wait(100);
 eq('sorting mix: no sell price',await p.locator('#mf-sell:visible').count(),0);
 eq('sorting summary',await txt('.mf .review-box .rv-t'),'خلطة الكسارة خلطة للفرز، المخزون بتاعه بيتحسب بالكيلو. بتشتريها بالكيلو أو بالطن. رصيدها = الكمية اللي لسه ما اتفرزتش، وبتستخلص منها أصناف.');
 await app(x=>{x.matModal.show=false;});

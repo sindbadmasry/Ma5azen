@@ -15,9 +15,8 @@ window.KhordaParts.push(() => ({
         { name: 'فواتير', items: [
           { label: 'شراء', icon: 'fa-solid fa-truck-ramp-box', cls: 'k-g', run: () => this.openTxModal('شراء') },
           { label: 'بيع', icon: 'fa-solid fa-file-invoice-dollar', cls: 'k-b', run: () => this.openTxModal('بيع') },
-          { label: 'من الدفتر', icon: 'fa-solid fa-book-open', cls: 'k-n', run: () => this.openBook() },
-          { label: 'استخلاص من الفرز', icon: 'fa-solid fa-filter', cls: 'k-t', run: () => this.openExtractModal() }
-        ] },
+          { label: 'من الدفتر', icon: 'fa-solid fa-book-open', cls: 'k-n', run: () => this.openBook() }
+        ].concat(a ? [{ label: 'فرز', icon: 'fa-solid fa-filter', cls: 'k-t', run: () => this.openSort() }] : []).concat(this.sortSources.length ? [{ label: 'استخلاص (خلطة قديمة)', icon: 'fa-solid fa-flask', cls: 'k-t', run: () => this.openExtractModal() }] : []) },
         { name: 'فلوس', items: [
           { label: 'قبض من عميل', icon: 'fa-solid fa-arrow-down', cls: 'k-g', run: () => this.openPaymentModal('قبض') },
           { label: 'صرف لمورد', icon: 'fa-solid fa-arrow-up', cls: 'k-r', run: () => this.openPaymentModal('صرف') },
@@ -64,7 +63,8 @@ window.KhordaParts.push(() => ({
         { label: 'سند قبض', icon: 'fa-solid fa-arrow-down', run: () => this.openPaymentModal('قبض') },
         { label: 'سند صرف', icon: 'fa-solid fa-arrow-up', run: () => this.openPaymentModal('صرف') },
         { label: 'مصروف', icon: 'fa-solid fa-receipt', run: () => this.openExpenseModal() },
-        { label: 'استخلاص من الفرز', icon: 'fa-solid fa-filter', run: () => this.openExtractModal() },
+        ...(this.isAdmin ? [{ label: 'فرز', icon: 'fa-solid fa-filter', run: () => this.openSort() }] : []),
+        ...(this.sortSources.length ? [{ label: 'استخلاص (خلطة قديمة)', icon: 'fa-solid fa-flask', run: () => this.openExtractModal() }] : []),
         { label: 'نقل بين المخازن', icon: 'fa-solid fa-dolly', run: () => this.openMoveModal('نقل') },
         { label: 'هالك', icon: 'fa-solid fa-dumpster-fire', run: () => this.openMoveModal('هالك') },
         { label: 'تحويل نقدية', icon: 'fa-solid fa-money-bill-transfer', run: () => this.openCashTransferModal() },

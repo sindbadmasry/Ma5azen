@@ -160,3 +160,111 @@
     </template>
   </div>
 </div>
+
+<!-- ===================== الفرز: أي صنف ← نواتج بسعر يدوي + هالك ===================== -->
+<div x-show="sortF.show && isAdmin" x-cloak class="fixed inset-0 z-[500] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4" @keydown.escape.window="sortF.show && (sortF.show = false)">
+  <div class="srt-box bg-white w-full max-w-lg rounded-t-lg sm:rounded-lg max-h-[96vh] flex flex-col">
+    <div class="p-4 border-b flex justify-between items-center">
+      <h3 class="font-black text-lg"><i class="fa-solid fa-filter ml-1 text-teal-600"></i> <span x-text="sortF.ID ? 'تعديل الفرز' : 'فرز صنف'"></span></h3>
+      <button @click="sortF.show = false" class="text-slate-400 text-xl" title="إغلاق"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="overflow-y-auto custom-scrollbar flex-1 p-4 space-y-3">
+      <div class="grid grid-cols-2 gap-2">
+        <div><label class="lbl">بنفرز إيه</label>
+          <select x-model="sortF.Source_ID" @change="sortPickSource()" class="inp srt-src"><option value="">— اختار الصنف —</option>
+            <template x-for="m in sortedMaterials" :key="m.ID"><option :value="m.ID" :selected="m.ID === sortF.Source_ID" x-text="m.Name + ' (' + fmt(matQty(m)) + ' ' + m.Unit + ')'"></option></template></select></div>
+        <div><label class="lbl">المخزن</label>
+          <select x-model="sortF.Warehouse_ID" class="inp"><template x-for="w in myWarehouses" :key="w.ID"><option :value="w.ID" :selected="w.ID === sortF.Warehouse_ID" x-text="w.Name + (sortF.Source_ID ? ' (' + fmt(stockIn(sortF.Source_ID, w.ID)) + ')' : '')"></option></template></select></div>
+      </div>
+      <p x-show="sortF.Source_ID" class="srt-src-info" x-text="'متاح ' + fmt(sortPrev.avail) + ' ' + sortPrev.unit + ' · قيمة الصنف كله ' + fmt(sortPrev.srcValue) + ' (' + fmt(rnd(sortPrev.avg, 4)) + ' لل' + sortPrev.unit + ')'"></p>
+
+      <span class="lbl m-0">طلع منه إيه</span>
+      <template x-for="(o, i) in sortF.outputs" :key="o.key">
+        <div class="srt-out">
+          <div class="flex gap-2 items-center">
+            <select x-show="!o.isNew" x-model="o.Material_ID" class="inp inp-sm flex-1 srt-mat"><option value="">— اختار الناتج —</option>
+              <template x-for="m in sortOutMats" :key="m.ID"><option :value="m.ID" :selected="m.ID === o.Material_ID" x-text="m.Name"></option></template></select>
+            <input x-show="o.isNew" type="text" x-model="o.newName" placeholder="اسم الصنف الجديد" class="inp inp-sm flex-1 srt-new">
+            <button type="button" @click="o.isNew = !o.isNew; o.Material_ID = ''" class="mini bg-teal-50 text-teal-700 srt-newbtn" x-text="o.isNew ? 'من الموجود' : '+ صنف جديد'"></button>
+            <button x-show="sortF.outputs.length > 1" type="button" @click="sortF.outputs.splice(i, 1)" class="text-rose-600 px-1" title="حذف"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="lbl" x-text="'الكمية (' + (sortOutUnit(o) || '') + ')'"></label><input type="number" step="any" min="0" x-model="o.Qty" class="inp inp-sm srt-qty"></div>
+            <div><label class="lbl" x-text="'السعر لل' + (sortOutUnit(o) || 'وحدة')"></label><input type="number" step="any" min="0" x-model="o.Price" class="inp inp-sm srt-price"></div>
+          </div>
+          <p x-show="sortPrev.lines[i] && sortPrev.lines[i].value" class="text-[11px] font-black text-teal-700 text-left" x-text="'= ' + fmt(sortPrev.lines[i] && sortPrev.lines[i].value) + ' ج'"></p>
+        </div>
+      </template>
+      <button type="button" @click="sortF.outputs.push(newSortOut())" class="add-dash w-full"><i class="fa-solid fa-plus ml-1"></i> ناتج تاني</button>
+
+      <div><label class="lbl" x-text="'الهالك (' + (sortPrev.unit || '') + ') — اللي اتفرز وماطلعش منه حاجة'"></label><input type="number" step="any" min="0" x-model="sortF.Waste_Qty" class="inp srt-waste" placeholder="0"></div>
+
+      <div x-show="sortF.Source_ID" class="wm-lines srt-prev">
+        <p><span>اتفرز من الأصل</span><b class="srt-consumed" x-text="fmt(sortPrev.consumed) + ' ' + sortPrev.unit"></b></p>
+        <p><span>قيمة النواتج (بسعرك)</span><b x-text="fmt(sortPrev.outValue)"></b></p>
+        <p x-show="num(sortF.Waste_Qty) > 0"><span x-text="'الهالك ' + sortPrev.wastePct + '% (بمتوسط الأصل) — خسارة فرز'"></span><b class="neg" x-text="fmt(sortPrev.wasteCost)"></b></p>
+        <p><span>يتخصم من قيمة الأصل</span><b x-text="fmt(sortPrev.inValue)"></b></p>
+        <p class="tot"><span x-text="'الباقي من ' + ((materialById(sortF.Source_ID) || {}).Name || '')"></span><b class="srt-rem" x-text="fmt(sortPrev.remQty) + ' ' + sortPrev.unit + (sortPrev.remQty > 0 ? ' · ' + fmt(rnd(sortPrev.remAvg, 4)) + ' لل' + sortPrev.unit : '')"></b></p>
+      </div>
+      <p x-show="sortPrev.bad" class="wbox wb-err srt-bad"><i class="fa-solid fa-triangle-exclamation"></i><span x-text="sortPrev.bad"></span></p>
+
+      <div class="grid grid-cols-2 gap-2">
+        <div><label class="lbl">التاريخ</label><input type="date" x-model="sortF.Date" :class="dateCls(sortF.Date)" class="inp"></div>
+        <div><label class="lbl">ملاحظات</label><input type="text" x-model="sortF.Notes" class="inp"></div>
+      </div>
+    </div>
+    <div class="p-4 border-t"><button @click="saveSort()" class="w-full py-3 bg-teal-600 text-white rounded-2xl font-black srt-save" x-text="sortF.ID ? 'حفظ التعديل' : 'حفظ الفرز'"></button></div>
+  </div>
+</div>
+
+<!-- ===================== تقرير الفرز ===================== -->
+<div x-show="sortR.show && seeAll" x-cloak class="fixed inset-0 z-[450] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4" @keydown.escape.window="sortR.show && !sortF.show && (sortR.show = false)">
+  <div class="bg-white w-full max-w-2xl rounded-t-lg sm:rounded-lg max-h-[96vh] flex flex-col">
+    <div class="jr-top">
+      <div class="flex justify-between items-center">
+        <h3 class="font-black text-lg"><i class="fa-solid fa-filter ml-1 text-teal-600"></i> تقرير الفرز</h3>
+        <div class="flex gap-1">
+          <button x-show="isAdmin" @click="openSort()" class="p-2 bg-teal-50 rounded-xl text-teal-700" title="فرز جديد"><i class="fa-solid fa-plus"></i></button>
+          <button @click="printSortRep()" class="p-2 bg-slate-100 rounded-xl text-slate-600" title="طباعة"><i class="fa-solid fa-print"></i></button>
+          <button @click="asPdf(() => printSortRep())" class="p-2 bg-rose-50 rounded-xl text-rose-700" title="PDF"><i class="fa-solid fa-file-pdf"></i></button>
+          <button @click="sortR.show = false" class="p-2 text-slate-400 text-xl" title="إغلاق"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div><label class="lbl">من</label><input type="date" x-model="sortR.from" class="inp inp-sm"></div>
+        <div><label class="lbl">إلى</label><input type="date" x-model="sortR.to" class="inp inp-sm"></div>
+        <select x-model="sortR.src" class="inp inp-sm"><option value="">كل الأصناف</option><template x-for="m in sortedMaterials" :key="m.ID"><option :value="m.ID" x-text="m.Name"></option></template></select>
+        <select x-model="sortR.wh" class="inp inp-sm"><option value="">كل المخازن</option><template x-for="w in warehouses" :key="w.ID"><option :value="w.ID" x-text="w.Name"></option></template></select>
+      </div>
+      <div class="jr-chips"><button @click="sortR.from = ''" :class="!sortR.from ? 'on' : ''">من البداية</button></div>
+    </div>
+    <div class="overflow-y-auto custom-scrollbar flex-1 p-4 space-y-3">
+      <template x-for="s in sortRepSum" :key="s.id">
+        <div class="srt-sum">
+          <div class="flex justify-between"><b x-text="s.name"></b><small x-text="s.n + ' عملية'"></small></div>
+          <p x-text="'اتفرز ' + fmt(s.qty) + ' ' + s.unit + ' بقيمة ' + fmt(s.value) + ' ج'"></p>
+          <table class="jr-tbl">
+            <thead><tr><th class="text-right">الناتج</th><th>الكمية</th><th>النسبة</th><th>متوسط السعر</th><th>القيمة</th></tr></thead>
+            <tbody>
+              <template x-for="o in s.outs" :key="o.name"><tr><td x-text="o.name"></td><td class="n" x-text="fmt(o.qty) + ' ' + o.unit"></td><td class="n" x-text="o.pct === null ? '—' : o.pct + '%'"></td><td class="n" x-text="fmt(o.price)"></td><td class="n" x-text="fmt(o.value)"></td></tr></template>
+              <tr x-show="s.waste"><td class="text-rose-700 font-black">هالك</td><td class="n text-rose-700" x-text="fmt(s.waste) + ' ' + s.unit"></td><td class="n text-rose-700" x-text="s.wastePct + '%'"></td><td></td><td class="n text-rose-700" x-text="fmt(s.wasteCost)"></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </template>
+      <p class="text-xs font-black text-slate-500">العمليات</p>
+      <template x-for="b in sortRepBatches" :key="b.ID">
+        <div class="dsc-row srt-op">
+          <div class="flex justify-between gap-2"><b x-text="b.raw.Material_Name + ' ' + fmt(b.raw.Qty) + ' ' + unitOf(b.raw.Material_ID)"></b><span class="text-[10px] text-slate-400" x-text="fmtDate(b.Date) + ' · ' + whName(b.Warehouse_ID)"></span></div>
+          <template x-for="o in b.outputs" :key="o.ID"><p x-text="'← ' + o.Material_Name + ' ' + fmt(o.Qty) + ' ' + unitOf(o.Material_ID) + ' × ' + fmt(sortBatchPrice(o)) + ' = ' + fmt(o.Value)"></p></template>
+          <p x-show="b.wasteQty" class="text-rose-700" x-text="'هالك ' + fmt(b.wasteQty) + ' ' + unitOf(b.raw.Material_ID)"></p>
+          <div x-show="isAdmin" class="flex gap-2 justify-end">
+            <button @click="openSort(null, b)" class="mini bg-amber-50 text-amber-700"><i class="fa-solid fa-pen ml-1"></i> تعديل</button>
+            <button @click="confirmDelete('deleteSort', b.ID, 'حذف عملية الفرز؟ الكميات والقيمة هترجع للأصل.')" class="mini bg-rose-50 text-rose-600"><i class="fa-solid fa-trash ml-1"></i> حذف</button>
+          </div>
+        </div>
+      </template>
+      <p x-show="!sortRepBatches.length" class="text-center text-slate-400 font-bold py-6">مفيش عمليات فرز في الفترة دي</p>
+    </div>
+  </div>
+</div>
