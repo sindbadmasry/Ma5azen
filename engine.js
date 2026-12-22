@@ -217,11 +217,21 @@
       const run = async () => {
         await this.ready;
         let res;
+        // العملية كلها أو ولا حاجة: لو فشلت الجداول ترجع زي ما كانت
+        const snap = {}, order = this.order.slice();
+        Object.keys(this.sheets).forEach(n => { snap[n] = this.sheets[n].rows.map(r => r.slice()); });
         try {
           // نسخة JSON حتى لا تتسرب كائنات (تواريخ...) بين التطبيق والمحرك
           res = JSON.parse(JSON.stringify(this.api.handle(JSON.parse(JSON.stringify(body)))));
         } catch (e) {
           res = { success: false, error: String(e && e.message || e) };
+        }
+        if (!res || res.success === false) {
+          this.order = order.filter(s => s.n in snap);
+          Object.keys(this.sheets).forEach(n => { if (!(n in snap)) delete this.sheets[n]; });
+          this.order.forEach(s => { s.rows = snap[s.n]; this.sheets[s.n] = s; });
+          this.dirty.clear();
+          this.api.reset();
         }
         await this.persist();
         return res;

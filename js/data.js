@@ -207,7 +207,7 @@ window.KhordaParts.push(() => ({
     whCashbox(whId) { const w = this.whById(whId); return (w && w.Cashbox_ID) || this.generalCb; },
     materialById(id) { return this.materials.find(m => String(m.ID) === String(id)); },
     unitOf(id) { const m = this.materialById(id); return m ? m.Unit : ''; },
-    matAvg(id) { const m = this.materialById(id); return m ? this.num(m.Avg_Cost || m.Buy_Price) : 0; },
+    matAvg(id) { const m = this.materialById(id); if (!m) return 0; const a = this.num(m.Avg_Cost); return a || (this.num(m.Stock) > 0.0001 && m.Avg_Cost !== '' && m.Avg_Cost != null ? 0 : this.num(m.Buy_Price)); },
     get selectedMaterial() { return this.materialById(this.txForm.Material_ID); },
     txWh(t) { return t.Warehouse_ID || this.mainWh; },
     moneyCb(r) { return r.Advance_Holder || r.Partner_ID || r.Credit === 'نعم' ? '' : (r.Cashbox_ID || this.generalCb); },

@@ -188,7 +188,8 @@ function handle(req) {
 /* ====================== أدوات عامة + ذاكرة مؤقتة لكل طلب ====================== */
 
 let CACHE_ = {}, HEAD_ = {};
-function resetCache_() { CACHE_ = {}; HEAD_ = {}; }
+function resetCache_() { CACHE_ = {}; HEAD_ = {}; STOCK_TOUCH_ = {}; }
+var STOCK_TOUCH_ = {};
 function invalidate_(name) { delete CACHE_[name]; }
 
 function sheet_(name) {
@@ -686,9 +687,17 @@ function stockQty_(materialId, warehouseId) {
   return row ? num_(row.Qty) : 0;
 }
 
+/** تكلفة الوحدة: المتوسط، ولو الصنف ليه رصيد ومتوسطه اتحسب صفر يفضل صفر (بضاعة من غير تكلفة)، غير كده سعر الشراء */
+function matCost_(mat) {
+  const a = num_(mat.Avg_Cost);
+  if (a) return a;
+  return num_(mat.Stock) > 0.0001 && mat.Avg_Cost !== '' && mat.Avg_Cost !== null && mat.Avg_Cost !== undefined ? 0 : num_(mat.Buy_Price);
+}
 function adjustStock_(materialId, warehouseId, delta) {
   if (!delta) return;
   const row = readSheet_('Stock').find(s => String(s.Material_ID) === String(materialId) && String(s.Warehouse_ID) === String(warehouseId));
+  const tk = materialId + '|' + warehouseId;
+  if (!(tk in STOCK_TOUCH_)) STOCK_TOUCH_[tk] = row ? num_(row.Qty) : 0;
   if (row) updateRow_('Stock', row._row, { Qty: round_(num_(row.Qty) + delta) });
   else appendObj_('Stock', { Material_ID: materialId, Warehouse_ID: warehouseId, Qty: round_(delta) });
   const mat = findById_('Materials', materialId);
@@ -946,12 +955,12 @@ function createInvoice_(data, user, opts) {
   try {
     lines.forEach((l, i) => {
       const mat = findById_('Materials', l.mat.ID);
-      const avg = num_(mat.Avg_Cost) || num_(mat.Buy_Price);
+      const avg = matCost_(mat);
       let costTotal;
       if (type === 'شراء') {
         const base = Math.max(num_(mat.Stock), 0);
         costTotal = round_(l.total + l.extra, 2);
-        updateRow_('Materials', mat._row, { Avg_Cost: round_((base * avg + costTotal) / (base + l.qty), 4), Buy_Price: round_(l.price / l.factor, 4) });
+        updateRow_('Materials', mat._row, { Avg_Cost: round_((base * avg + costTotal) / (base + l.qty), 6), Buy_Price: round_(l.price / l.factor, 4) });
         adjustStock_(mat.ID, wh.ID, l.qty);
       } else {
         costTotal = round_(l.qty * avg, 2);
@@ -989,7 +998,7 @@ function removeTransactionLine_(t) {
       const remaining = stock - qty;
       if (remaining > 0) {
         const value = stock * num_(mat.Avg_Cost) - (t.Cost_Total === '' || t.Cost_Total === undefined ? num_(t.Total) : num_(t.Cost_Total));
-        updateRow_('Materials', mat._row, { Avg_Cost: round_(Math.max(value, 0) / remaining, 4) });
+        updateRow_('Materials', mat._row, { Avg_Cost: round_(Math.max(value, 0) / remaining, 6) });
       }
       adjustStock_(mat.ID, whId, -qty);
     } else {
@@ -1063,7 +1072,7 @@ function createStockMove_(data, user, opts) {
   if (!type) throw new Error('نوع الحركة غير صالح');
   const mat = findById_('Materials', data.Material_ID);
   if (!mat) throw new Error('اختر الصنف');
-  const avg = num_(mat.Avg_Cost) || num_(mat.Buy_Price);
+  const avg = matCost_(mat);
   const from = resolveWarehouse_(data.From_Warehouse);
   checkWh_(user, from.ID);
   const available = stockQty_(mat.ID, from.ID);
@@ -1222,7 +1231,7 @@ function createExtract_(data, user, opts) {
     const pend = pendingExtracts_(src.ID);
     const pendValue = pend.reduce((s, r) => s + num_(r.Value), 0) + outs.reduce((s, o) => s + o.value, 0);
     const recognized = pend.reduce((s, r) => s + num_(r.Gain), 0);
-    const cost = Math.max(num_(src.Stock), 0) * (num_(src.Avg_Cost) || num_(src.Buy_Price));
+    const cost = Math.max(num_(src.Stock), 0) * matCost_(src);
     gain = Math.max(round_(Math.max(pendValue - cost, 0) - recognized, 2), 0);
   }
 
@@ -1233,9 +1242,9 @@ function createExtract_(data, user, opts) {
   try {
     outs.forEach((o, i) => {
       const mat = findById_('Materials', o.mat.ID);
-      const mAvg = num_(mat.Avg_Cost) || num_(mat.Buy_Price);
+      const mAvg = matCost_(mat);
       const base = Math.max(num_(mat.Stock), 0);
-      updateRow_('Materials', mat._row, { Avg_Cost: round_((base * mAvg + o.value) / (base + o.qty), 4) });
+      updateRow_('Materials', mat._row, { Avg_Cost: round_((base * mAvg + o.value) / (base + o.qty), 6) });
       adjustStock_(mat.ID, wh.ID, o.qty);
       const obj = { ID: batch + '-' + (i + 1), Batch_ID: batch, Date: date, Source_ID: src.ID, Source_Name: src.Name, Warehouse_ID: wh.ID,
         Material_ID: mat.ID, Material_Name: mat.Name, Qty: o.qty, Price: o.price, Value: o.value, Gain: i === 0 ? gain : 0, Settle_ID: '',
@@ -1256,7 +1265,7 @@ function removeExtract_(rows) {
     const mat = findById_('Materials', r.Material_ID);
     if (mat) {
       const stock = num_(mat.Stock), q = num_(r.Qty), remaining = stock - q;
-      if (remaining > 0) updateRow_('Materials', mat._row, { Avg_Cost: round_(Math.max(stock * num_(mat.Avg_Cost) - num_(r.Value), 0) / remaining, 4) });
+      if (remaining > 0) updateRow_('Materials', mat._row, { Avg_Cost: round_(Math.max(stock * num_(mat.Avg_Cost) - num_(r.Value), 0) / remaining, 6) });
       adjustStock_(mat.ID, clean_(r.Warehouse_ID) || mainWarehouseId_(), -q);
     }
     deleteRow_('Extracts', findById_('Extracts', r.ID)._row);
@@ -1281,7 +1290,7 @@ function saveSettlement_(data, user) {
   if (qty <= 0) throw new Error('أدخل الكمية اللي اتفرزت');
   const available = stockQty_(src.ID, wh.ID);
   if (qty > available + 0.0001) throw new Error('المتبقي من ' + src.Name + ' في ' + wh.Name + ' هو ' + available + ' ' + src.Unit + ' فقط');
-  const avg = num_(src.Avg_Cost) || num_(src.Buy_Price);
+  const avg = matCost_(src);
   const cost = round_(qty * avg, 2);
   const pend = pendingExtracts_(src.ID);
   let outQty = 0;
@@ -1307,7 +1316,7 @@ function deleteSettlement_(id, user) {
   const src = findById_('Materials', st.Source_ID);
   if (src) {
     const stock = Math.max(num_(src.Stock), 0), q = num_(st.Qty);
-    updateRow_('Materials', src._row, { Avg_Cost: round_((stock * num_(src.Avg_Cost) + num_(st.Cost)) / (stock + q), 4) });
+    updateRow_('Materials', src._row, { Avg_Cost: round_((stock * num_(src.Avg_Cost) + num_(st.Cost)) / (stock + q), 6) });
     adjustStock_(src.ID, clean_(st.Warehouse_ID) || mainWarehouseId_(), q);
   }
   readSheet_('Extracts').filter(r => String(r.Settle_ID) === String(st.ID)).forEach(r => updateRow_('Extracts', r._row, { Settle_ID: '' }));
@@ -1323,12 +1332,12 @@ function removeSort_(rows) {
     if (mat) {
       if (r.Role === 'ناتج') {
         const stock = num_(mat.Stock), q = num_(r.Qty), remaining = stock - q;
-        if (remaining > 0) updateRow_('Materials', mat._row, { Avg_Cost: round_(Math.max(stock * num_(mat.Avg_Cost) - num_(r.Value), 0) / remaining, 4) });
+        if (remaining > 0) updateRow_('Materials', mat._row, { Avg_Cost: round_(Math.max(stock * num_(mat.Avg_Cost) - num_(r.Value), 0) / remaining, 6) });
         adjustStock_(mat.ID, whId, -q);
       } else {
         // رجّع قيمة الكمية المفروزة للأصل
         const stock = Math.max(num_(mat.Stock), 0), q = num_(r.Qty), v = r.Value === '' || r.Value === undefined || r.Value === null ? q * num_(mat.Avg_Cost) : num_(r.Value);
-        if (stock + q > 0) updateRow_('Materials', mat._row, { Avg_Cost: round_((stock * num_(mat.Avg_Cost) + v) / (stock + q), 4) });
+        if (stock + q > 0) updateRow_('Materials', mat._row, { Avg_Cost: round_((stock * num_(mat.Avg_Cost) + v) / (stock + q), 6) });
         adjustStock_(mat.ID, whId, q);
       }
     }
@@ -1382,20 +1391,23 @@ function createSort_(data, user, opts) {
   const consumed = round_(outs.reduce((s, o) => s + o.inSrc, 0) + waste, 3);
   const available = stockQty_(src.ID, wh.ID);
   if (consumed > available + 0.0001) throw new Error('المتاح من ' + src.Name + ' في ' + wh.Name + ' هو ' + available + ' ' + src.Unit + ' فقط');
-  const srcAvg = num_(src.Avg_Cost) || num_(src.Buy_Price), srcStock = Math.max(num_(src.Stock), 0), srcValue = srcStock * srcAvg;
-  const outValue = round_(outs.reduce((s, o) => s + o.value, 0), 2), wasteCost = round_(waste * srcAvg, 2), inValue = round_(outValue + wasteCost, 2);
-  if (!opts.force && inValue > srcValue + 0.5) throw new Error('قيمة النواتج والهالك (' + round_(inValue, 2) + ') أكبر من قيمة ' + src.Name + ' كله (' + round_(srcValue, 2) + ') — قلّل الأسعار');
+  const srcAvg = matCost_(src), srcStock = Math.max(num_(src.Stock), 0), srcValue = srcStock * srcAvg;
+  const outValue = round_(outs.reduce((s, o) => s + o.value, 0), 2), wasteCost = round_(waste * srcAvg, 2);
+  const rem0 = srcStock - consumed;
+  // اللي بيطلع من الأصل = النواتج + الهالك، ولو الأصل خلص كله بيطلع بقيمته كلها (الفرق خسارة/مكسب فرز)
+  const inValue = round_(rem0 > 0.0001 ? Math.min(outValue + wasteCost, srcValue) : srcValue + Math.max(-rem0, 0) * srcAvg, 2);
+  if (!opts.force && outValue + wasteCost > srcValue + 0.5) throw new Error('قيمة النواتج والهالك (' + round_(outValue + wasteCost, 2) + ') أكبر من قيمة ' + src.Name + ' كله (' + round_(srcValue, 2) + ') — قلّل الأسعار');
   const batch = opts.id || newId_('SRT');
   const date = dateOf_(data.Date), notes = clean_(data.Notes);
   const rem = srcStock - consumed;
-  updateRow_('Materials', src._row, { Avg_Cost: rem > 0.0001 ? round_(Math.max(srcValue - inValue, 0) / rem, 4) : srcAvg });
+  updateRow_('Materials', src._row, { Avg_Cost: rem > 0.0001 ? round_(Math.max(srcValue - inValue, 0) / rem, 6) : srcAvg });
   adjustStock_(src.ID, wh.ID, -consumed);
   const stamp = o => { if (opts.editedBy) { o.Edited_By = opts.editedBy; o.Edited_At = opts.editedAt || new Date(); } return o; };
   appendObj_('Sorts', stamp({ ID: batch + '-0', Batch_ID: batch, Date: date, Role: 'خام', Material_ID: src.ID, Material_Name: src.Name, Warehouse_ID: wh.ID,
     Qty: consumed, Value: inValue, Waste_Qty: waste, Notes: notes, User: opts.user || user.username }));
   outs.forEach((o, i) => {
-    const mat = findById_('Materials', o.mat.ID), mAvg = num_(mat.Avg_Cost) || num_(mat.Buy_Price), base = Math.max(num_(mat.Stock), 0);
-    updateRow_('Materials', mat._row, { Avg_Cost: round_((base * mAvg + o.value) / (base + o.qty), 4) });
+    const mat = findById_('Materials', o.mat.ID), mAvg = matCost_(mat), base = Math.max(num_(mat.Stock), 0);
+    updateRow_('Materials', mat._row, { Avg_Cost: round_((base * mAvg + o.value) / (base + o.qty), 6) });
     adjustStock_(mat.ID, wh.ID, o.qty);
     appendObj_('Sorts', stamp({ ID: batch + '-' + (i + 1), Batch_ID: batch, Date: date, Role: 'ناتج', Material_ID: mat.ID, Material_Name: mat.Name, Warehouse_ID: wh.ID,
       Qty: o.qty, Value: o.value, Waste_Qty: '', Notes: notes, User: opts.user || user.username }));
@@ -1711,10 +1723,10 @@ function saveOpeningStock_(data, user) {
   let value = 0;
   rows.forEach(r => {
     const mat = findById_('Materials', r.m.ID);
-    const avg = num_(mat.Avg_Cost) || num_(mat.Buy_Price);
+    const avg = matCost_(mat);
     const cost = r.cost || avg;
     const base = Math.max(num_(mat.Stock), 0);
-    updateRow_('Materials', mat._row, { Avg_Cost: round_((base * avg + r.qty * cost) / (base + r.qty), 4) });
+    updateRow_('Materials', mat._row, { Avg_Cost: round_((base * avg + r.qty * cost) / (base + r.qty), 6) });
     adjustStock_(mat.ID, wh.ID, r.qty);
     value += r.qty * cost;
     const it = { ID: newId_('OS'), Material_ID: mat.ID, Material_Name: mat.Name, Warehouse_ID: wh.ID, Qty: r.qty, Cost: cost, At: new Date().toISOString(), User: user.username };
@@ -1738,7 +1750,7 @@ function deleteOpeningStock_(data, user) {
     const available = stockQty_(mat.ID, r.Warehouse_ID);
     if (qty > available + 0.0001) throw new Error('مينفعش تتشال: الموجود من ' + mat.Name + ' في المخزن دلوقتي ' + available + ' بس (جزء منها اتباع أو اتنقل)');
     const stock = num_(mat.Stock), remaining = stock - qty;
-    if (remaining > 0) updateRow_('Materials', mat._row, { Avg_Cost: round_(Math.max(stock * num_(mat.Avg_Cost) - qty * cost, 0) / remaining, 4) });
+    if (remaining > 0) updateRow_('Materials', mat._row, { Avg_Cost: round_(Math.max(stock * num_(mat.Avg_Cost) - qty * cost, 0) / remaining, 6) });
     adjustStock_(mat.ID, r.Warehouse_ID, -qty);
   }
   list.splice(i, 1);
@@ -2088,7 +2100,7 @@ function createPartnerTx_(data, user, opts) {
     if (amount < 0) throw new Error('أدخل قيمة البضاعة');
     const available = stockQty_(mat.ID, wh.ID);
     if (qty > available + 0.0001) throw new Error('المتاح من ' + mat.Name + ' في ' + wh.Name + ' هو ' + available + ' ' + mat.Unit + ' فقط');
-    const avg = num_(mat.Avg_Cost) || num_(mat.Buy_Price);
+    const avg = matCost_(mat);
     adjustStock_(mat.ID, wh.ID, -qty);
     Object.assign(obj, { Material_ID: mat.ID, Material_Name: mat.Name, Qty: qty, Warehouse_ID: wh.ID, Cost_Value: round_(qty * avg, 2) });
   } else {
@@ -2425,7 +2437,9 @@ function costEvents_(matId) {
   readSheet_('StockMoves').filter(m => String(m.Material_ID) === id).forEach(m => { const w = num_(m.Waste_Qty); if (w) push(m.Date, m.ID, { q: -w, sheet: 'StockMoves', rec: m, field: 'Cost_Value', cq: w }); });
   readSheet_('PartnerTx').filter(r => r.Type === 'بضاعة' && String(r.Material_ID) === id).forEach(r => push(r.Date, r.ID, { q: -num_(r.Qty), sheet: 'PartnerTx', rec: r, field: 'Cost_Value', cq: num_(r.Qty) }));
   readSheet_('Extracts').filter(r => String(r.Material_ID) === id).forEach(r => push(r.Date, r.ID, { q: num_(r.Qty), v: num_(r.Value) }));
-  readSheet_('Sorts').filter(r => String(r.Material_ID) === id).forEach(r => push(r.Date, r.ID, r.Role === 'ناتج' ? { q: num_(r.Qty), v: num_(r.Value) } : { q: -num_(r.Qty), ov: num_(r.Value) }));
+  const sorts = readSheet_('Sorts');
+  sorts.filter(r => String(r.Material_ID) === id).forEach(r => push(r.Date, r.ID, r.Role === 'ناتج' ? { q: num_(r.Qty), v: num_(r.Value) }
+    : { q: -num_(r.Qty), ov: true, wq: num_(r.Waste_Qty), outV: sorts.filter(o => o.Role === 'ناتج' && String(o.Batch_ID) === String(r.Batch_ID)).reduce((s, o) => s + num_(o.Value), 0), sheet: 'Sorts', rec: r, field: 'Value' }));
   // نفس اللحظة: الداخل قبل الخارج
   return ev.sort((a, b) => a.t - b.t || (a.s < b.s ? -1 : a.s > b.s ? 1 : 0) || ((b.v !== undefined) - (a.v !== undefined)));
 }
@@ -2449,6 +2463,8 @@ function costReplay_(mat, until) {
   const done = (e, cost) => { if (!e.rec) return; const c = round_(cost, 2); if (Math.abs(num_(e.rec[e.field]) - c) > 0.005) fixes.push({ sheet: e.sheet, rec: e.rec, field: e.field, from: num_(e.rec[e.field]), to: c }); };
   ev.forEach(e => {
     if (e.q > 0) {
+      // إضافة مخزون / زيادة جرد: بتدخل بمتوسط وقتها، وقيمتها (بالسالب) بتتسجل على الحركة
+      if (e.rec) { const a = stock > 1e-9 ? avg : (avg || num_(mat.Buy_Price)); e.v = e.q * a; done(e, -e.q * a); }
       // اللي اتباع قبل ما يدخل (بالتاريخ) بياخد تكلفة أول دخول بعده
       let q = e.q, v = e.v !== undefined ? e.v : e.q * avg;
       const unit = v / q;
@@ -2458,14 +2474,20 @@ function costReplay_(mat, until) {
         if (p.short <= 1e-9) { done(p.e, p.cost); pend.shift(); }
       }
       stock = round_(stock + e.q);
-      if (q > 1e-9 && e.v !== undefined) { const b = Math.max(stock - q, 0); avg = round_((b * avg + v) / (b + q), 4); }
-    } else if (e.q < 0 && e.ov !== undefined) {
-      // فرز: الكمية بتطلع بقيمة محددة (مش بالمتوسط)، فمتوسط الباقي بيتغير
-      const val = Math.max(stock, 0) * avg - e.ov;
-      stock = round_(stock + e.q);
-      if (stock > 1e-9) avg = round_(Math.max(val, 0) / stock, 4);
+      if (q > 1e-9 && e.v !== undefined) { const b = Math.max(stock - q, 0); avg = round_((b * avg + v) / (b + q), 6); }
+    } else if (e.q < 0 && e.ov) {
+      // فرز: الأصل بيخسر قيمة النواتج + الهالك بمتوسط وقتها (والباقي متوسطه بيتغير)، ولو خلص بيطلع بقيمته كلها
+      const a = stock > 1e-9 ? avg : (avg || num_(mat.Buy_Price)), before = Math.max(stock, 0) * avg, ns = round_(stock + e.q);
+      let val;
+      if (ns > 1e-9) { val = Math.min(e.outV + e.wq * a, before); avg = round_((before - val) / ns, 6); done(e, val); }
+      else {
+        // الأصل خلص: بيطلع بقيمته كلها، واللي اتفرز قبل ما يدخل (بالتاريخ) بياخد تكلفة أول دخول بعده زي البيع
+        const short = -e.q - Math.max(stock, 0);
+        if (short > 1e-9) pend.push({ e, cost: before, short }); else done(e, before);
+      }
+      stock = ns;
     } else if (e.q < 0) {
-      const need = -e.q, a = avg || num_(mat.Buy_Price), covered = Math.max(Math.min(need, stock), 0);
+      const need = -e.q, a = stock > 1e-9 ? avg : (avg || num_(mat.Buy_Price)), covered = Math.max(Math.min(need, stock), 0);
       if (need - covered > 1e-9) pend.push({ e, cost: covered * a, short: need - covered });
       else done(e, need * a);
       stock = round_(stock + e.q);
@@ -2480,7 +2502,7 @@ function rebuildCost_(matId, apply) {
   if (!mat || mat.For_Sorting === 'نعم') return null;
   const r = costReplay_(mat);
   if (!r) return null;
-  const oldAvg = num_(mat.Avg_Cost), changed = Math.abs(oldAvg - r.avg) > 0.00005;
+  const oldAvg = num_(mat.Avg_Cost), changed = Math.abs(oldAvg - r.avg) > 0.0000005;
   if (apply !== false) {
     r.fixes.forEach(f => { const row = findById_(f.sheet, f.rec.ID); if (row) updateRow_(f.sheet, row._row, { [f.field]: f.to }); });
     if (changed) updateRow_('Materials', mat._row, { Avg_Cost: r.avg });
@@ -2494,8 +2516,20 @@ function costLater_(matId, date) {
   return ['Transactions', 'StockMoves', 'PartnerTx', 'Extracts', 'Sorts'].some(n => readSheet_(n).some(r => String(r.Material_ID) === id && new Date(r.Date).getTime() > t));
 }
 /** بعد أي عملية على أصناف: تعديل/حذف ← إعادة حساب دايماً، إضافة ← لو بتاريخ قديم بس */
+/** ممنوع أي عملية (حذف/تعديل) تخلّي رصيد صنف في مخزن بالسالب — يعني بضاعة اتباعت أو اتصرفت ومالهاش أصل.
+    الرمي هنا بيلغي العملية كلها (الأونلاين ما بيكتبش، والأوفلاين بيرجّع الجداول) */
+function stockGuard_() {
+  Object.keys(STOCK_TOUCH_).forEach(k => {
+    const [m, w] = k.split('|'), q = stockQty_(m, w);
+    if (q < -0.0001 && q < STOCK_TOUCH_[k] - 0.0001) {
+      const mat = findById_('Materials', m), wh = findById_('Warehouses', w);
+      throw new Error('مينفعش: رصيد «' + (mat ? mat.Name : m) + '» في «' + (wh ? wh.Name : w) + '» هيبقى بالسالب (' + round_(q) + '). الكمية دي اتباعت أو اتصرفت بعد كده — عدّل أو احذف الحركات اللي بعدها الأول.');
+    }
+  });
+}
 function withCost_(before, after, date, force, fn) {
   const res = fn();
+  if (res && res.success !== false) stockGuard_();
   if (res && res.success !== false) {
     const ids = [];
     before.concat(after).forEach(x => { x = String(x || ''); if (x && ids.indexOf(x) < 0) ids.push(x); });

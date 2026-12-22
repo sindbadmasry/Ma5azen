@@ -74,6 +74,41 @@ const bid=await app(x=>x.sortBatches[0].ID);
 await app(async (x,id)=>{await x.callApi('deleteSort',{id});await x.fetchData();},bid);
 eq('after delete',await S(),[1000,20,0,0,0,0]);
 
+// ===== سلامة محاسبية =====
+const cap=()=>app(x=>x.round(x.capital.diff));
+// حذف فاتورة شراء اتباع منها: مرفوض، ومفيش حاجة اتغيرت (أوفلاين برضه)
+const fe=await app(async x=>{const A=(a,d)=>x.callApi(a,d);const id=(await A('saveMaterial',{Name:'حديد',Unit:'كجم'})).id;
+ const pr=await A('saveInvoice',{Type:'شراء',Warehouse_ID:'WH-MAIN',Party:'تاجر',Paid:0,lines:[{Material_ID:id,Qty:100,Unit_Price:10}]});
+ await A('saveInvoice',{Type:'بيع',Warehouse_ID:'WH-MAIN',Party:'مصنع',Paid:0,lines:[{Material_ID:id,Qty:60,Unit_Price:12}]});await x.fetchData();return {id,inv:pr.id};});
+const delR=await app(async (x,f)=>{const n=x.data.Transactions.length;const r=await x.callApi('deleteInvoice',{id:f.inv});await x.fetchData();return [r.success,String(r.error||'').includes('بالسالب'),x.stockIn(f.id,'WH-MAIN'),x.data.Transactions.length===n];},fe);
+eq('delete sold purchase blocked',delR,[false,true,40,true]);
+eq('edit purchase below sold blocked',await app(async (x,f)=>{const i=x.invoices.find(i=>i.ID===f.inv);const r=await x.callApi('saveInvoice',{ID:i.ID,Type:'شراء',Warehouse_ID:'WH-MAIN',Party:'تاجر',Paid:0,lines:[{Material_ID:f.id,Qty:50,Unit_Price:10}]});await x.fetchData();return [r.success,x.stockIn(f.id,'WH-MAIN')];},fe),[false,40]);
+eq('balanced 1',await cap(),0);
+// إضافة مخزون لصنف فاضي وبعدين شراء بتاريخ أقدم: الإضافة تاخد المتوسط الصح
+const pl=await app(async x=>{const A=(a,d)=>x.callApi(a,d);const id=(await A('saveMaterial',{Name:'بلاستيك',Unit:'كجم'})).id;
+ const d=n=>{const t=new Date();t.setDate(t.getDate()-n);return x.dateKey(t);};
+ await A('saveStockMove',{Type:'إضافة',Material_ID:id,From_Warehouse:'WH-MAIN',Qty_Received:30,Date:d(2)});
+ await A('saveInvoice',{Type:'شراء',Date:d(10),Warehouse_ID:'WH-MAIN',Party:'تاجر',Paid:0,lines:[{Material_ID:id,Qty:100,Unit_Price:20}]});await x.fetchData();
+ const m=x.data.StockMoves.find(m=>m.Type==='إضافة'&&m.Material_ID===id);return [x.stockIn(id,'WH-MAIN'),x.matAvg(id),Number(m.Cost_Value)];});
+eq('back-dated purchase reprices add',pl,[130,20,-600]);
+eq('balanced 2',await cap(),0);
+// فرز بتاريخ قبل الشراء + فرز ياخد الأصل كله
+const sr=await app(async x=>{const A=(a,d)=>x.callApi(a,d);const d=n=>{const t=new Date();t.setDate(t.getDate()-n);return x.dateKey(t);};
+ const src=(await A('saveMaterial',{Name:'كسر',Unit:'كجم'})).id,o=(await A('saveMaterial',{Name:'نظيف',Unit:'كجم'})).id;
+ await A('saveInvoice',{Type:'شراء',Date:d(1),Warehouse_ID:'WH-MAIN',Party:'تاجر',Paid:0,lines:[{Material_ID:src,Qty:100,Unit_Price:10}]});
+ const r1=await A('saveSort',{Source_ID:src,Warehouse_ID:'WH-MAIN',Date:d(5),Waste_Qty:10,outputs:[{Material_ID:o,Qty:40,Price:12}]});
+ await x.fetchData();const c1=x.round(x.capital.diff);
+ const r2=await A('saveSort',{Source_ID:src,Warehouse_ID:'WH-MAIN',Waste_Qty:0,outputs:[{Material_ID:o,Qty:50,Price:5}]});
+ await x.fetchData();return [r1.success,c1,r2.success,x.stockIn(src,'WH-MAIN'),x.round(x.stockValue('')>0),x.round(x.capital.diff)];});
+eq('sorts before purchase / full consumption balanced',sr,[true,0,true,0,1,0]);
+// الأصل فضل له رصيد بقيمة صفر: البيع منه تكلفته صفر مش سعر الشراء
+eq('zero-avg stock sells at zero cost',await app(async x=>{const A=(a,d)=>x.callApi(a,d);
+ const a=(await A('saveMaterial',{Name:'خام صفر',Unit:'كجم',Buy_Price:50})).id,b=(await A('saveMaterial',{Name:'ناتج غالي',Unit:'كجم'})).id;
+ await A('saveInvoice',{Type:'شراء',Warehouse_ID:'WH-MAIN',Party:'تاجر',Paid:0,lines:[{Material_ID:a,Qty:100,Unit_Price:10}]});
+ await A('saveSort',{Source_ID:a,Warehouse_ID:'WH-MAIN',outputs:[{Material_ID:b,Qty:50,Price:20}]});
+ await A('saveInvoice',{Type:'بيع',Warehouse_ID:'WH-MAIN',Party:'مصنع',Paid:0,lines:[{Material_ID:a,Qty:10,Unit_Price:3}]});await x.fetchData();
+ const t=x.data.Transactions.filter(t=>t.Material_ID===a&&t.Type==='بيع')[0];return [x.matAvg(a),Number(t.Cost_Total),x.round(x.capital.diff)];}),[0,0,0]);
+
 // الصلاحيات
 await app(x=>{x.user.role='viewer';});await app(x=>x.openSort());eq('viewer no form',await app(x=>x.sortF.show),false);
 await app(x=>{x.user.role='worker';x.data.limited=true;x.go('reports');});await p.waitForTimeout(150);
