@@ -35,7 +35,7 @@
           <div class="pr-h">
             <div class="min-w-0">
               <b class="pr-name" x-text="r.name"></b>
-              <small x-text="'الرصيد ' + qtyT(r.stock, r.unit) + (r.mix ? ' · خلطة فرز' : '')"></small>
+              <small x-text="'الرصيد ' + qtyT(r.stock, r.unit) + (r.k === 1000 ? ' · الأسعار للطن' : '') + (r.mix ? ' · خلطة فرز' : '')"></small>
             </div>
             <span class="pr-st" x-text="pricingStLabel(r.st)"></span>
           </div>
@@ -78,11 +78,11 @@
         <p x-show="pw.r.src === 'avg'">متوسط مرجح لكل اللي اتشرى ولسه في المخزن (سعر الشراء + النقل لو اتحمّل على البضاعة). بيتحدّث تلقائي مع كل فاتورة شراء.</p>
         <p x-show="pw.r.src === 'buy'">مفيش متوسط مسجّل، فاتحسب بآخر سعر شراء للصنف.</p>
         <table x-show="pw.buys.length" class="pr-t">
-          <thead><tr><th>آخر شراء</th><th>من</th><th>الكمية</th><th>التكلفة / وحدة</th></tr></thead>
-          <tbody><template x-for="(b, i) in pw.buys" :key="i"><tr><td x-text="fmtDate(b.date)"></td><td x-text="b.party"></td><td class="tabular-nums" x-text="fmt(b.qty)"></td><td class="tabular-nums" x-text="fmt(b.unit) + (b.extra ? ' (فيها نقل)' : '')"></td></tr></template></tbody>
+          <thead><tr><th>آخر شراء</th><th>من</th><th>الكمية</th><th x-text="'التكلفة / ' + (pw.r.pu || 'وحدة')"></th></tr></thead>
+          <tbody><template x-for="(b, i) in pw.buys" :key="i"><tr><td x-text="fmtDate(b.date)"></td><td x-text="b.party"></td><td class="tabular-nums" x-text="qtyT(b.qty, pw.r.unit)"></td><td class="tabular-nums" x-text="fmt(b.unit) + (b.extra ? ' (فيها نقل)' : '')"></td></tr></template></tbody>
         </table>
         <p x-show="!pw.buys.length" class="text-slate-500">مفيش فواتير شراء للصنف ده؛ التكلفة جاية من رصيد أول المدة أو الفرز.</p>
-        <p class="pr-res">التكلفة المتوسطة الحالية: <b class="tabular-nums" x-text="fmt(round(pw.r.cost, 2)) + ' ج / ' + pw.r.unit"></b>
+        <p class="pr-res">التكلفة المتوسطة الحالية: <b class="tabular-nums" x-text="fmt(round(pw.r.cost, 2)) + ' ج / ' + pw.r.pu"></b>
           <span x-show="pw.r.buy && Math.abs(pw.r.buy - pw.r.cost) > 0.01" class="text-slate-500" x-text="' (آخر سعر شراء ' + fmt(pw.r.buy) + ')'"></span></p>
       </div>
 
@@ -107,7 +107,7 @@
         <p class="pr-sh"><span>4</span> السعر الحالي</p>
         <p x-show="!pw.r.cur">الصنف مالوش سعر بيع، فالفاتورة بتفتح فاضية والبيّاع بيكتب السعر بنفسه.</p>
         <p x-show="pw.r.cur" x-text="'سعر البيع المسجّل ' + fmt(pw.r.cur) + ' ج: ' + ({ loss: 'أقل من تكلفة الشراء نفسها، أي بيعة بالسعر ده خسارة.', thin: 'بيغطي تكلفة البضاعة بس مش مغطي المصروفات.', low: 'مغطي التكلفة والمصروفات لكن الهامش أقل من ' + pw.cfg.margin + '%.', high: 'أعلى من المقترح بكتير؛ راجع لو السوق بيسمح.', ok: 'عند المستهدف.' }[pw.r.st] || '')"></p>
-        <p x-show="pw.r.sold.n" class="text-slate-500" x-text="'في آخر ' + pw.load.days + ' يوم اتباع ' + fmt(pw.r.sold.qty) + ' ' + pw.r.unit + ' في ' + pw.r.sold.n + ' سطر، بمتوسط ' + fmt(pw.r.sold.avg) + ' ج'"></p>
+        <p x-show="pw.r.sold.n" class="text-slate-500" x-text="'في آخر ' + pw.load.days + ' يوم اتباع ' + qtyT(pw.r.sold.qty, pw.r.unit) + ' في ' + pw.r.sold.n + ' سطر، بمتوسط ' + fmt(pw.r.sold.avg) + ' ج'"></p>
           <table x-show="pw.packs.length" class="pr-t">
             <thead><tr><th>العبوة</th><th>سعرها</th><th>يعني / وحدة</th></tr></thead>
             <tbody><template x-for="p in pw.packs" :key="p.name"><tr :class="p.per < pw.r.full ? 'neg' : ''"><td x-text="p.name + ' (' + fmt(p.factor) + ')'"></td><td class="tabular-nums" x-text="fmt(p.price)"></td><td class="tabular-nums" x-text="fmt(p.per)"></td></tr></template></tbody>

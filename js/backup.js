@@ -80,6 +80,9 @@ window.KhordaParts.push(() => ({
     },
     xd(d) { return d ? this.fmtDate(d) : ''; },
     xn(v) { return Math.round(this.num(v) * 100) / 100; },
+    /* الإكسل كمان بالطن للأصناف اللي بالكيلو */
+    xq(q, u) { return this.kgU(u) ? Math.round(this.num(q)) / 1000 : this.xn(q); },
+    xp(p, u) { return this.kgU(u) ? this.xn(this.num(p) * 1000) : this.xn(p); },
     exportMoves() {
       const f = this.txFilter, sheets = [];
       if (f === 'all' || f === 'شراء' || f === 'بيع') {
@@ -87,12 +90,12 @@ window.KhordaParts.push(() => ({
         sheets.push({ name: 'الفواتير', head: ['التاريخ', 'النوع', 'العميل / المورد', 'المخزن', 'الأصناف', 'الإجمالي', 'المدفوع', 'المتبقي', 'رقم العربية', 'السواق', 'ملاحظات', 'المستخدم'],
           rows: inv.map(i => [this.xd(i.Date), i.Type, i.Party, this.whName(this.txWh(i)), this.invSummary(i), this.xn(i.Total), this.xn(i.Paid), this.xn(i.Total - i.Paid), i.Truck_No || '', i.Driver || '', i.Notes || '', i.User || '']) });
         const lines = [];
-        inv.forEach(i => i.lines.forEach(l => lines.push([this.xd(i.Date), i.Type, i.Party, l.Material_Name, this.xn(l.Qty), this.unitOf(l.Material_ID), this.xn(l.Unit_Price), this.xn(l.Total)])));
+        inv.forEach(i => i.lines.forEach(l => lines.push([this.xd(i.Date), i.Type, i.Party, l.Material_Name, this.xq(l.Qty, this.unitOf(l.Material_ID)), this.unitT(this.unitOf(l.Material_ID)), this.xp(l.Unit_Price, this.unitOf(l.Material_ID)), this.xn(l.Total)])));
         sheets.push({ name: 'أصناف الفواتير', head: ['التاريخ', 'النوع', 'العميل / المورد', 'الصنف', 'الكمية', 'الوحدة', 'السعر', 'القيمة'], rows: lines });
       }
       if (f === 'all' || f === 'stock') {
         const head = ['التاريخ', 'النوع', 'الصنف', 'من', 'إلى', 'مرسل', 'مستلم', 'هالك', 'الوحدة'].concat(this.seeAll ? ['القيمة'] : [], ['ملاحظات', 'المستخدم']);
-        sheets.push({ name: 'النقل والهالك والجرد', head, rows: this.sorted('mv', this.filteredMoves, this.moveCols).map(m => [this.xd(m.Date), m.Type, m.Material_Name, m.From_Warehouse ? this.whName(m.From_Warehouse) : '', m.To_Warehouse ? this.whName(m.To_Warehouse) : '', this.xn(m.Qty_Sent), this.xn(m.Qty_Received), this.xn(m.Waste_Qty), this.unitOf(m.Material_ID)].concat(this.seeAll ? [this.xn(m.Cost_Value)] : [], [m.Notes || '', m.User || ''])) });
+        sheets.push({ name: 'النقل والهالك والجرد', head, rows: this.sorted('mv', this.filteredMoves, this.moveCols).map(m => [this.xd(m.Date), m.Type, m.Material_Name, m.From_Warehouse ? this.whName(m.From_Warehouse) : '', m.To_Warehouse ? this.whName(m.To_Warehouse) : '', this.xq(m.Qty_Sent, this.unitOf(m.Material_ID)), this.xq(m.Qty_Received, this.unitOf(m.Material_ID)), this.xq(m.Waste_Qty, this.unitOf(m.Material_ID)), this.unitT(this.unitOf(m.Material_ID))].concat(this.seeAll ? [this.xn(m.Cost_Value)] : [], [m.Notes || '', m.User || ''])) });
       }
       if (f === 'all' || f === 'pay') {
         sheets.push({ name: 'السندات', head: ['التاريخ', 'النوع', 'الطرف', 'المبلغ', 'الخزنة / الدافع', 'ملاحظات', 'المستخدم'],
@@ -104,7 +107,7 @@ window.KhordaParts.push(() => ({
         const exs = this.filteredExtracts, money = this.seeAll;
         if (exs.length || f === 'sort') {
           const lines = [];
-          exs.forEach(b => b.lines.forEach(l => lines.push([this.xd(b.Date), this.whName(b.Warehouse_ID), b.Source_Name, l.Material_Name, this.xn(l.Qty), this.unitOf(l.Material_ID)]
+          exs.forEach(b => b.lines.forEach(l => lines.push([this.xd(b.Date), this.whName(b.Warehouse_ID), b.Source_Name, l.Material_Name, this.xq(l.Qty, this.unitOf(l.Material_ID)), this.unitT(this.unitOf(l.Material_ID))]
             .concat(money ? [this.xn(l.Price), this.xn(l.Value), this.xn(l.Gain)] : [], [b.Settle_ID ? 'اتصفى' : 'مفتوح', b.Notes || '', b.User || '']))));
           sheets.push({ name: 'الاستخلاص', head: ['التاريخ', 'المخزن', 'الخلطة', 'الصنف', 'الكمية', 'الوحدة'].concat(money ? ['السعر', 'القيمة', 'مكسب مبكر'] : [], ['الحالة', 'ملاحظات', 'المستخدم']), rows: lines });
         }
@@ -112,7 +115,7 @@ window.KhordaParts.push(() => ({
         if (sts.length) sheets.push({ name: 'التصفيات', head: this.settleHead(), rows: sts.map(s => this.settleRow(s)) });
         const srt = this.filteredSorts;
         if (srt.length) sheets.push({ name: 'فرز قديم', head: ['التاريخ', 'المخزن', 'الخام', 'الكمية', 'النواتج', 'الهالك'].concat(money ? ['ربح / خسارة'] : []),
-          rows: srt.map(b => [this.xd(b.Date), this.whName(b.Warehouse_ID), b.raw.Material_Name, this.xn(b.raw.Qty), b.outputs.map(o => o.Material_Name + ' ' + this.fmt(o.Qty)).join('، '), this.xn(b.wasteQty)].concat(money ? [this.xn(b.gain)] : [])) });
+          rows: srt.map(b => [this.xd(b.Date), this.whName(b.Warehouse_ID), b.raw.Material_Name, this.xq(b.raw.Qty, this.unitOf(b.raw.Material_ID)), b.outputs.map(o => o.Material_Name + ' ' + this.qtyT(o.Qty, this.unitOf(o.Material_ID))).join('، '), this.xq(b.wasteQty, this.unitOf(b.raw.Material_ID))].concat(money ? [this.xn(b.gain)] : [])) });
       }
       if (f === 'exp') sheets.push({ name: 'المصروفات', head: ['التاريخ', 'البند', 'البيان', 'المبلغ', 'الخزنة / الدافع', 'المخزن', 'ملاحظات', 'المستخدم'],
         rows: this.expenseList.map(e => [this.xd(e.Date), e.Category || 'غير مصنف', e.Description || '', this.xn(e.Amount), this.sourceLabel(e), e.Warehouse_ID ? this.whName(e.Warehouse_ID) : '', e.Notes || '', e.User || '']) });
@@ -179,7 +182,7 @@ window.KhordaParts.push(() => ({
     },
     exportStock() {
       const head = ['الصنف', 'التصنيف', 'الرصيد', 'الوحدة', 'حد الطلب', 'سعر الشراء', 'سعر البيع'].concat(this.seeAll ? ['متوسط التكلفة', 'القيمة'] : []);
-      const rows = this.sorted('mat', this.filteredMaterials, this.matCols).map(m => [m.Name, m.Category || '', this.xn(this.matQty(m)), m.Unit || '', this.xn(m.Min_Stock), this.xn(m.Buy_Price), this.xn(m.Sell_Price)].concat(this.seeAll ? [this.xn(m.Avg_Cost), this.xn(this.matQty(m) * this.num(m.Avg_Cost))] : []));
+      const rows = this.sorted('mat', this.filteredMaterials, this.matCols).map(m => [m.Name, m.Category || '', this.xq(this.matQty(m), m.Unit), this.unitT(m.Unit), this.xq(m.Min_Stock, m.Unit), this.xp(m.Buy_Price, m.Unit), this.xp(m.Sell_Price, m.Unit)].concat(this.seeAll ? [this.xp(m.Avg_Cost, m.Unit), this.xn(this.matQty(m) * this.num(m.Avg_Cost))] : []));
       return this.exportExcel('stock', [{ name: 'المخزون', head, rows }], 'المخزون' + (this.stockWh ? ' - ' + this.whName(this.stockWh) : ''));
     },
     exportParties() {

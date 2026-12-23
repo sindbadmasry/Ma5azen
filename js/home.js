@@ -24,7 +24,7 @@ window.KhordaParts.push(() => ({
         return o;
       });
     },
-    homeTons(kg) { return kg >= 1000 ? this.fmt(this.round(kg / 1000 * 100) / 100) + ' طن' : (kg ? this.fmt(kg) + ' كجم' : ''); },
+    homeTons(kg) { return kg ? this.fmt(this.rnd(kg / 1000, 3)) + ' طن' : ''; },
     /* آخر اللي سجّله المستخدم نفسه (وفوقها اللي لسه مستني النت) */
     get homeRecent() {
       const me = String(this.user.username || '');

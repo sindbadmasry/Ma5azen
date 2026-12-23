@@ -170,6 +170,9 @@ const mv=await app(async (x,ids)=>{await x.callApi('saveWarehouse',{Name:'مخز
  return [lab,[Number(m.Qty_Sent),Number(m.Qty_Received),Number(m.Waste_Qty)],back,x.stockIn(ids.al,w2)];},ids);
 eq('ton transfer: tons in, kg stored, edit back in tons',mv,[['طن',0.02,1000],[1000,980,20],[true,1,0.98],980]);
 eq('stock & move texts in tons',await app((x,ids)=>[x.qtyT(x.stockIn(ids.al,'WH-MAIN'),'كجم'),x.moveQtyText(x.data.StockMoves.find(m=>m.Type==='نقل'&&String(m.Material_ID)===String(ids.al)),980)],ids),['1.5 طن','0.98 طن']);
+eq('line price shown per ton',await app(x=>{const t=x.data.Transactions.find(t=>t.Party==='طن تست');return [x.txPrice(t),x.txQtyText(t)];}),[40000,'2.5 طن']);
+eq('kg typed in ton box is caught',await app((x,ids)=>{x.openInvoice('شراء');const l=x.invForm.lines[0];l.Material_ID=ids.al;l.Qty=33500;l.Unit_Price=20700;
+ const w=x.lineIssues(l).find(i=>i.qty);const r=[!!w,w&&w.lvl,w&&w.ack];w.fix.fn();const r2=[Number(l.Qty),x.lineUnits(l),x.lineIssues(l).some(i=>i.qty)];x.invModal.show=false;return r.concat(r2);},ids),[true,'err',true,33.5,33500,false]);
 eq('no errors',errs,[]);
 console.log(ok+' ok, '+fail+' failed');
 await b.close();srv.close();process.exit(fail?1:0);})();

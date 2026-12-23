@@ -110,8 +110,8 @@ eq('closed flag',await app(x=>[!!x.setupState.closed,x.setupCard,x.setupW.show])
 // ---------- سجل المراجعة ----------
 await app(x=>x.revEnsureAudit());await wait(300);
 const logs=await app(x=>x.revFeed.list.filter(i=>i.sys).map(i=>i.text.replace(/<[^>]+>/g,'')));
-eq('feed: opening stock',logs.some(t=>t==='سجّل بضاعة كانت موجودة في الكسارة: ألومنيوم 5,000 — 400,000 ج'),true);
-eq('feed: opening stock removed',logs.some(t=>t==='شال من بضاعة أول المدة: ألومنيوم 5,000 من الكسارة'),true);
+eq('feed: opening stock',logs.some(t=>t==='سجّل بضاعة كانت موجودة في الكسارة: ألومنيوم 5 طن — 400,000 ج'),true);
+eq('feed: opening stock removed',logs.some(t=>t==='شال من بضاعة أول المدة: ألومنيوم 5 طن من الكسارة'),true);
 eq('feed: worker opening',logs.some(t=>t==='عدّل الحساب القديم لـاشرف يوسف: 0 ← -2,000'),true);
 
 // ---------- المراقب ----------

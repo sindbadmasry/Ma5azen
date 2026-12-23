@@ -54,7 +54,7 @@ r=await readX(()=>p.locator('main button:visible:has-text("Excel")').first().cli
 eq('filter respected',[Object.keys(r.book.o),r.book.o['الفواتير'].length-4],[['الفواتير','أصناف الفواتير'],1]);
 await app(x=>x.go('stock'));await p.waitForTimeout(200);
 r=await readX(()=>p.locator('main button:visible:has-text("Excel")').first().click());
-eq('stock',r.book.o['المخزون'].slice(3).map(x=>[x[0],x[2],x[8]]),[['الصنف','الرصيد','القيمة'],['نحاس',10,1000]]);
+eq('stock',r.book.o['المخزون'].slice(3).map(x=>[x[0],x[2],x[8]]),[['الصنف','الرصيد','القيمة'],['نحاس',0.01,1000]]);
 await app(x=>x.go('parties'));await p.waitForTimeout(200);
 r=await readX(()=>p.locator('main button:visible:has-text("Excel")').first().click());
 eq('parties',r.book.o['أرصدة الحسابات'].slice(4).map(x=>[x[0],x[3],x[4],x[5]]).sort(),[['سيد',0,1300,'له'],['مصنع',500,0,'عليه']]);
@@ -81,7 +81,7 @@ await app(async x=>{const mx=(await x.callApi('saveMaterial',{Name:'خلطة',Un
 await app(x=>{x.go('moves');x.txFilter='sort'});await p.waitForTimeout(150);
 r=await readX(()=>p.locator('main button:visible:has-text("Excel")').first().click());
 eq('sort sheets',Object.keys(r.book.o),['الاستخلاص','التصفيات']);
-eq('extract row',r.book.o['الاستخلاص'].slice(4).map(x=>[x[2],x[3],x[4],x[6],x[7],x[9]]),[['خلطة','حديد',400,15,6000,'اتصفى']]);
+eq('extract row',r.book.o['الاستخلاص'].slice(4).map(x=>[x[2],x[3],x[4],x[6],x[7],x[9]]),[['خلطة','حديد',0.4,15,6000,'اتصفى']]);
 eq('settlement row',r.book.o['التصفيات'].slice(4).map(x=>[x[1],x[3],x[5],x[6],x[7],x[8],x[9],x[10],x[12]]),[['خلطة',5,0.4,8,4.6,92,5000,6000,1000]]);
 await app(x=>{x.openSortReport()});await p.waitForTimeout(150);
 r=await readX(()=>p.locator('div[x-show="srep.show"] button:has-text("Excel")').click());

@@ -16,9 +16,11 @@ window.KhordaParts.push(() => ({
       const raw = m ? String(m.Unit || '').trim() : 'كجم';
       const k = this.matUnitKind(raw), digits = /[0-9٠-٩]/.test(raw);
       const nm = raw.match(/[0-9٠-٩]+(?:[.,٫][0-9٠-٩]+)?/);
+      // الأصناف اللي بالكيلو: الأسعار هنا للطن، والحد الأدنى والموجود بالطن
+      const K = k === 'كجم' ? 1000 : 1;
       this.matForm = m ? {
         ID: m.ID, Name: m.Name, Category: m.Category || '', uk: k || 'x', ux: k ? '' : raw.replace(/[0-9٠-٩.,،]/g, '').trim(), origUnit: raw || 'كجم',
-        Buy_Price: this.num(m.Buy_Price) || '', Sell_Price: this.num(m.Sell_Price) || '', Min_Stock: this.num(m.Min_Stock) || '', Notes: m.Notes || '', For_Sorting: m.For_Sorting === 'نعم', Extract_Price: this.num(m.Extract_Price) || '',
+        Buy_Price: this.rnd(this.num(m.Buy_Price) * K, 4) || '', Sell_Price: this.rnd(this.num(m.Sell_Price) * K, 4) || '', Min_Stock: this.rnd(this.num(m.Min_Stock) / K, 6) || '', Notes: m.Notes || '', For_Sorting: m.For_Sorting === 'نعم', Extract_Price: this.rnd(this.num(m.Extract_Price) * K, 4) || '',
         Packages: this.packs(m).map(p => ({ Name: p.Name, Factor: p.Factor, Sell_Price: p.Sell_Price || '', Buy_Price: p.Buy_Price || '', open: !!(this.num(p.Sell_Price) || this.num(p.Buy_Price)) })),
         bad: digits ? { raw, n: nm ? this.bookNum(nm[0]) : 0 } : null, unitOk: false, more: false
       } : {
@@ -79,7 +81,7 @@ window.KhordaParts.push(() => ({
       if (f.uk === 'كجم') {
         const ref = f.ID ? this.refPrice(f.ID, 'شراء') : null;
         [['Buy_Price', buy, 'الشراء'], ['Sell_Price', sell, 'البيع']].forEach(([k, v, w]) => {
-          if (v > 0 && (ref ? v / ref.p >= 50 : v >= 5000)) out.push({ f: 'price', lvl: 'warn', t: 'سعر ' + w + ' ' + this.fmt(v) + ' للكيلو — ده سعر الطن؟', fix: { label: 'أيوه، يبقى ' + this.fmt(this.rnd(v / 1000, 4)) + ' للكيلو', fn: () => { f[k] = this.rnd(v / 1000, 4); } } });
+          if (v > 0 && (ref ? (ref.p * 1000) / v >= 50 : v < 50)) out.push({ f: 'price', lvl: 'warn', t: 'سعر ' + w + ' ' + this.fmt(v) + ' للطن — ده سعر الكيلو؟', fix: { label: 'أيوه، يبقى ' + this.fmt(this.rnd(v * 1000, 2)) + ' للطن', fn: () => { f[k] = this.rnd(v * 1000, 2); } } });
         });
       }
       if (buy > 0 && sell > 0 && sell < buy) out.push({ f: 'price', lvl: 'warn', t: 'سعر البيع أقل من سعر الشراء' });
@@ -88,10 +90,12 @@ window.KhordaParts.push(() => ({
     matIss(field, i) { return this.matIssues.filter(x => x.f === field && (i === undefined || x.i === i)); },
     matPriceHint(v) {
       const u = this.matUnit, n = this.num(v), pu = this.perUnit(u) || 'للوحدة';
-      return this.matForm.uk === 'كجم' && n > 0 ? pu + ' = ' + this.fmt(this.rnd(n * 1000, 2)) + ' للطن' : pu;
+      return this.matForm.uk === 'كجم' ? 'للطن' + (n > 0 ? ' = ' + this.fmt(this.rnd(n / 1000, 4)) + ' للكيلو' : '') : pu;
     },
     /* سعر العبوة المقترح من سعر الوحدة */
-    matPackPh(p, k) { const v = this.num(this.matForm[k]) * this.num(p.Factor); return v > 0 ? this.fmt(this.round(v)) : 'اختياري'; },
+    get matK() { return this.matForm.uk === 'كجم' ? 1000 : 1; },
+    get matQU() { return this.matForm.uk === 'كجم' ? 'طن' : this.matUnit; },
+    matPackPh(p, k) { const v = this.num(this.matForm[k]) * this.num(p.Factor) / this.matK; return v > 0 ? this.fmt(this.round(v)) : 'اختياري'; },
     get matSummary() {
       const f = this.matForm, u = this.matUnit || 'وحدة', e = s => this.escape(s);
       const ways = [this.matBi(u)];
@@ -101,13 +105,13 @@ window.KhordaParts.push(() => ({
       let s = '<b>' + e(String(f.Name || '').trim() || 'الصنف') + '</b> ' + (f.For_Sorting ? 'خلطة للفرز، ' : '') + 'المخزون بتاعه بيتحسب <b>' + e(this.matBi(u)) + '</b>.';
       s += '<br>' + (f.For_Sorting ? 'بتشتريها ' : 'تقدر تشتري وتبيع ') + list + '.';
       if (f.For_Sorting) s += '<br>رصيدها = الكمية اللي لسه ما اتفرزتش، وبتستخلص منها أصناف.';
-      const buy = this.num(f.Buy_Price), sell = this.num(f.Sell_Price), pu = this.perUnit(u);
+      const buy = this.num(f.Buy_Price), sell = this.num(f.Sell_Price), pu = f.uk === 'كجم' ? 'للطن' : this.perUnit(u);
       if (buy > 0 || sell > 0) s += '<br>' + [buy > 0 ? 'الشراء المعتاد ' + this.fmt(buy) : '', sell > 0 && !f.For_Sorting ? 'البيع ' + this.fmt(sell) : ''].filter(Boolean).join(' و') + ' ' + e(pu) + '.';
       return s;
     },
     get matMoreText() {
       const f = this.matForm;
-      return [f.For_Sorting ? 'خلطة للفرز' : '', this.num(f.Min_Stock) > 0 ? 'حد أدنى ' + this.fmt(f.Min_Stock) : '', !f.ID && this.num(f.Stock) ? 'موجود ' + this.fmt(f.Stock) : '', String(f.Notes || '').trim() ? 'ملاحظة' : ''].filter(Boolean).join(' · ');
+      return [f.For_Sorting ? 'خلطة للفرز' : '', this.num(f.Min_Stock) > 0 ? 'حد أدنى ' + this.fmt(f.Min_Stock) + ' ' + this.matQU : '', !f.ID && this.num(f.Stock) ? 'موجود ' + this.fmt(f.Stock) + ' ' + this.matQU : '', String(f.Notes || '').trim() ? 'ملاحظة' : ''].filter(Boolean).join(' · ');
     },
     async saveMaterial() {
       const f = this.matForm;
@@ -115,9 +119,10 @@ window.KhordaParts.push(() => ({
       const err = this.matIssues.find(x => x.lvl === 'err');
       if (err) return this.notify(err.t, 'error');
       const packs = f.Packages.filter(p => String(p.Name || '').trim()).map(p => ({ Name: String(p.Name).trim(), Factor: p.Factor, Sell_Price: p.Sell_Price, Buy_Price: p.Buy_Price }));
-      const payload = { ID: f.ID, Name: String(f.Name).trim(), Category: f.Category, Unit: this.matUnit, Buy_Price: f.Buy_Price, Sell_Price: f.Sell_Price, Min_Stock: f.Min_Stock, Notes: f.Notes,
-        For_Sorting: f.For_Sorting, Extract_Price: f.Extract_Price, Packages: packs, Unit_OK: !!f.unitOk };
-      if (!f.ID) Object.assign(payload, { Stock: f.Stock, Warehouse_ID: f.Warehouse_ID });
+      const K = this.matK, pk = v => v === '' || v == null ? v : this.rnd(this.num(v) / K, 6), qk = v => v === '' || v == null ? v : this.rnd(this.num(v) * K, 3);
+      const payload = { ID: f.ID, Name: String(f.Name).trim(), Category: f.Category, Unit: this.matUnit, Buy_Price: pk(f.Buy_Price), Sell_Price: pk(f.Sell_Price), Min_Stock: qk(f.Min_Stock), Notes: f.Notes,
+        For_Sorting: f.For_Sorting, Extract_Price: pk(f.Extract_Price), Packages: packs, Unit_OK: !!f.unitOk };
+      if (!f.ID) Object.assign(payload, { Stock: qk(f.Stock), Warehouse_ID: f.Warehouse_ID });
       if (await this.run('saveMaterial', payload, f.ID ? 'تم حفظ الصنف' : 'تم إضافة ' + payload.Name)) this.matModal.show = false;
     }
 }));

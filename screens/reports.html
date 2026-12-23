@@ -120,9 +120,9 @@
               <template x-for="r in materialReport" :key="r.id">
                 <tr class="border-t font-bold">
                   <td class="p-2" x-text="r.name"></td>
-                  <td class="p-2 text-center text-emerald-600" x-text="fmt(r.inQty)"></td>
-                  <td class="p-2 text-center text-blue-600" x-text="fmt(r.outQty)"></td>
-                  <td class="p-2 text-center text-rose-600" x-text="fmt(r.wasteQty)"></td>
+                  <td class="p-2 text-center text-emerald-600" x-text="qtyT(r.inQty, unitOf(r.id))"></td>
+                  <td class="p-2 text-center text-blue-600" x-text="qtyT(r.outQty, unitOf(r.id))"></td>
+                  <td class="p-2 text-center text-rose-600" x-text="qtyT(r.wasteQty, unitOf(r.id))"></td>
                   <td class="p-2 text-center" x-text="fmt(r.inValue)"></td>
                   <td class="p-2 text-center" x-text="fmt(r.outValue)"></td>
                 </tr>

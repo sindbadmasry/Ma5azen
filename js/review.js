@@ -140,7 +140,7 @@ window.KhordaParts.push(() => ({
         case 'PartyTransfers': return 'تحويل ' + amt(r.Amount) + ' من حساب ' + b(r.From_Party) + ' لحساب ' + b(r.To_Party);
         case 'WorkerTx': return r.Type === 'راتب' ? 'راتب ' + e(this.revPeriod(r.Period)) + ' ' + e(this.forName(this.workerName(r.Worker_ID))) + ' — صُرف ' + amt(r.Amount) + ' من ' + this.fmt(r.Gross)
                                                : r.Type + ' ' + e(this.forName(this.workerName(r.Worker_ID))) + ' ' + amt(r.Amount);
-        case 'Settlements': return 'تصفية ' + b(this.revQty(r.Source_ID, r.Qty)) + ' — طلع منها ' + this.fmt(r.Out_Qty) + ' · ' + (this.num(r.Gain) >= 0 ? 'مكسب ' : 'خسارة ') + amt(Math.abs(this.num(r.Gain)));
+        case 'Settlements': return 'تصفية ' + b(this.revQty(r.Source_ID, r.Qty)) + ' — طلع منها ' + this.qtyT(r.Out_Qty, this.unitOf(r.Source_ID)) + ' · ' + (this.num(r.Gain) >= 0 ? 'مكسب ' : 'خسارة ') + amt(Math.abs(this.num(r.Gain)));
         case 'PartnerTx': return e(this.partnerName(r.Partner_ID)) + ': ' + e(this.ptxTitle(r)) + (r.Type !== 'بضاعة' ? ' ' + amt(Math.abs(this.num(r.Amount))) : '');
         case 'CashCounts': return 'جرد ' + e(this.cbName(r.Cashbox_ID)) + ': ' + b(r.Type) + ' ' + amt(r.Amount);
         case 'WriteOffs': return b(r.Type) + ' ' + e(this.forName(r.Party)) + ' ' + amt(r.Amount);
@@ -248,10 +248,10 @@ window.KhordaParts.push(() => ({
       const L = Math.max(o.length, n.length);
       for (let i = 0; i < L; i++) {
         const x = o[i], y = n[i], s = L > 1 ? ' ' + (i + 1) : '';
-        if (!x || !y) { out.push({ k: 'الصنف' + s, a: x ? x.Material_Name + ' ' + this.fmt(x.Qty) : '—', b: y ? y.Material_Name + ' ' + this.fmt(y.Qty) : '—' }); continue; }
+        if (!x || !y) { out.push({ k: 'الصنف' + s, a: x ? x.Material_Name + ' ' + this.qtyT(x.Qty, this.unitOf(x.Material_ID)) : '—', b: y ? y.Material_Name + ' ' + this.qtyT(y.Qty, this.unitOf(y.Material_ID)) : '—' }); continue; }
         push('الصنف' + s, x.Material_Name, y.Material_Name);
         push('الكمية' + s, this.num(x.Qty), this.num(y.Qty), v => this.fmt(v));
-        push('السعر' + s, this.num(x.Unit_Price), this.num(y.Unit_Price), v => this.fmt(v));
+        push('السعر' + s, this.txPrice(x), this.txPrice(y), v => this.fmt(v));
       }
       push('الإجمالي', a.Total, b.Total, v => this.fmt(v));
       if (Math.abs(a.Paid - a.Total) > 0.01 || Math.abs(b.Paid - b.Total) > 0.01) push(sale ? 'المحصّل' : 'المدفوع', a.Paid, b.Paid, v => this.fmt(v));
@@ -266,8 +266,8 @@ window.KhordaParts.push(() => ({
       if (!o) return 'حذف ' + e(REV_SHEET[sheet] || sheet);
       if (Array.isArray(o)) {
         const f = o[0] || {}, tot = this.round(o.reduce((s, l) => s + this.num(l.Total || l.Value), 0));
-        if (sheet === 'Transactions') return 'حذف فاتورة ' + e(f.Type) + ' ' + (f.Type === 'بيع' ? e(this.forName(f.Party)) : 'من ' + e(f.Party)) + ' (' + this.shortDay(f.Date) + ') — ' + e(o.map(l => l.Material_Name + ' ' + this.fmt(l.Qty)).join('، ')) + ' — <b>' + this.fmt(tot) + ' ج</b>';
-        return 'حذف ' + e(REV_SHEET[sheet] || sheet) + ' (' + this.shortDay(f.Date) + ') — ' + e(o.map(l => (l.Material_Name || '') + ' ' + this.fmt(l.Qty)).join('، '));
+        if (sheet === 'Transactions') return 'حذف فاتورة ' + e(f.Type) + ' ' + (f.Type === 'بيع' ? e(this.forName(f.Party)) : 'من ' + e(f.Party)) + ' (' + this.shortDay(f.Date) + ') — ' + e(o.map(l => l.Material_Name + ' ' + this.qtyT(l.Qty, this.unitOf(l.Material_ID))).join('، ')) + ' — <b>' + this.fmt(tot) + ' ج</b>';
+        return 'حذف ' + e(REV_SHEET[sheet] || sheet) + ' (' + this.shortDay(f.Date) + ') — ' + e(o.map(l => (l.Material_Name || '') + ' ' + this.qtyT(l.Qty, this.unitOf(l.Material_ID))).join('، '));
       }
       if (sheet === 'StockMoves') return 'حذف ' + this.revMoveText(o);
       if (['Materials', 'Parties', 'Workers', 'Warehouses', 'Cashboxes', 'Partners', 'Assets'].includes(sheet)) return 'حذف ' + e(REV_SHEET[sheet]) + ' <b>' + e(o.Name || o.ID) + '</b>';
@@ -288,8 +288,8 @@ window.KhordaParts.push(() => ({
           if (a.Sheet === 'Workers') return 'عدّل الحساب القديم ' + e(this.forName(nm)) + ch;
           return 'عدّل الرصيد الافتتاحي ' + e(this.forName(nm)) + ch;
         }
-        case 'بضاعة أول المدة': return 'سجّل بضاعة كانت موجودة في ' + e(this.whName(a.Record_ID)) + ': ' + e(((n || {}).items || []).map(i => i.Material_Name + ' ' + this.fmt(i.Qty)).join('، ')) + ' — <b>' + this.fmt((n || {}).value) + ' ج</b>';
-        case 'حذف بضاعة أول المدة': return 'شال من بضاعة أول المدة: ' + e((o || {}).Material_Name) + ' ' + this.fmt((o || {}).Qty) + ' من ' + e(this.whName(a.Record_ID));
+        case 'بضاعة أول المدة': return 'سجّل بضاعة كانت موجودة في ' + e(this.whName(a.Record_ID)) + ': ' + e(((n || {}).items || []).map(i => i.Material_Name + ' ' + this.qtyT(i.Qty, this.unitOfRec(i))).join('، ')) + ' — <b>' + this.fmt((n || {}).value) + ' ج</b>';
+        case 'حذف بضاعة أول المدة': return 'شال من بضاعة أول المدة: ' + e((o || {}).Material_Name) + ' ' + this.qtyT((o || {}).Qty, this.unitOfRec(o)) + ' من ' + e(this.whName(a.Record_ID));
         case 'بيع أصل': case 'تكهين أصل': case 'إلغاء بيع أصل': { const x = this.assetById ? this.assetById(a.Record_ID) : null; return e(a.Action) + ' <b>' + e(x ? x.Name : a.Record_ID) + '</b>' + ((n || {}).price ? ' — ' + this.fmt(n.price) + ' ج' : ''); }
       }
       return e(a.Action) + ' — ' + e(REV_SHEET[a.Sheet] || a.Sheet);
@@ -366,9 +366,9 @@ window.KhordaParts.push(() => ({
         inv.forEach(i => i.lines.forEach(l => {
           const med = this.revOdd(l);
           if (!med) return;
-          const f = l.Pack_Name ? (this.num(l.Pack_Factor) || 1) : 1, u = l.Pack_Name ? 'لل' + l.Pack_Name : this.perUnit(this.unitOf(l.Material_ID));
+          const tk = !l.Pack_Name && this.kgU(this.unitOf(l.Material_ID)), f = l.Pack_Name ? (this.num(l.Pack_Factor) || 1) : (tk ? 1000 : 1), u = l.Pack_Name ? 'لل' + l.Pack_Name : (tk ? 'للطن' : this.perUnit(this.unitOf(l.Material_ID)));
           out.push({ key: 'odd:' + l.ID + ':' + l.Unit_Price, lvl: 'r', icon: 'fa-scale-unbalanced', t: 'سعر غريب في فاتورة ' + i.Type + ' ' + (i.Type === 'بيع' ? this.forName(i.Party) : i.Party) + ' (' + this.shortDay(i.Date) + ')',
-            s: l.Material_Name + ': ' + this.fmt(l.Unit_Price) + ' ' + u + ' والمعتاد ' + this.fmt(this.rnd(med * f, 3)) + ' — الإجمالي ' + this.fmt(l.Total) + ' ج', act: { label: 'افتح', edit: true, run: () => this.openEdit({ type: 'inv', rec: i }) } });
+            s: l.Material_Name + ': ' + this.fmt(tk ? this.rnd(this.num(l.Unit_Price) * 1000, 2) : l.Unit_Price) + ' ' + u + ' والمعتاد ' + this.fmt(this.rnd(med * f, 3)) + ' — الإجمالي ' + this.fmt(l.Total) + ' ج', act: { label: 'افتح', edit: true, run: () => this.openEdit({ type: 'inv', rec: i }) } });
         }));
         // 3) خزنة بالسالب (يتشال لما يتصلّح)
         const hasCap = (d.PartnerTx || []).some(r => r.Type === 'إيداع') || !!this.setting('Equity_Base', '');

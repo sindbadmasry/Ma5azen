@@ -24,35 +24,35 @@ await p.click('.rp-grid button:has-text("التسعير الذكي")');await p.w
 eq('modal open',await app(x=>x.pricing.show),true);
 const rows=()=>app(x=>Object.fromEntries(x.pricingAll.map(r=>[r.name,[r.st,x.round(r.cost,2),r.sug,r.cur]])));
 eq('load rate = 1000 / 10625',await app(x=>[x.pricingLoad.opex,x.pricingLoad.cogs,x.round(x.pricingLoad.rate*100,2)]),[1000,10625,9.41]);
-eq('rows',await rows(),{'ألومنيوم':['high',50,63,80],'حديد':['low',10,13,12],'كرتون':['none',0,0,0],'نحاس':['loss',112.5,142,110]});
+eq('rows',await rows(),{'ألومنيوم':['high',50000,63000,80000],'حديد':['low',10000,12600,12000],'كرتون':['none',0,0,0],'نحاس':['loss',112500,141600,110000]});
 eq('need filter list',await p.evaluate(()=>[...document.querySelectorAll('.pr-row .pr-name')].filter(e=>e.offsetParent).map(e=>e.textContent)),['حديد','نحاس']);
 eq('loss badge',await p.evaluate(()=>[...document.querySelectorAll('.pr-warn')].filter(e=>e.offsetParent).map(e=>e.textContent)),['اتباع بخسارة 1 مرة (125 ج)']);
 if(SHOTS)await p.screenshot({path:SHOTS+'/pricing-list.png'});
 // ليه؟
 await p.locator('.pr-row:has-text("نحاس") .pr-why').click();await p.waitForTimeout(300);
 const why=await p.evaluate(()=>document.querySelector('.pr-whybox').innerText);
-eq('why: title',why.includes('ليه 142 ج لـ نحاس؟'),true);
-eq('why: purchases with transport',why.includes('105 (فيها نقل)')&&why.includes('سيد'),true);
+eq('why: title',why.includes('ليه 141,600 ج لـ نحاس؟'),true);
+eq('why: purchases with transport',why.includes('105,000 (فيها نقل)')&&why.includes('سيد'),true);
 eq('why: expense share',why.includes('كل 100 ج بضاعة بتتباع بتشيل 9.41 ج مصروفات'),true);
 eq('why: loss sale listed',why.includes('حسن')&&why.includes('بيعات اتعملت تحت التكلفة'),true);
-eq('why: pack per unit',why.includes('شيكارة (50)')&&why.includes('108'),true);
+eq('why: pack per unit',why.includes('شيكارة (50)')&&why.includes('108,000'),true);
 if(SHOTS)await p.screenshot({path:SHOTS+'/pricing-why.png'});
 await p.click('.pr-whybox button:has-text("طبّق")');await p.waitForTimeout(200);
 await p.click('text=أيوه، طبّق');await p.waitForTimeout(700);
-eq('applied copper + pack scaled',await app(x=>{const m=x.materials.find(m=>m.Name==='نحاس');return [x.num(m.Sell_Price),x.packs(m)[0].Sell_Price,x.pricing.why];}),[142,6970.91,'']);
+eq('applied copper + pack scaled',await app(x=>{const m=x.materials.find(m=>m.Name==='نحاس');return [x.num(m.Sell_Price),x.packs(m)[0].Sell_Price,x.pricing.why];}),[141.6,6951.27,'']);
 // تعديل يدوي للمقترح قبل التطبيق
-await p.locator('.pr-row:has-text("حديد") .pr-in').fill('12.5');
+await p.locator('.pr-row:has-text("حديد") .pr-in').fill('12500');
 await p.locator('.pr-row:has-text("حديد") .pr-ok').click();await p.click('text=أيوه، طبّق');await p.waitForTimeout(700);
 eq('manual edit applied',await app(x=>x.num(x.materials.find(m=>m.Name==='حديد').Sell_Price)),12.5);
 eq('still under target',await app(x=>x.pricingAll.find(r=>r.name==='حديد').st),'low');
 // ارفع الكل
 await p.click('.pr-all');await p.click('text=أيوه، ارفعها');await p.waitForTimeout(700);
-eq('raise all',await app(x=>[x.num(x.materials.find(m=>m.Name==='حديد').Sell_Price),x.num(x.materials.find(m=>m.Name==='ألومنيوم').Sell_Price),x.pricingCounts.need]),[13,80,0]);
+eq('raise all',await app(x=>[x.num(x.materials.find(m=>m.Name==='حديد').Sell_Price),x.num(x.materials.find(m=>m.Name==='ألومنيوم').Sell_Price),x.pricingCounts.need]),[12.6,80,0]);
 // الهامش وتحميل المصروفات بيتحفظوا للشركة
 await p.locator('input[aria-label="الهامش المستهدف"]').fill('20');await p.locator('input[aria-label="الهامش المستهدف"]').dispatchEvent('change');await p.waitForTimeout(600);
-eq('margin saved',await app(x=>[x.pricingCfg.margin,JSON.parse(x.setting('Pricing','{}')).margin,x.pricingAll.find(r=>r.name==='نحاس').sug]),[20,20,148]);
+eq('margin saved',await app(x=>[x.pricingCfg.margin,JSON.parse(x.setting('Pricing','{}')).margin,x.pricingAll.find(r=>r.name==='نحاس').sug]),[20,20,147800]);
 await p.locator('.pr-chk input').uncheck();await p.waitForTimeout(600);
-eq('no expense load',await app(x=>[x.pricingCfg.load,x.pricingAll.find(r=>r.name==='نحاس').sug]),[false,135]);
+eq('no expense load',await app(x=>[x.pricingCfg.load,x.pricingAll.find(r=>r.name==='نحاس').sug]),[false,135000]);
 await app(async x=>{await x.fetchData();});
 eq('settings survive reload',await app(x=>[x.pricingCfg.margin,x.pricingCfg.load]),[20,false]);
 await p.keyboard.press('Escape');await p.waitForTimeout(200);

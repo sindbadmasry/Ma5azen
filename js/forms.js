@@ -272,7 +272,7 @@ window.KhordaParts.push(() => ({
       return [q ? 'خصم وزن ' + this.qtyT(q, this.unitOf(t.Material_ID)) : '', a ? 'خصم ' + this.fmt(a) + ' ج' : ''].filter(Boolean).join(' + ');
     },
     waInvoice(inv) {
-      const lines = inv.lines.map(l => '• ' + l.Material_Name + ': ' + this.txQtyText(l) + ' × ' + this.fmt(l.Unit_Price) + (this.discText(l) ? ' (' + this.discText(l) + ')' : '') + ' = ' + this.fmt(l.Total));
+      const lines = inv.lines.map(l => '• ' + l.Material_Name + ': ' + this.txQtyText(l) + ' × ' + this.fmt(this.txPrice(l)) + (this.discText(l) ? ' (' + this.discText(l) + ')' : '') + ' = ' + this.fmt(l.Total));
       const rest = inv.Total - inv.Paid;
       const parts = [this.shopName, 'فاتورة ' + inv.Type + ' رقم ' + inv.ID, 'التاريخ: ' + this.fmtDate(inv.Date, true), inv.Truck_No ? 'رقم العربية: ' + inv.Truck_No : '', '', ...lines, '',
         'الإجمالي: ' + this.fmt(inv.Total) + ' ج', 'المدفوع: ' + this.fmt(inv.Paid) + ' ج', rest > 0.001 ? 'المتبقي: ' + this.fmt(rest) + ' ج' : ''];
@@ -337,11 +337,13 @@ window.KhordaParts.push(() => ({
       if (f.Type === 'هالك' && this.num(f.Waste_Qty) <= 0) return this.notify('أدخل كمية الهالك', 'error');
       if (f.Type === 'إضافة' && this.num(f.Qty_Received) <= 0) return this.notify('أدخل الكمية المضافة', 'error');
       if (f.Type === 'جرد' && f.Actual_Qty === '') return this.notify('أدخل الرصيد الفعلي', 'error');
+      const big = this.moveTK === 1000 ? ['Qty_Sent', 'Qty_Received', 'Waste_Qty', 'Actual_Qty'].map(k => this.num(f[k])).find(v => v >= 1000) : 0;
+      if (big && !f.bigOk) return this.confirmAction('الكمية ' + this.fmt(big) + ' طن (يعني ' + this.fmt(big * 1000) + ' كيلو) — ده كتير جداً. متأكد إنها بالطن مش بالكيلو؟', () => { f.bigOk = true; this.saveMove(); }, 'أيوه بالطن');
       const trErr = f.Type === 'نقل' ? this.trCheck(f.T, this.moveQty) : '';
       if (trErr) return this.notify(trErr, 'error');
       const tk = this.moveTK, kv = v => v === '' || v == null ? v : this.rnd(this.num(v) * tk, 3);
       const payload = { ...f, Qty_Sent: kv(f.Qty_Sent), Qty_Received: kv(f.Qty_Received), Waste_Qty: kv(f.Waste_Qty), Actual_Qty: kv(f.Actual_Qty), Pack_Factor: f.Pack_Name ? this.moveFactor : '', Date: f.ID ? this.editDate(f.orig, f.Date) : this.dateParam(f.Date), Transport: f.Type === 'نقل' ? this.trPayload(f.T, this.moveQty, false) : null };
-      delete payload.orig; delete payload.T; delete payload.ton;
+      delete payload.orig; delete payload.T; delete payload.ton; delete payload.bigOk;
       if (await this.run('saveStockMove', payload, f.ID ? 'تم حفظ التعديل' : 'تم الحفظ', { queue: true, label: f.Type + ' ' + this.unitOf(f.Material_ID) + ' ' + ((this.materialById(f.Material_ID) || {}).Name || '') })) { this.keepDate(f); this.moveModal.show = false; }
     },
 

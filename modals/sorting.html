@@ -136,8 +136,8 @@
               <template x-for="s in sortReport.settlements" :key="s.ID">
                 <tr class="border-t font-bold">
                   <td class="p-2" x-text="fmtDate(s.Date)"></td>
-                  <td class="p-2 text-center tabular-nums" x-text="fmt(s.Qty)"></td>
-                  <td class="p-2 text-center tabular-nums" x-text="fmt(s.Out_Qty)"></td>
+                  <td class="p-2 text-center tabular-nums" x-text="qtyT(s.Qty, unitOf(s.Source_ID))"></td>
+                  <td class="p-2 text-center tabular-nums" x-text="qtyT(s.Out_Qty, unitOf(s.Source_ID))"></td>
                   <td class="p-2 text-center tabular-nums" x-text="stPct(s) + '%'"></td>
                   <td class="p-2 text-center tabular-nums" x-text="fmt(num(s.Qty) - num(s.Out_Qty)) + ' (' + round(100 - stPct(s)) + '%)'"></td>
                   <td class="p-2 text-center tabular-nums" x-text="fmt(s.Cost)"></td>

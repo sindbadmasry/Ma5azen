@@ -41,7 +41,7 @@ await app(async (x,a)=>{const A=(n,d)=>x.callApi(n,d);
  await A('deleteExpense',{id:a.e});await x.fetchData();},ids);
 await p.waitForTimeout(700);
 eq('odd price alert gone after fix',(await alerts()).includes('odd'),false);
-eq('edit diff (price + total, paid in full not repeated)',await app((x,a)=>{const i=x.revItems.find(v=>v.key==='Transactions:'+a.odd);return [i.editCount,i.diff.map(d=>d.k+' '+d.a+' > '+d.b)];},ids),[1,['السعر 20,700 > 20.7','الإجمالي 2,070,000 > 2,070']]);
+eq('edit diff (price + total, paid in full not repeated)',await app((x,a)=>{const i=x.revItems.find(v=>v.key==='Transactions:'+a.odd);return [i.editCount,i.diff.map(d=>d.k+' '+d.a+' > '+d.b)];},ids),[1,['السعر 20,700,000 > 20,700','الإجمالي 2,070,000 > 2,070']]);
 eq('re-save with no change is quiet',await app((x,a)=>[x.revFeed.quiet.map(q=>q.key),x.revItems.find(v=>v.key==='Transactions:'+a.talba).editCount||0],ids),[['Transactions:'+ids.talba],0]);
 eq('delete shows in feed',await app(x=>{const d=x.revItems.find(v=>v.deleted);return d&&d.text.includes('حذف مصروف')&&d.text.includes('300');}),true);
 eq('edit shows on screen',await p.locator('.feed .diff:has-text("السعر")').count(),1);

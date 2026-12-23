@@ -30,9 +30,9 @@ window.KhordaParts.push(() => ({
       return { from, to, days: cfg.days, cogs: this.round(cogs), sales: this.round(s.sellTotal), opex: this.round(opex), parts, rate: cogs > 0 && opex > 0 ? opex / cogs : 0 };
     });
   },
-  pricingNice(v) {
+  pricingNice(v, k) {
     if (!(v > 0)) return 0;
-    const step = v < 10 ? 0.25 : v < 50 ? 0.5 : v < 500 ? 1 : v < 5000 ? 5 : 10;
+    const step = k === 1000 ? (v < 5000 ? 10 : v < 50000 ? 50 : 100) : v < 10 ? 0.25 : v < 50 ? 0.5 : v < 500 ? 1 : v < 5000 ? 5 : 10;
     return this.round(Math.ceil(v / step - 1e-9) * step);
   },
   get pricingAll() {
@@ -48,11 +48,12 @@ window.KhordaParts.push(() => ({
         if (cost > 0 && total < cost - 0.01) { r.loss++; r.lossAmt += cost - total; }
       });
       return this.sortedMaterials.map(m => {
-        const avg = this.num(m.Avg_Cost), buy = this.num(m.Buy_Price);
+        // الأصناف اللي بالكيلو: كل الأسعار هنا للطن (k = 1000)
+        const k = this.isKgMat(m) ? 1000 : 1, avg = this.num(m.Avg_Cost) * k, buy = this.num(m.Buy_Price) * k;
         const cost = avg || buy, src = avg ? 'avg' : buy ? 'buy' : '';
         const extra = cfg.load ? cost * load.rate : 0, full = cost + extra;
-        const target = full * (1 + cfg.margin / 100), sug = this.pricingNice(target);
-        const cur = this.num(m.Sell_Price), s = sales[m.ID] || { qty: 0, total: 0, cost: 0, n: 0, loss: 0, lossAmt: 0 };
+        const target = full * (1 + cfg.margin / 100), sug = this.pricingNice(target, k);
+        const cur = this.rnd(this.num(m.Sell_Price) * k, 4), s = sales[m.ID] || { qty: 0, total: 0, cost: 0, n: 0, loss: 0, lossAmt: 0 };
         let st = 'ok';
         if (!cost) st = 'none';
         else if (!cur) st = 'noprice';
@@ -61,10 +62,10 @@ window.KhordaParts.push(() => ({
         else if (cur < sug - 1e-9) st = 'low';
         else if (cur > sug * 1.25) st = 'high';
         return {
-          id: m.ID, name: m.Name, unit: m.Unit || '', stock: this.num(m.Stock), mix: m.For_Sorting === 'نعم', packs: this.packs(m),
+          id: m.ID, name: m.Name, unit: m.Unit || '', k, pu: k === 1000 ? 'طن' : (m.Unit || ''), stock: this.num(m.Stock), mix: m.For_Sorting === 'نعم', packs: this.packs(m),
           cost: this.round(cost, 4), src, buy, extra: this.round(extra, 4), full: this.round(full, 4), target: this.round(target, 4), sug, cur, st,
           markup: cur && full ? (cur / full - 1) * 100 : null,
-          sold: { qty: this.round(s.qty), n: s.n, avg: s.qty ? this.round(s.total / s.qty, 2) : 0, loss: s.loss, lossAmt: this.round(s.lossAmt) }
+          sold: { qty: this.round(s.qty), n: s.n, avg: s.qty ? this.round(s.total / s.qty * k, 2) : 0, loss: s.loss, lossAmt: this.round(s.lossAmt) }
         };
       });
     });
@@ -83,7 +84,7 @@ window.KhordaParts.push(() => ({
   async pricingApply(list) {
     if (!this.isAdmin) return;
     const items = list.map(r => ({ r, v: this.pricingNew(r), m: this.materialById(r.id) })).filter(x => x.m && x.v > 0 && Math.abs(x.v - x.r.cur) > 1e-9)
-      .map(x => ({ Material_ID: x.r.id, Buy_Price: x.m.Buy_Price, Sell_Price: x.v, scalePacks: true }));
+      .map(x => ({ Material_ID: x.r.id, Buy_Price: x.m.Buy_Price, Sell_Price: this.rnd(x.v / (x.r.k || 1), 6), scalePacks: true }));
     if (!items.length) return this.notify('مفيش أسعار هتتغير', 'error');
     if (await this.run('savePrices', { items }, items.length === 1 ? 'تم تعديل سعر ' + list[0].name : 'تم تعديل أسعار ' + items.length + ' صنف')) {
       items.forEach(i => { delete this.pricing.edits[i.Material_ID]; });
@@ -92,7 +93,7 @@ window.KhordaParts.push(() => ({
   },
   pricingApplyOne(r) {
     const v = this.pricingNew(r);
-    const msg = 'سعر بيع ' + r.name + ': ' + this.fmt(r.cur) + ' ← ' + this.fmt(v) + ' ج / ' + r.unit + (r.packs.length ? ' — وأسعار العبوات هتتعدل بنفس النسبة' : '');
+    const msg = 'سعر بيع ' + r.name + ': ' + this.fmt(r.cur) + ' ← ' + this.fmt(v) + ' ج / ' + r.pu + (r.packs.length ? ' — وأسعار العبوات هتتعدل بنفس النسبة' : '');
     this.confirmAction(msg, () => this.pricingApply([r]), 'أيوه، طبّق');
   },
   pricingApplyNeed() {
@@ -102,20 +103,21 @@ window.KhordaParts.push(() => ({
   },
   /* نسخة آمنة للشاشة: بتفضل ليها شكل حتى بعد ما «ليه؟» تتقفل */
   get pw() {
-    return this.pricingWhy || { r: { sug: 0, name: '', cost: 0, src: '', buy: 0, unit: '', extra: 0, full: 0, target: 0, cur: 0, st: '', sold: { n: 0, qty: 0, avg: 0 } }, cfg: { load: false, margin: 0 }, load: { days: 0, opex: 0, cogs: 0, parts: [], rate: 0 }, buys: [], losses: [], packs: [], newPrice: 0 };
+    return this.pricingWhy || { r: { sug: 0, name: '', cost: 0, src: '', buy: 0, unit: '', k: 1, pu: '', extra: 0, full: 0, target: 0, cur: 0, st: '', sold: { n: 0, qty: 0, avg: 0 } }, cfg: { load: false, margin: 0 }, load: { days: 0, opex: 0, cogs: 0, parts: [], rate: 0 }, buys: [], losses: [], packs: [], newPrice: 0 };
   },
   get pricingWhy() {
     const r = this.pricingAll.find(x => String(x.id) === String(this.pricing.why));
     if (!r) return null;
+    const k = r.k || 1;
     const cfg = this.pricingCfg, load = this.pricingLoad;
     const lines = this.transactions.filter(t => String(t.Material_ID) === String(r.id));
     const buys = lines.filter(t => t.Type === 'شراء').sort(this.byDateDesc).slice(0, 5).map(t => {
       const q = this.num(t.Qty), c = this.num(t.Cost_Total) || this.num(t.Total);
-      return { date: t.Date, party: t.Party, qty: q, unit: q ? this.round(c / q, 2) : 0, extra: this.round(c - this.num(t.Total)) };
+      return { date: t.Date, party: t.Party, qty: q, unit: q ? this.round(c / q * k, 2) : 0, extra: this.round(c - this.num(t.Total)) };
     });
     const losses = lines.filter(t => t.Type !== 'شراء' && this.dateKey(t.Date) >= load.from && this.num(t.Cost_Total) > 0 && this.num(t.Total) < this.num(t.Cost_Total) - 0.01)
-      .sort(this.byDateDesc).slice(0, 5).map(t => { const q = this.num(t.Qty); return { date: t.Date, party: t.Party, user: t.User, qty: q, price: q ? this.round(this.num(t.Total) / q, 2) : 0, cost: q ? this.round(this.num(t.Cost_Total) / q, 2) : 0, loss: this.round(this.num(t.Cost_Total) - this.num(t.Total)) }; });
-    const packs = r.packs.filter(p => this.num(p.Sell_Price) && this.num(p.Factor)).map(p => ({ name: p.Name, factor: this.num(p.Factor), price: this.num(p.Sell_Price), per: this.round(this.num(p.Sell_Price) / this.num(p.Factor), 2) }));
+      .sort(this.byDateDesc).slice(0, 5).map(t => { const q = this.num(t.Qty); return { date: t.Date, party: t.Party, user: t.User, qty: q, price: q ? this.round(this.num(t.Total) / q * k, 2) : 0, cost: q ? this.round(this.num(t.Cost_Total) / q * k, 2) : 0, loss: this.round(this.num(t.Cost_Total) - this.num(t.Total)) }; });
+    const packs = r.packs.filter(p => this.num(p.Sell_Price) && this.num(p.Factor)).map(p => ({ name: p.Name, factor: this.num(p.Factor), price: this.num(p.Sell_Price), per: this.round(this.num(p.Sell_Price) / this.num(p.Factor) * k, 2) }));
     return { r, cfg, load, buys, losses, packs, newPrice: this.pricingNew(r) };
   }
 }));

@@ -113,7 +113,7 @@
             </div>
             <div x-show="!stockWh && warehouses.length > 1" class="flex flex-wrap gap-1 mt-2">
               <template x-for="s in stockBreakdown(m.ID)" :key="s.wh">
-                <span class="text-[10px] font-black px-2 py-0.5 bg-slate-100 rounded-full" x-text="whName(s.wh) + ': ' + fmt(s.qty)"></span>
+                <span class="text-[10px] font-black px-2 py-0.5 bg-slate-100 rounded-full" x-text="whName(s.wh) + ': ' + qtyT(s.qty, m.Unit)"></span>
               </template>
             </div>
             <p x-show="isLow(m)" class="text-[10px] font-black text-rose-600 mt-1"><i class="fa-solid fa-triangle-exclamation"></i> أقل من الحد الأدنى</p>

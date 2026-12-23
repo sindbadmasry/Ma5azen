@@ -69,8 +69,8 @@
                         <table class="w-full text-xs border rounded">
                           <thead><tr><th class="p-2 text-right">الصنف</th><th class="p-2 text-right">الكمية</th><th class="p-2 text-left">السعر</th><th class="p-2 text-left">القيمة</th></tr></thead>
                           <tbody><template x-for="l in inv.lines" :key="l.ID"><tr class="border-t">
-                            <td class="p-2 font-bold" x-text="l.Material_Name + (l.Gross ? ' (قائم ' + fmt(l.Gross) + ' - فارغ ' + fmt(l.Tare) + ')' : '')"></td>
-                            <td class="p-2" x-text="txQtyText(l)"></td><td class="p-2 text-left tabular-nums" x-text="fmt(l.Unit_Price)"></td><td class="p-2 text-left tabular-nums font-bold" x-text="fmt(l.Total)"></td>
+                            <td class="p-2 font-bold" x-text="l.Material_Name + (l.Gross ? ' (قائم ' + qtyT(l.Gross, unitOf(l.Material_ID)) + ' - فارغ ' + qtyT(l.Tare, unitOf(l.Material_ID)) + ')' : '')"></td>
+                            <td class="p-2" x-text="txQtyText(l)"></td><td class="p-2 text-left tabular-nums" x-text="fmt(txPrice(l))"></td><td class="p-2 text-left tabular-nums font-bold" x-text="fmt(l.Total)"></td>
                           </tr></template></tbody>
                         </table>
                       </div>
@@ -113,8 +113,8 @@
               <div class="mt-2 space-y-1">
                 <template x-for="l in inv.lines" :key="l.ID">
                   <div class="flex justify-between gap-2 text-[11px] font-bold bg-slate-50 rounded-lg px-2 py-1">
-                    <span x-text="l.Material_Name + (l.Gross ? ' (قائم ' + fmt(l.Gross) + ' - فارغ ' + fmt(l.Tare) + ')' : '')"></span>
-                    <span class="text-slate-500 text-left" x-text="txQtyText(l) + ' × ' + fmt(l.Unit_Price) + ' = ' + fmt(l.Total)"></span>
+                    <span x-text="l.Material_Name + (l.Gross ? ' (قائم ' + qtyT(l.Gross, unitOf(l.Material_ID)) + ' - فارغ ' + qtyT(l.Tare, unitOf(l.Material_ID)) + ')' : '')"></span>
+                    <span class="text-slate-500 text-left" x-text="txQtyText(l) + ' × ' + fmt(txPrice(l)) + ' = ' + fmt(l.Total)"></span>
                   </div>
                 </template>
               </div>
@@ -211,7 +211,7 @@
                   <td class="whitespace-nowrap" x-text="fmtDate(m.Date, true)"></td>
                   <td class="font-black" x-text="m.Material_Name"></td>
                   <td class="text-xs" x-text="m.Type === 'نقل' ? whName(m.From_Warehouse) + ' ← ' + whName(m.To_Warehouse) : whName(m.From_Warehouse)"></td>
-                  <td class="n text-xs" x-text="m.Type === 'نقل' ? moveQtyText(m, m.Qty_Sent) + ' ← ' + moveQtyText(m, m.Qty_Received) : (m.Type === 'جرد' ? fmt(m.Qty_Sent) + ' ← ' + fmt(m.Qty_Received) : m.Type === 'إضافة' ? '+' + moveQtyText(m, m.Qty_Received) : moveQtyText(m, m.Waste_Qty))"></td>
+                  <td class="n text-xs" x-text="m.Type === 'نقل' ? moveQtyText(m, m.Qty_Sent) + ' ← ' + moveQtyText(m, m.Qty_Received) : (m.Type === 'جرد' ? qtyT(m.Qty_Sent, unitOf(m.Material_ID)) + ' ← ' + qtyT(m.Qty_Received, unitOf(m.Material_ID)) : m.Type === 'إضافة' ? '+' + moveQtyText(m, m.Qty_Received) : moveQtyText(m, m.Waste_Qty))"></td>
                   <td class="n" :class="num(m.Waste_Qty) > 0 ? 'text-rose-600' : (num(m.Waste_Qty) < 0 ? 'text-emerald-600' : 'text-slate-400')" x-text="num(m.Waste_Qty) ? (num(m.Waste_Qty) > 0 ? '' : '+') + fmt(Math.abs(m.Waste_Qty)) : '—'"></td>
                   <td x-show="seeAll" class="n" x-text="num(m.Cost_Value) ? fmt(m.Cost_Value) : '—'"></td>
                   <td class="text-xs text-slate-500" x-text="m.User"></td>
@@ -241,7 +241,7 @@
                 </div>
                 <div class="text-left text-[11px] font-bold">
                   <template x-if="m.Type === 'نقل'"><div><p>مرسل: <b x-text="moveQtyText(m, m.Qty_Sent)"></b></p><p>مستلم: <b x-text="moveQtyText(m, m.Qty_Received)"></b></p></div></template>
-                  <template x-if="m.Type === 'جرد'"><div><p>دفتري: <b x-text="fmt(m.Qty_Sent)"></b></p><p>فعلي: <b x-text="fmt(m.Qty_Received)"></b></p></div></template>
+                  <template x-if="m.Type === 'جرد'"><div><p>دفتري: <b x-text="qtyT(m.Qty_Sent, unitOf(m.Material_ID))"></b></p><p>فعلي: <b x-text="qtyT(m.Qty_Received, unitOf(m.Material_ID))"></b></p></div></template>
                   <p x-show="num(m.Waste_Qty) !== 0" class="font-black" :class="num(m.Waste_Qty) > 0 ? 'text-rose-600' : 'text-emerald-600'" x-text="(num(m.Waste_Qty) > 0 ? 'هالك/عجز: ' : m.Type === 'إضافة' ? 'إضافة (بتتخصم من الهالك): ' : 'زيادة: ') + moveQtyText(m, Math.abs(m.Waste_Qty))"></p>
                   <p x-show="seeAll && num(m.Cost_Value) !== 0" class="text-slate-400" x-text="'القيمة: ' + fmt(m.Cost_Value) + ' ج'"></p>
                 </div>

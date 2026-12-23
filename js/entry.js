@@ -184,8 +184,18 @@ window.KhordaParts.push(() => ({
     lineAvailText(l) { const m = this.lineMat(l); return m ? 'المتاح في ' + this.whName(this.invForm.Warehouse_ID) + ': ' + this.qtyNice(m, this.lineAvail(l)) : ''; },
 
     /* ---------- تنبيهات السطر: err = أحمر (محتاج تأكيد)، warn = أصفر ---------- */
+    /* وزن مكتوب بالكيلو في خانة الطن (33500 بدل 33.5): ألف طن أو أكتر في سطر واحد */
+    lineTonQtyIssue(l) {
+      if (this.lineQK(l) !== 1000 || l.Pack_Name) return null;
+      const t = this.lineTyped(l);
+      if (!(t >= 1000)) return null;
+      return { lvl: 'err', ack: true, qty: true, t: 'الوزن ' + this.fmt(t) + ' طن (يعني ' + this.fmt(this.round(t * 1000)) + ' كيلو) — ده كتير جداً. قصدك ' + this.fmt(t) + ' كيلو = ' + this.fmt(this.rnd(t / 1000, 3)) + ' طن؟',
+        fix: { label: 'أيوه، يبقى ' + this.fmt(this.rnd(t / 1000, 3)) + ' طن', fn: () => { ['Qty', 'Gross', 'Tare'].forEach(k => { if (l[k] !== '' && l[k] != null) l[k] = this.rnd(this.num(l[k]) / 1000, 6); }); } } };
+    },
     lineIssues(l) {
       const out = [], m = this.lineMat(l);
+      const tq = m ? this.lineTonQtyIssue(l) : null;
+      if (tq) out.push(tq);
       if (!m || this.lineBase(l) <= 0 || l.Unit_Price === '' || l.Unit_Price === null || l.Unit_Price === undefined) return out;
       const f = this.invForm, sale = f.Type === 'بيع', qty = this.lineBase(l), p = this.lineBasePrice(l);
       const cost = this.matAvg(m.ID), sf = this.priceShowFactor(l), pu = this.linePriceUnit(l);

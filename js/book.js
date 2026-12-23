@@ -243,6 +243,8 @@ window.KhordaParts.push(() => ({
           }
           if (isNaN(q)) v.issues.push({ lvl: 'err', f: 'qty', t: (v.kg ? 'الوزن' : 'الكمية') + ' «' + r.qty + '» مش رقم' });
           else if (!(v.qty > 0)) v.issues.push({ lvl: 'err', f: 'qty', t: 'اكتب ' + (v.kg ? 'الوزن' : 'الكمية') });
+          else if (f === 1000 && q >= 1000) v.issues.push({ lvl: 'err', ack: true, f: 'qty', t: 'الوزن ' + this.fmt(q) + ' طن — ده كتير جداً. قصدك ' + this.fmt(q) + ' كيلو = ' + this.fmt(this.rnd(q / 1000, 3)) + ' طن؟',
+            fix: { label: 'أيوه، يبقى ' + this.fmt(this.rnd(q / 1000, 3)) + ' طن', fn: () => { r.qty = String(this.rnd(q / 1000, 6)); } } });
           if (badPrice) v.issues.push({ lvl: 'err', f: 'price', t: 'السعر «' + r.price + '» مش رقم' });
           else if (v.matObj && v.price === null) v.issues.push({ lvl: 'err', f: 'price', t: 'اكتب السعر' });
           if (b.pay === 'credit' && !v.party) v.issues.push({ lvl: 'err', f: 'party', t: 'اكتب اسم ' + (sale ? 'العميل' : 'المورد') + ' — الفاتورة آجل' });
@@ -330,7 +332,7 @@ window.KhordaParts.push(() => ({
       const amt = this.round(rs.reduce((s, v) => s + v.total, 0));
       const allKg = rs.length && rs.every(v => v.kg);
       const q = rs.reduce((s, v) => s + v.qty, 0);
-      return { n: rs.length, amt, qty: allKg ? (q >= 1000 ? this.fmt(this.rnd(q / 1000, 3)) + ' طن' : this.fmt(this.rnd(q, 3)) + ' كجم') : '' };
+      return { n: rs.length, amt, qty: allKg ? this.fmt(this.rnd(q / 1000, 3)) + ' طن' : '' };
     },
     get bookReadyText() {
       const n = this.bookSum.n, exp = this.bookIsExp;

@@ -277,7 +277,7 @@ window.KhordaParts.push(() => ({
         c('الهالك', this.fmt(s.waste && s.waste.value) + ' ج'),
         c('سندات القبض / الصرف', this.fmt(s.payments && s.payments.receipts) + ' / ' + this.fmt(s.payments && s.payments.payments)),
         ...(s.sorting && (s.sorting.extracts || s.sorting.settlements) ? [c('الاستخلاص والتصفية', (s.sorting.extracts || 0) + ' استخلاص / ' + (s.sorting.settlements || 0) + ' تصفية<br><span class="text-[10px] font-bold text-slate-500">قيمة المستخلص ' + this.fmt(s.sorting.extractValue || 0) + ' — اتصفى ' + this.fmt(s.sorting.settledQty || 0) + '</span>', s.sorting.gain >= 0 ? 'text-teal-700' : 'text-rose-700')] : []),
-        ...(s.sorting && s.sorting.count ? [c('الفرز', s.sorting.count + ' عملية / ' + this.fmt(s.sorting.inputQty) + ' خام<br><span class="text-[10px] font-bold text-slate-500">التكلفة ' + this.fmt(s.sorting.inputCost) + ' — الناتج ' + this.fmt(s.sorting.outputValue) + ' — هالك ' + this.fmt(s.sorting.wasteQty) + '</span>', s.sorting.gain >= 0 ? 'text-teal-700' : 'text-rose-700')] : []),
+        ...(s.sorting && s.sorting.count ? [c('الفرز', s.sorting.count + ' عملية / ' + this.qtyT(s.sorting.inputQty, 'كجم') + ' خام<br><span class="text-[10px] font-bold text-slate-500">التكلفة ' + this.fmt(s.sorting.inputCost) + ' — الناتج ' + this.fmt(s.sorting.outputValue) + ' — هالك ' + this.qtyT(s.sorting.wasteQty, 'كجم') + '</span>', s.sorting.gain >= 0 ? 'text-teal-700' : 'text-rose-700')] : []),
         ...(s.balances && s.balances.partners && Object.keys(s.balances.partners).length ? [c('أرصدة الشركاء والقروض', Object.entries(s.balances.partners).map(([k, v]) => this.escape(k) + ': ' + this.escape(this.partnerText(v))).join('<br>'))] : []),
         ...(s.assets && (s.assets.depreciation || s.assets.disposalGain) ? [c('إهلاك الأصول / بيعها', this.fmt(s.assets.depreciation) + ' / ' + this.fmt(s.assets.disposalGain))] : []),
         ...(s.adjustments ? [c('فروق جرد الخزن / الشطب', this.fmt(s.adjustments.cash) + ' / ' + this.fmt(s.adjustments.writeOffs))] : []),
@@ -285,7 +285,8 @@ window.KhordaParts.push(() => ({
       ].join('');
     },
     periodMaterialTable(s) {
-      const rows = Object.entries(s.byMaterial || {}).map(([k, r]) => `<tr class="border-t"><td class="p-2">${this.escape(k)}</td><td class="p-2 text-center">${this.fmt(r.buyQty)}</td><td class="p-2 text-center">${this.fmt(r.sellQty)}</td><td class="p-2 text-center">${this.fmt(r.wasteQty)}</td><td class="p-2 text-center">${this.fmt(r.buyValue)}</td><td class="p-2 text-center">${this.fmt(r.sellValue)}</td></tr>`).join('');
+      const uOf = k => (this.materials.find(m => String(m.Name).trim() === String(k).trim()) || {}).Unit || '';
+      const rows = Object.entries(s.byMaterial || {}).map(([k, r]) => `<tr class="border-t"><td class="p-2">${this.escape(k)}</td><td class="p-2 text-center">${this.escape(this.qtyT(r.buyQty, uOf(k)))}</td><td class="p-2 text-center">${this.escape(this.qtyT(r.sellQty, uOf(k)))}</td><td class="p-2 text-center">${this.escape(this.qtyT(r.wasteQty, uOf(k)))}</td><td class="p-2 text-center">${this.fmt(r.buyValue)}</td><td class="p-2 text-center">${this.fmt(r.sellValue)}</td></tr>`).join('');
       return `<thead class="bg-slate-50 text-slate-500"><tr><th class="p-2 text-right">الصنف</th><th class="p-2">مشتريات</th><th class="p-2">مبيعات</th><th class="p-2">هالك</th><th class="p-2">قيمة الشراء</th><th class="p-2">قيمة البيع</th></tr></thead><tbody>${rows}</tbody>`;
     },
     printPeriod(p) {

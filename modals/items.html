@@ -78,9 +78,9 @@
         <div x-show="matForm.more" class="fold-b space-y-3">
           <label x-show="matForm.ID && (materialById(matForm.ID) || {}).For_Sorting === 'نعم'" class="mf-chk" :class="matForm.For_Sorting ? 'on' : ''"><input type="checkbox" x-model="matForm.For_Sorting" class="w-4 h-4 accent-teal-600"><span><b><i class="fa-solid fa-filter ml-1"></i> خلطة للفرز</b><small>بضاعة مخلوطة بتتفرز لأصناف. رصيدها = اللي لسه ما اتفرزش.</small></span></label>
           <div x-show="!matForm.For_Sorting && sortSources.length"><label class="lbl">سعر الاستخلاص (لو بيطلع من فرز)</label><input type="number" step="any" x-model="matForm.Extract_Price" class="inp" placeholder="0"><p class="mf-hint" x-text="matPriceHint(matForm.Extract_Price)"></p></div>
-          <div><label class="lbl">نبّهني لما الرصيد يقل عن</label><input type="number" step="any" x-model="matForm.Min_Stock" class="inp" placeholder="0"><p class="mf-hint" x-text="matUnit"></p></div>
+          <div><label class="lbl">نبّهني لما الرصيد يقل عن</label><input type="number" step="any" x-model="matForm.Min_Stock" class="inp" placeholder="0"><p class="mf-hint" x-text="matQU"></p></div>
           <div x-show="!matForm.ID" class="grid grid-cols-2 gap-2">
-            <div><label class="lbl">موجود دلوقتي</label><input type="number" step="any" x-model="matForm.Stock" class="inp" placeholder="0"><p class="mf-hint" x-text="matUnit"></p></div>
+            <div><label class="lbl">موجود دلوقتي</label><input type="number" step="any" x-model="matForm.Stock" class="inp" placeholder="0"><p class="mf-hint" x-text="matQU"></p></div>
             <div x-show="num(matForm.Stock) !== 0"><label class="lbl">في مخزن</label><select x-model="matForm.Warehouse_ID" class="inp"><template x-for="w in warehouses" :key="w.ID"><option :value="w.ID" x-text="w.Name" :selected="w.ID === matForm.Warehouse_ID"></option></template></select></div>
           </div>
           <p x-show="matForm.ID" class="mf-hint">لتعديل الرصيد استخدم «جرد» من المخازن.</p>
