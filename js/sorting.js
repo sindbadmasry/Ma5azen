@@ -1,5 +1,5 @@
 window.KhordaParts.push(() => ({
-    sortF: { show: false, ID: '', Source_ID: '', Warehouse_ID: '', Date: '', Notes: '', Waste_Qty: '', outputs: [] },
+    sortF: { show: false, into: '', ID: '', Source_ID: '', Warehouse_ID: '', Date: '', Notes: '', Waste_Qty: '', outputs: [] },
     sortR: { show: false, from: '', to: '', src: '', wh: '' },
     /* ---------- الفرز القديم بالدفعات (للقراءة فقط) ---------- */
     get sortBatches() {
@@ -30,16 +30,35 @@ window.KhordaParts.push(() => ({
       this.rowMenu = ''; this.plusOpen = false;
       if (batch) {
         const raw = batch.raw;
-        this.sortF = { show: true, ID: batch.ID, orig: batch.Date, Source_ID: raw.Material_ID, Warehouse_ID: raw.Warehouse_ID, Date: this.dateKey(batch.Date), Notes: raw.Notes || '', Waste_Qty: this.num(raw.Waste_Qty) || '',
+        this.sortF = { show: true, into: '', ID: batch.ID, orig: batch.Date, Source_ID: raw.Material_ID, Warehouse_ID: raw.Warehouse_ID, Date: this.dateKey(batch.Date), Notes: raw.Notes || '', Waste_Qty: this.num(raw.Waste_Qty) || '',
           outputs: batch.outputs.map(o => ({ key: ++this.lineKey, Material_ID: o.Material_ID, isNew: false, newName: '', Qty: this.num(o.Qty), Price: this.num(o.Qty) ? this.rnd(this.num(o.Value) / this.num(o.Qty), 4) : 0 })) };
         return;
       }
       const src = mat ? mat.ID : '';
       const own = this.myWarehouses.map(w => w.ID);
       const wh = src && own.includes(this.srcWh(src)) ? this.srcWh(src) : (own.includes(this.stockWh || this.workWh) ? (this.stockWh || this.workWh) : own[0]);
-      this.sortF = { show: true, ID: '', Source_ID: src, Warehouse_ID: wh, Date: this.entryDate, Notes: '', Waste_Qty: '', outputs: [this.newSortOut()] };
+      this.sortF = { show: true, into: '', ID: '', Source_ID: src, Warehouse_ID: wh, Date: this.entryDate, Notes: '', Waste_Qty: '', outputs: [this.newSortOut()] };
     },
-    sortPickSource() { const w = this.srcWh(this.sortF.Source_ID); if (this.myWarehouses.some(x => x.ID === w)) this.sortF.Warehouse_ID = w; },
+    /* إضافة مخزون من غير توريد = فرز من صنف تاني: الصنف ده ناتج، والمصدر لازم يتكتب ويتخصم منه بنفس نظام الفرز */
+    openSortInto(mat) {
+      if (!this.isAdmin || !mat) return;
+      this.openSort();
+      const own = this.myWarehouses.map(w => w.ID), w = this.srcWh(mat.ID);
+      this.sortF.into = mat.ID;
+      if (own.includes(w)) this.sortF.Warehouse_ID = w;
+      this.sortF.outputs[0].Material_ID = mat.ID;
+    },
+    sortPickSource() {
+      const f = this.sortF;
+      if (!f.into) { const w = this.srcWh(f.Source_ID); if (this.myWarehouses.some(x => x.ID === w)) f.Warehouse_ID = w; }
+      // الإضافة: السعر المقترح = متوسط المصدر (محوّل لوحدة الصنف) — يتعدل يدوي
+      const o = f.outputs[0], src = this.materialById(f.Source_ID);
+      if (f.into && o && src && (o.Price === '' || o.auto)) {
+        const per = this.convQty(1, this.unitOf(o.Material_ID), src.Unit);
+        o.Price = per === null ? '' : this.rnd(this.matAvg(src.ID) * per, 4); o.auto = true;
+      }
+    },
+    get sortSrcMats() { return this.sortedMaterials.filter(m => m.ID !== this.sortF.into); },
     get sortOutMats() { return this.sortedMaterials.filter(m => m.ID !== this.sortF.Source_ID); },
     sortOutUnit(o) { const s = this.materialById(this.sortF.Source_ID); return o.isNew ? (s ? s.Unit : '') : this.unitOf(o.Material_ID); },
     /* معاينة: اللي هيتخصم من الأصل (كمية وقيمة) واللي هيفضل */

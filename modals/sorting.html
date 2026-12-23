@@ -165,17 +165,18 @@
 <div x-show="sortF.show && isAdmin" x-cloak class="fixed inset-0 z-[500] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4" @keydown.escape.window="sortF.show && (sortF.show = false)">
   <div class="srt-box bg-white w-full max-w-lg rounded-t-lg sm:rounded-lg max-h-[96vh] flex flex-col">
     <div class="p-4 border-b flex justify-between items-center">
-      <h3 class="font-black text-lg"><i class="fa-solid fa-filter ml-1 text-teal-600"></i> <span x-text="sortF.ID ? 'تعديل الفرز' : 'فرز صنف'"></span></h3>
+      <h3 class="font-black text-lg"><i class="fa-solid fa-filter ml-1 text-teal-600"></i> <span x-text="sortF.ID ? 'تعديل الفرز' : sortF.into ? 'إضافة مخزون لـ ' + ((materialById(sortF.into) || {}).Name || '') : 'فرز صنف'"></span></h3>
       <button @click="sortF.show = false" class="text-slate-400 text-xl" title="إغلاق"><i class="fa-solid fa-xmark"></i></button>
     </div>
     <div class="overflow-y-auto custom-scrollbar flex-1 p-4 space-y-3">
       <div class="grid grid-cols-2 gap-2">
-        <div><label class="lbl">بنفرز إيه</label>
-          <select x-model="sortF.Source_ID" @change="sortPickSource()" class="inp srt-src"><option value="">— اختار الصنف —</option>
-            <template x-for="m in sortedMaterials" :key="m.ID"><option :value="m.ID" :selected="m.ID === sortF.Source_ID" x-text="m.Name + ' (' + fmt(matQty(m)) + ' ' + m.Unit + ')'"></option></template></select></div>
+        <div><label class="lbl" x-text="sortF.into ? 'جاي منين (المصدر)' : 'بنفرز إيه'"></label>
+          <select x-model="sortF.Source_ID" @change="sortPickSource()" class="inp srt-src"><option value="" x-text="sortF.into ? '— لازم تختار المصدر —' : '— اختار الصنف —'"></option>
+            <template x-for="m in sortSrcMats" :key="m.ID"><option :value="m.ID" :selected="m.ID === sortF.Source_ID" x-text="m.Name + ' (' + fmt(matQty(m)) + ' ' + m.Unit + ')'"></option></template></select></div>
         <div><label class="lbl">المخزن</label>
           <select x-model="sortF.Warehouse_ID" class="inp"><template x-for="w in myWarehouses" :key="w.ID"><option :value="w.ID" :selected="w.ID === sortF.Warehouse_ID" x-text="w.Name + (sortF.Source_ID ? ' (' + fmt(stockIn(sortF.Source_ID, w.ID)) + ')' : '')"></option></template></select></div>
       </div>
+      <p x-show="sortF.into" class="wbox wb-info srt-into"><i class="fa-solid fa-circle-info"></i><span>الإضافة من غير مورد لازم تيجي من صنف تاني — بتتحسب فرز: الكمية وقيمتها (الكمية × السعر) بيتخصموا من المصدر، والسعر المقترح هو متوسط المصدر.</span></p>
       <p x-show="sortF.Source_ID" class="srt-src-info" x-text="'متاح ' + fmt(sortPrev.avail) + ' ' + sortPrev.unit + ' · قيمة الصنف كله ' + fmt(sortPrev.srcValue) + ' (' + fmt(rnd(sortPrev.avg, 4)) + ' لل' + sortPrev.unit + ')'"></p>
 
       <span class="lbl m-0">طلع منه إيه</span>
@@ -190,7 +191,7 @@
           </div>
           <div class="grid grid-cols-2 gap-2">
             <div><label class="lbl" x-text="'الكمية (' + (sortOutUnit(o) || '') + ')'"></label><input type="number" step="any" min="0" x-model="o.Qty" class="inp inp-sm srt-qty"></div>
-            <div><label class="lbl" x-text="'السعر لل' + (sortOutUnit(o) || 'وحدة')"></label><input type="number" step="any" min="0" x-model="o.Price" class="inp inp-sm srt-price"></div>
+            <div><label class="lbl" x-text="'السعر لل' + (sortOutUnit(o) || 'وحدة')"></label><input type="number" step="any" min="0" x-model="o.Price" @input="o.auto = false" class="inp inp-sm srt-price"></div>
           </div>
           <p x-show="sortPrev.lines[i] && sortPrev.lines[i].value" class="text-[11px] font-black text-teal-700 text-left" x-text="'= ' + fmt(sortPrev.lines[i] && sortPrev.lines[i].value) + ' ج'"></p>
         </div>
@@ -213,7 +214,7 @@
         <div><label class="lbl">ملاحظات</label><input type="text" x-model="sortF.Notes" class="inp"></div>
       </div>
     </div>
-    <div class="p-4 border-t"><button @click="saveSort()" class="w-full py-3 bg-teal-600 text-white rounded-2xl font-black srt-save" x-text="sortF.ID ? 'حفظ التعديل' : 'حفظ الفرز'"></button></div>
+    <div class="p-4 border-t"><button @click="saveSort()" class="w-full py-3 bg-teal-600 text-white rounded-2xl font-black srt-save" x-text="sortF.ID ? 'حفظ التعديل' : sortF.into ? 'حفظ الإضافة' : 'حفظ الفرز'"></button></div>
   </div>
 </div>
 

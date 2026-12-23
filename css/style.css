@@ -210,6 +210,7 @@ thead th { background: #f4f6f9; color: #3e556c; font-weight: 700; }
 .wbox > i { margin-top: 4px; }
 .wb-err { background: #fdeeee; border-color: #f3b9bb; color: #a3262b; }
 .wb-warn { background: #fff8e6; border-color: #f5d98b; color: #8a5a00; }
+.wb-info { background: #e8f6f4; border-color: #a8dcd4; color: #0f5e55; }
 .wbox .mini-use { align-self: center; background: #fff; color: inherit; border-color: currentColor; }
 .line-tot { display: flex; justify-content: space-between; align-items: center; padding-top: 8px; border-top: 1px dashed #d5dde7; font-size: 13px; font-weight: 700; color: #526b84; }
 .line-tot b { font-size: 16px; color: #1f2d3d; font-variant-numeric: tabular-nums; }

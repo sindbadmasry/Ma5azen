@@ -202,7 +202,7 @@
         <button @click="moveForm.Type = 'نقل'" :class="moveForm.Type === 'نقل' ? 'bg-violet-600 text-white' : 'bg-slate-100'" class="flex-1 p-2 rounded-xl font-black text-sm">نقل</button>
         <button @click="moveForm.Type = 'هالك'" :class="moveForm.Type === 'هالك' ? 'bg-rose-600 text-white' : 'bg-slate-100'" class="flex-1 p-2 rounded-xl font-black text-sm">هالك</button>
         <button x-show="isAdmin" @click="moveForm.Type = 'جرد'; moveForm.Pack_Name = ''" :class="moveForm.Type === 'جرد' ? 'bg-slate-800 text-white' : 'bg-slate-100'" class="flex-1 p-2 rounded-xl font-black text-sm">جرد</button>
-        <button x-show="isAdmin" @click="moveForm.Type = 'إضافة'" :class="moveForm.Type === 'إضافة' ? 'bg-emerald-600 text-white' : 'bg-slate-100'" class="flex-1 p-2 rounded-xl font-black text-sm">إضافة</button>
+        <button x-show="isAdmin && moveForm.ID && moveForm.Type === 'إضافة'" @click="moveForm.Type = 'إضافة'" :class="moveForm.Type === 'إضافة' ? 'bg-emerald-600 text-white' : 'bg-slate-100'" class="flex-1 p-2 rounded-xl font-black text-sm">إضافة</button>
       </div>
       <div>
         <label class="lbl">الصنف</label>
@@ -275,7 +275,7 @@
       </template>
       <template x-if="moveForm.Type === 'جرد'">
         <div class="space-y-2">
-          <p x-show="moveAdds > 0" class="p-2 bg-emerald-50 rounded-xl text-[11px] font-black text-emerald-800 mv-adds" x-text="'اتضاف ' + fmt(moveAdds) + ' ' + unitOf(moveForm.Material_ID) + ' من غير توريد من آخر جرد — داخلين في الدفتري وبيتخصموا من العجز'"></p>
+          <p x-show="moveAdds > 0" class="p-2 bg-emerald-50 rounded-xl text-[11px] font-black text-emerald-800 mv-adds" x-text="'اتضاف ' + fmt(moveAdds) + ' ' + unitOf(moveForm.Material_ID) + ' من غير توريد (فرز وإضافة) من آخر جرد — داخلين في الدفتري وبيتخصموا من العجز'"></p>
           <div><label class="lbl" x-text="'الرصيد الفعلي بعد الوزن (' + unitOf(moveForm.Material_ID) + ')'"></label><input type="number" step="any" x-model="moveForm.Actual_Qty" class="inp"></div>
           <p x-show="moveForm.Actual_Qty !== ''" class="p-3 rounded-xl text-xs font-black" :class="moveAvailable - num(moveForm.Actual_Qty) > 0 ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'"
              x-text="(moveAvailable - num(moveForm.Actual_Qty) > 0 ? 'عجز: ' : 'زيادة: ') + fmt(Math.abs(moveAvailable - num(moveForm.Actual_Qty)))"></p>

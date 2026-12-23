@@ -24,7 +24,7 @@ const res=await app(async (x,[N,SEED])=>{
   pay:()=>A('savePayment',{Type:pick(['قبض','صرف']),Date:d(ri(0,60)),Party:pick(parties),Amount:ri(100,8000)}),
   exp:()=>A('saveExpense',{Category:pick(['نقل','كهرباء','إيجار']),Amount:ri(50,3000),Date:d(ri(0,60)),Warehouse_ID:pick(WH)}),
   waste:()=>A('saveStockMove',{Type:'هالك',Material_ID:pick(mats),From_Warehouse:pick(WH),Waste_Qty:ri(1,30),Date:d(ri(0,60))}),
-  add:()=>A('saveStockMove',{Type:'إضافة',Material_ID:pick(mats),From_Warehouse:pick(WH),Qty_Received:ri(1,50),Date:d(ri(0,60))}),
+  add:()=>{const src=pick(mats),to=pick(mats.filter(m=>m!==src));return A('saveSort',{Source_ID:src,Warehouse_ID:pick(WH),Date:d(ri(0,60)),outputs:[{Material_ID:to,Qty:ri(1,50),Price:Math.round(x.matAvg(src)*100)/100}]});},
   move:()=>{const f=pick(WH);const q=ri(10,300);return A('saveStockMove',{Type:'نقل',Material_ID:pick(mats),From_Warehouse:f,To_Warehouse:WH.find(v=>v!==f),Qty_Sent:q,Qty_Received:q-ri(0,5),Date:d(ri(0,60)),...(R()<.3?{Transport:{Mode:'fixed',Amount:ri(50,500)}}:{})});},
   count:()=>{const m=pick(mats),wh=pick(WH);return A('saveStockMove',{Type:'جرد',Material_ID:m,From_Warehouse:wh,Actual_Qty:Math.max(0,Math.round(x.stockIn(m,wh)-ri(-20,40)))});},
   sort:()=>{const src=pick(mats),wh=pick(WH),st=x.stockIn(src,wh),av=x.matAvg(src);if(st<20)return {error:'skip'};const outs=[...new Set([pick(mats),pick(mats)])].filter(v=>v!==src).map(m=>({Material_ID:m,Qty:Math.round(st*R()*0.3),Price:Math.round(av*R()*1.1*100)/100}));return A('saveSort',{Source_ID:src,Warehouse_ID:wh,Date:d(ri(0,60)),Waste_Qty:Math.round(st*0.05),outputs:outs});},

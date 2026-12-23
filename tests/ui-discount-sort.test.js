@@ -84,12 +84,12 @@ const delR=await app(async (x,f)=>{const n=x.data.Transactions.length;const r=aw
 eq('delete sold purchase blocked',delR,[false,true,40,true]);
 eq('edit purchase below sold blocked',await app(async (x,f)=>{const i=x.invoices.find(i=>i.ID===f.inv);const r=await x.callApi('saveInvoice',{ID:i.ID,Type:'شراء',Warehouse_ID:'WH-MAIN',Party:'تاجر',Paid:0,lines:[{Material_ID:f.id,Qty:50,Unit_Price:10}]});await x.fetchData();return [r.success,x.stockIn(f.id,'WH-MAIN')];},fe),[false,40]);
 eq('balanced 1',await cap(),0);
-// إضافة مخزون لصنف فاضي وبعدين شراء بتاريخ أقدم: الإضافة تاخد المتوسط الصح
+// زيادة جرد لصنف فاضي وبعدين شراء بتاريخ أقدم: الزيادة تاخد المتوسط الصح
 const pl=await app(async x=>{const A=(a,d)=>x.callApi(a,d);const id=(await A('saveMaterial',{Name:'بلاستيك',Unit:'كجم'})).id;
  const d=n=>{const t=new Date();t.setDate(t.getDate()-n);return x.dateKey(t);};
- await A('saveStockMove',{Type:'إضافة',Material_ID:id,From_Warehouse:'WH-MAIN',Qty_Received:30,Date:d(2)});
+ await A('saveStockMove',{Type:'جرد',Material_ID:id,From_Warehouse:'WH-MAIN',Actual_Qty:30,Date:d(2)});
  await A('saveInvoice',{Type:'شراء',Date:d(10),Warehouse_ID:'WH-MAIN',Party:'تاجر',Paid:0,lines:[{Material_ID:id,Qty:100,Unit_Price:20}]});await x.fetchData();
- const m=x.data.StockMoves.find(m=>m.Type==='إضافة'&&m.Material_ID===id);return [x.stockIn(id,'WH-MAIN'),x.matAvg(id),Number(m.Cost_Value)];});
+ const m=x.data.StockMoves.find(m=>m.Type==='جرد'&&m.Material_ID===id);return [x.stockIn(id,'WH-MAIN'),x.matAvg(id),Number(m.Cost_Value)];});
 eq('back-dated purchase reprices add',pl,[130,20,-600]);
 eq('balanced 2',await cap(),0);
 // فرز بتاريخ قبل الشراء + فرز ياخد الأصل كله

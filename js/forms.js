@@ -307,7 +307,8 @@ window.KhordaParts.push(() => ({
     get moveAdds() {
       const f = this.moveForm, mv = (this.data.StockMoves || []).filter(m => String(m.Material_ID) === String(f.Material_ID) && String(m.From_Warehouse) === String(f.From_Warehouse) && m.ID !== f.ID);
       const t = m => new Date(m.Date).getTime() || 0, last = Math.max(0, ...mv.filter(m => m.Type === 'جرد').map(t));
-      return this.round(mv.filter(m => m.Type === 'إضافة' && t(m) > last).reduce((s, m) => s + this.num(m.Qty_Received), 0), 3);
+      const srt = (this.data.Sorts || []).filter(r => r.Role === 'ناتج' && String(r.Material_ID) === String(f.Material_ID) && String(r.Warehouse_ID) === String(f.From_Warehouse) && t(r) > last);
+      return this.round(mv.filter(m => m.Type === 'إضافة' && t(m) > last).reduce((s, m) => s + this.num(m.Qty_Received), 0) + srt.reduce((s, r) => s + this.num(r.Qty), 0), 3);
     },
     get moveAvailable() { return this.stockIn(this.moveForm.Material_ID, this.moveForm.From_Warehouse); },
     get moveWaste() {

@@ -43,29 +43,32 @@ eq('detail lines',await p.evaluate(()=>[...document.querySelectorAll('.jr-box .j
 eq('wa text',await app(x=>{let t='';const o=x.waOpen;x.waOpen=(ph,s)=>{t=s;};x.waJard();x.waOpen=o;return [t.includes('بيع نحاس: 15 كجم = 1,850 ج'),t.includes('الرصيد آخر المدة: مدين (عليه) 900 ج')];}),[true,true]);
 await app(x=>{x.jrd.show=false;});
 
-// ===== إضافة مخزون من غير توريد =====
+// ===== إضافة مخزون من غير توريد = فرز من مصدر =====
+const mixId=await app(async x=>{const id=(await x.callApi('saveMaterial',{Name:'خلطة',Unit:'كجم'})).id;await x.callApi('saveInvoice',{Type:'شراء',Warehouse_ID:'WH-MAIN',Party:'تاجر',Paid:0,lines:[{Material_ID:id,Qty:100,Unit_Price:5}]});await x.fetchData();return id;});
 await app(x=>x.go('stock'));await p.waitForTimeout(200);
 const fe=await app(x=>x.materials.find(m=>m.Name==='حديد').ID);
 eq('stock before',await app((x,id)=>[x.stockIn(id,'WH-MAIN'),x.matAvg(id)],fe),[100,10]);
 await p.locator('.bg-white.border-2:has-text("حديد") .rm-btn').first().click();await p.waitForTimeout(150);
 await p.locator('.rm-menu:visible button:has-text("إضافة مخزون")').click();await p.waitForTimeout(200);
-eq('add modal',await app(x=>[x.moveModal.show,x.moveForm.Type]),[true,'إضافة']);
-await p.fill('.mv-add-qty','30');
-await app(async x=>{await x.saveMove();});await p.waitForTimeout(400);
-eq('after add',await app((x,id)=>{const m=x.data.StockMoves.find(m=>m.Type==='إضافة');return [x.stockIn(id,'WH-MAIN'),x.matAvg(id),Number(m.Qty_Received),Number(m.Waste_Qty),Number(m.Cost_Value)];},fe),[130,10,30,-30,-300]);
-await app(async (x,id)=>{await x.callApi('saveStockMove',{Type:'هالك',Material_ID:id,From_Warehouse:'WH-MAIN',Waste_Qty:50});await x.fetchData();},fe);
-eq('net waste',await app(x=>x.profitStats('','','').wasteLoss),200);
+eq('add opens sort form',await app((x,id)=>[x.sortF.show,x.sortF.into===id,x.sortF.Source_ID,x.sortF.outputs[0].Material_ID===id,x.moveModal.show],fe),[true,true,'',true,false]);
+eq('source list excludes item',await app((x,id)=>x.sortSrcMats.some(m=>m.ID===id),fe),false);
+await p.fill('.srt-qty','30');
+await app(async x=>{await x.saveSort();});await p.waitForTimeout(300);
+eq('source required',await app(x=>[x.sortF.show,(x.data.Sorts||[]).length]),[true,0]);
+await p.selectOption('.srt-src',mixId);await p.waitForTimeout(150);
+eq('price = source avg',await app(x=>x.num(x.sortF.outputs[0].Price)),5);
+await p.click('.srt-save');await p.waitForTimeout(500);
+eq('after add',await app((x,a)=>[x.stockIn(a[0],'WH-MAIN'),x.round(x.matAvg(a[0])),x.stockIn(a[1],'WH-MAIN'),x.matAvg(a[1]),x.data.StockMoves.filter(m=>m.Type==='إضافة').length,x.sortBatches.length,x.round(x.capital.diff)],[fe,mixId]),[130,8.85,70,5,0,1,0]);
+eq('backend: add without source rejected',await app(async (x,id)=>(await x.callApi('saveStockMove',{Type:'إضافة',Material_ID:id,From_Warehouse:'WH-MAIN',Qty_Received:5})).success,fe),false);
 await app((x,id)=>x.openMoveModal('جرد',x.materialById(id)),fe);await p.waitForTimeout(200);
-eq('count shows adds',await p.evaluate(()=>document.querySelector('.mv-adds').textContent),'اتضاف 30 كجم من غير توريد من آخر جرد — داخلين في الدفتري وبيتخصموا من العجز');
-await app(async x=>{x.moveForm.Actual_Qty=70;await x.saveMove();});await p.waitForTimeout(400);
-eq('after count',await app((x,id)=>[x.stockIn(id,'WH-MAIN'),x.profitStats('','','').wasteLoss],fe),[70,300]);
+eq('count shows adds',await p.evaluate(()=>document.querySelector('.mv-adds').textContent),'اتضاف 30 كجم من غير توريد (فرز وإضافة) من آخر جرد — داخلين في الدفتري وبيتخصموا من العجز');
+await app(async x=>{x.moveForm.Actual_Qty=120;await x.saveMove();});await p.waitForTimeout(400);
+eq('after count',await app((x,id)=>[x.stockIn(id,'WH-MAIN'),x.round(x.profitStats('','','').wasteLoss),x.round(x.capital.diff)],fe),[120,88.46,0]);
 await app((x,id)=>x.openMoveModal('جرد',x.materialById(id)),fe);await p.waitForTimeout(150);
 eq('adds reset after count',await app(x=>x.moveAdds),0);
 await app(x=>{x.moveModal.show=false;});
-eq('moves list label',await app(x=>x.revMoveText(x.data.StockMoves.find(m=>m.Type==='إضافة')).replace(/<[^>]+>/g,'')),'إضافة مخزون 30 كجم حديد في المخزن الرئيسي');
-const addId=await app(x=>x.data.StockMoves.find(m=>m.Type==='إضافة').ID);
-await app(async (x,id)=>{await x.callApi('deleteStockMove',{id});await x.fetchData();},addId);
-eq('delete reverses',await app((x,id)=>x.stockIn(id,'WH-MAIN'),fe),40);
+await app(async x=>{await x.callApi('deleteSort',{id:x.sortBatches[0].ID});await x.fetchData();});
+eq('delete returns to source',await app((x,a)=>[x.stockIn(a[0],'WH-MAIN'),x.stockIn(a[1],'WH-MAIN')],[fe,mixId]),[90,100]);
 
 // ===== بداية الشهر =====
 eq('default month',await app(x=>[x.payStart,x.payRange('2026-12'),x.payRange('2026-02')]),[1,['2026-12-01','2026-12-31'],['2026-02-01','2026-02-28']]);

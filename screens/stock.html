@@ -78,7 +78,7 @@
                     <button x-show="canWrite" @click="openTxModal('بيع', m)" class="ib" title="بيع"><i class="fa-solid fa-hand-holding-dollar text-blue-600"></i></button>
                     <button x-show="canWrite" @click="openMoveModal('نقل', m)" class="ib" title="نقل"><i class="fa-solid fa-dolly text-violet-600"></i></button>
                     <button x-show="isAdmin" @click="openSort(m)" class="ib" title="فرز الصنف"><i class="fa-solid fa-filter text-teal-600"></i></button>
-                    <button x-show="isAdmin" @click="openMoveModal('إضافة', m)" class="ib" title="إضافة مخزون (من غير توريد)"><i class="fa-solid fa-square-plus text-emerald-600"></i></button>
+                    <button x-show="isAdmin" @click="openSortInto(m)" class="ib" title="إضافة مخزون (من غير توريد)"><i class="fa-solid fa-square-plus text-emerald-600"></i></button>
                     <button x-show="seeAll" @click="openPriceHistory(m)" class="ib" title="سجل الأسعار"><i class="fa-solid fa-chart-line"></i></button>
                     <button x-show="isAdmin" @click="openMaterialModal(m)" class="ib" title="تعديل"><i class="fa-solid fa-pen"></i></button>
                     <button x-show="isAdmin" @click="confirmDelete('deleteMaterial', m.ID, 'حذف الصنف ' + m.Name + '؟')" class="ib del" title="حذف"><i class="fa-solid fa-trash"></i></button>
@@ -127,7 +127,7 @@
                   <button @click="openMoveModal('نقل', m)"><i class="fa-solid fa-dolly text-violet-600"></i> نقل لمخزن تاني</button>
                   <button @click="openMoveModal('هالك', m)"><i class="fa-solid fa-dumpster-fire text-rose-600"></i> هالك</button>
                   <button x-show="isAdmin" @click="openSort(m)"><i class="fa-solid fa-filter text-teal-600"></i> فرز الصنف</button>
-                  <button x-show="isAdmin" @click="openMoveModal('إضافة', m)"><i class="fa-solid fa-square-plus text-emerald-600"></i> إضافة مخزون (من غير توريد)</button>
+                  <button x-show="isAdmin" @click="openSortInto(m)"><i class="fa-solid fa-square-plus text-emerald-600"></i> إضافة مخزون (من غير توريد)</button>
                   <button x-show="isAdmin" @click="openMoveModal('جرد', m)"><i class="fa-solid fa-clipboard-check"></i> جرد الصنف</button>
                   <button x-show="seeAll" @click="openPriceHistory(m)"><i class="fa-solid fa-chart-line"></i> سجل الأسعار</button>
                   <button x-show="isAdmin" @click="openMaterialModal(m)"><i class="fa-solid fa-pen"></i> تعديل الصنف</button>

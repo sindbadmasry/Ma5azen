@@ -1070,6 +1070,8 @@ function moveInput_(m) {
 function createStockMove_(data, user, opts) {
   const type = ['نقل', 'هالك', 'جرد', 'إضافة'].indexOf(data.Type) >= 0 ? data.Type : '';
   if (!type) throw new Error('نوع الحركة غير صالح');
+  // إضافة جديدة من غير مصدر ممنوعة: لازم تتسجل فرز من صنف تاني (القديم يفضل يتعدل/يتحذف)
+  if (type === 'إضافة' && !opts.id) throw new Error('إضافة المخزون لازم يكون ليها مصدر — سجّلها «إضافة مخزون» من صنف تاني (بتتحسب فرز)');
   const mat = findById_('Materials', data.Material_ID);
   if (!mat) throw new Error('اختر الصنف');
   const avg = matCost_(mat);
