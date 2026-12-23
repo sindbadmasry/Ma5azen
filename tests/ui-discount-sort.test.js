@@ -10,6 +10,8 @@ const ids=await app(async x=>{const A=(a,d)=>x.callApi(a,d);
  const cu=(await A('saveMaterial',{Name:'نحاس',Unit:'كجم'})).id, mix=(await A('saveMaterial',{Name:'خلطة',Unit:'كجم'})).id, al=(await A('saveMaterial',{Name:'ألومنيوم',Unit:'كجم'})).id;
  await x.fetchData();return {cu,mix,al};});
 
+eq('ton default',await app(x=>{x.openInvoice('شراء');const l=x.invForm.lines[0];return [x.priceTon,l.ton,l.dTon];}),[true,true,true]);
+await app(x=>{x.invForm.show=false;x.priceTon=false;}); // الاختبارات اللي جاية بالكيلو
 // ===== خصم وزن في الشراء: المخزن ياخد الصافي =====
 await app(x=>x.openInvoice('شراء'));await p.waitForTimeout(200);
 await app((x,id)=>{const l=x.invForm.lines[0];l.Material_ID=id;l.Qty=1000;l.Unit_Price=10;x.invForm.Party='تاجر';x.invForm.Paid=0;},ids.cu);await p.waitForTimeout(100);
@@ -108,6 +110,43 @@ eq('zero-avg stock sells at zero cost',await app(async x=>{const A=(a,d)=>x.call
  await A('saveSort',{Source_ID:a,Warehouse_ID:'WH-MAIN',outputs:[{Material_ID:b,Qty:50,Price:20}]});
  await A('saveInvoice',{Type:'بيع',Warehouse_ID:'WH-MAIN',Party:'مصنع',Paid:0,lines:[{Material_ID:a,Qty:10,Unit_Price:3}]});await x.fetchData();
  const t=x.data.Transactions.filter(t=>t.Material_ID===a&&t.Type==='بيع')[0];return [x.matAvg(a),Number(t.Cost_Total),x.round(x.capital.diff)];}),[0,0,0]);
+
+// ===== الطن افتراضي + سعر الفرز من متوسط آخر شهر للصنف المضاف + الإضافات القديمة =====
+await app(x=>{x.priceTon=true;});
+const z=await app(async x=>{const A=(a,d)=>x.callApi(a,d);const d=n=>{const t=new Date();t.setDate(t.getDate()-n);return x.dateKey(t);};
+ const zh=(await A('saveMaterial',{Name:'زهر',Unit:'كجم'})).id,k2=(await A('saveMaterial',{Name:'كسر2',Unit:'كجم'})).id,old=(await A('saveMaterial',{Name:'قديم',Unit:'كجم'})).id;
+ await A('saveInvoice',{Type:'شراء',Date:d(3),Warehouse_ID:'WH-MAIN',Party:'تاجر',Paid:0,lines:[{Material_ID:zh,Qty:1000,Unit_Price:8}]});
+ await A('saveInvoice',{Type:'شراء',Date:d(2),Warehouse_ID:'WH-MAIN',Party:'تاجر',Paid:0,lines:[{Material_ID:zh,Qty:500,Unit_Price:11}]});
+ await A('saveInvoice',{Type:'شراء',Date:d(60),Warehouse_ID:'WH-MAIN',Party:'تاجر',Paid:0,lines:[{Material_ID:zh,Qty:100,Unit_Price:50}]});
+ await A('saveInvoice',{Type:'شراء',Date:d(45),Warehouse_ID:'WH-MAIN',Party:'تاجر',Paid:0,lines:[{Material_ID:old,Qty:100,Unit_Price:7}]});
+ await A('saveInvoice',{Type:'شراء',Date:d(1),Warehouse_ID:'WH-MAIN',Party:'تاجر',Paid:0,lines:[{Material_ID:k2,Qty:2000,Unit_Price:5}]});
+ await x.fetchData();return {zh,k2,old};});
+await app((x,z)=>x.openSortInto(x.materialById(z.zh)),z);await p.waitForTimeout(200);
+eq('into: ton + last-month price of the item',await app(x=>[x.sortF.ton,x.num(x.sortF.outputs[0].Price),x.sortHint(x.sortF.outputs[0])]),[true,9000,'متوسط شراء آخر شهر: 9,000 للطن']);
+eq('labels in ton',await p.evaluate(()=>[...document.querySelectorAll('.srt-out .lbl')].filter(e=>e.offsetParent).map(e=>e.textContent)),['الكمية (طن)','السعر للطن']);
+eq('older purchase → last price',await app((x,z)=>x.sortSuggest(z.old).how.startsWith('آخر سعر شراء'),z),true);
+await p.selectOption('.srt-src',z.k2);await p.fill('.srt-qty','0.3');await p.waitForTimeout(150);
+eq('preview in ton',await p.evaluate(()=>document.querySelector('.srt-consumed').textContent),'0.3 طن');
+await p.click('.srt-save');await p.waitForTimeout(500);
+eq('into saved',await app((x,z)=>[x.stockIn(z.zh,'WH-MAIN'),x.stockIn(z.k2,'WH-MAIN'),x.round(x.matAvg(z.k2)),x.round(x.capital.diff)],z),[1900,1700,4.29,0]);
+// تعديل الفرز: الكميات ترجع بالطن
+await app(x=>x.openSort(null,x.sortBatches.find(b=>b.raw.Material_Name==='كسر2')));
+eq('edit shows ton',await app(x=>[x.sortF.ton,x.num(x.sortF.outputs[0].Qty),x.num(x.sortF.outputs[0].Price)]),[true,0.3,9000]);
+await app(x=>x.setSortTon(false));eq('toggle to kg',await app(x=>[x.num(x.sortF.outputs[0].Qty),x.num(x.sortF.outputs[0].Price)]),[300,9]);
+await app(x=>{x.setSortTon(true);x.sortF.show=false;});
+// إضافة قديمة من غير مصدر (اتعملت قبل التحديث)
+const addId=await app(async (x,z)=>{const r=await x.callApi('saveStockMove',{Type:'جرد',Material_ID:z.zh,From_Warehouse:'WH-MAIN',Actual_Qty:1950});
+ const e=KhordaLocal.engine(x.company.id),sh=e.sheets.StockMoves,H=sh.rows[0],row=sh.rows.find(r=>r[H.indexOf('ID')]===r0(r));function r0(r){return r[H.indexOf('Type')]==='جرد'&&r[H.indexOf('Material_ID')]===z.zh?r[H.indexOf('ID')]:null;}
+ row[H.indexOf('Type')]='إضافة';row[H.indexOf('Qty_Sent')]='';row[H.indexOf('Qty_Received')]=50;e.dirty.add('StockMoves');await e.persist();e.api.reset();await x.fetchData();return row[H.indexOf('ID')];},z);
+eq('legacy add exists',await app(x=>x.data.StockMoves.filter(m=>m.Type==='إضافة').length),1);
+eq('alert to add source',await app(x=>x.revAlertsAll.filter(a=>a.key.startsWith('addsrc:')).map(a=>a.t)),['إضافة مخزون من غير مصدر: 50 كجم زهر']);
+eq('edit other move into add blocked',await app(async (x,z)=>{const r=await x.callApi('saveStockMove',{Type:'هالك',Material_ID:z.zh,From_Warehouse:'WH-MAIN',Waste_Qty:1});const r2=await x.callApi('saveStockMove',{ID:r.id,Type:'إضافة',Material_ID:z.zh,From_Warehouse:'WH-MAIN',Qty_Received:5});await x.callApi('deleteStockMove',{id:r.id});await x.fetchData();return r2.success;},z),false);
+await app(x=>{x.go('moves');x.txFilter='stock';});await p.waitForTimeout(250);
+eq('moves card warns',await p.locator('.mv-nosrc:visible').count(),1);
+await p.locator('.mv-nosrc:visible button').click();await p.waitForTimeout(250);
+eq('from-add form',await app((x,id)=>[x.sortF.show,x.sortF.fromAdd===id,x.num(x.sortF.outputs[0].Qty),x.sortF.Source_ID],addId),[true,true,0.05,'']);
+await p.selectOption('.srt-src',z.k2);await p.click('.srt-save');await p.waitForTimeout(500);
+eq('converted to sort',await app((x,z)=>[x.data.StockMoves.filter(m=>m.Type==='إضافة').length,x.revAlertsAll.some(a=>a.key.startsWith('addsrc:')),x.stockIn(z.zh,'WH-MAIN'),x.stockIn(z.k2,'WH-MAIN'),x.sortBatches.filter(b=>b.raw.Material_Name==='كسر2').length,x.round(x.capital.diff)],z),[0,false,1950,1650,2,0]);
 
 // الصلاحيات
 await app(x=>{x.user.role='viewer';});await app(x=>x.openSort());eq('viewer no form',await app(x=>x.sortF.show),false);

@@ -7,6 +7,8 @@ const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.messag
 const app=(fn,...a)=>p.evaluate(([f,a])=>{const x=document.body._x_dataStack[0];return new Function('x','a','return ('+f+')(x,...a)')(x,a)},[fn.toString(),a]);
 await p.goto('http://127.0.0.1:5197/index.html');await p.waitForFunction(()=>document.body._x_dataStack&&document.body._x_dataStack[0],null,{timeout:20000});await p.waitForTimeout(300);
 await app(async x=>{x.openWizard('offline');Object.assign(x.wizard,{name:'خردة النور',pass:'1234',pass2:'1234'});await x.createOffline();});
+await app(x=>{x.priceTon=false;}); // الاختبار ده بأسعار الكيلو (الافتراضي بقى طن)
+
 await p.waitForTimeout(500);
 const ids=await app(async x=>{const r=[];for(const [n,c,pk] of [['نحاس أحمر','معادن',[]],['حديد خردة','معادن',[]],['ألومنيوم','معادن',[]],['كرتون','ورق',[{Name:'بالة',Factor:50,Buy_Price:'',Sell_Price:''}]]]){const s=await x.callApi('saveMaterial',{Name:n,Unit:'كجم',Buy_Price:10,Sell_Price:12,Category:c,Packages:pk});r.push(s.id);}await x.fetchData();return r;});
 // picker

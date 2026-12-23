@@ -4,15 +4,15 @@
 const AR_DAYS = ['الحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
 const AR_MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 window.KhordaParts.push(() => ({
-    workDate: '', workDay: '', workAt: 0, workSrc: '', priceTon: false,
+    workDate: '', workDay: '', workAt: 0, workSrc: '', priceTon: true,
 
     /* ---------- سياق الشغل ---------- */
     loadWorkCtx() {
       let c = {};
       try { c = JSON.parse(this.storageGet(this.ck('scrap_work_ctx')) || '{}') || {}; } catch (e) { c = {}; }
-      this.workDate = c.date || ''; this.workDay = c.day || ''; this.workAt = Number(c.at) || 0; this.workSrc = c.src || ''; this.priceTon = !!c.ton;
+      this.workDate = c.date || ''; this.workDay = c.day || ''; this.workAt = Number(c.at) || 0; this.workSrc = c.src || ''; this.priceTon = c.tv === 2 ? !!c.ton : true; // الافتراضي طن (الاختيار القديم قبل التوحيد بيتلغى)
     },
-    saveWorkCtx() { this.storageSet(this.ck('scrap_work_ctx'), JSON.stringify({ date: this.workDate, day: this.workDay, at: this.workAt, src: this.workSrc, ton: this.priceTon })); },
+    saveWorkCtx() { this.storageSet(this.ck('scrap_work_ctx'), JSON.stringify({ date: this.workDate, day: this.workDay, at: this.workAt, src: this.workSrc, ton: this.priceTon, tv: 2 })); },
     /* تاريخ العمليات الجديدة: التاريخ اللي سجلت بيه آخر عملية (لو النهارده ومن أقل من 3 ساعات)، وإلا تاريخ النهارده */
     get entryDate() { return this.workDate && this.workDay === this.today() && Date.now() - this.workAt < 3 * 3600000 ? this.workDate : this.today(); },
     setWorkDate(d) {

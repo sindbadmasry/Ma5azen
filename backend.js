@@ -110,7 +110,7 @@ function handle(req) {
       saveStockMove:      addOrAdminEdit(() => { if (data.Type === 'جرد' || data.Type === 'إضافة') requireAdmin_(user); return withCost_(data.ID ? rowMats_('StockMoves', data.ID) : [], [data.Material_ID], data.Date, !!data.ID, () => saveStockMove_(data, user)); }),
       deleteStockMove:    admin(() => withCost_(rowMats_('StockMoves', data.id), [], null, true, () => deleteStockMove_(data, user))),
       // الفرز: القديم بالدفعات للقراءة والحذف فقط، والجديد استخلاص مستمر + تصفية
-      saveSort:           admin(() => withCost_(data.ID ? rowMats_('Sorts', data.ID, 'Batch_ID') : [], [data.Source_ID].concat((Array.isArray(data.outputs) ? data.outputs : []).map(o => o && o.Material_ID)), data.Date, !!data.ID, () => saveSort_(data, user))),
+      saveSort:           admin(() => withCost_(data.ID ? rowMats_('Sorts', data.ID, 'Batch_ID') : [], [data.Source_ID].concat((Array.isArray(data.outputs) ? data.outputs : []).map(o => o && o.Material_ID)), data.Date, !!data.ID || !!data.From_Add, () => saveSort_(data, user))),
       deleteSort:         admin(() => withCost_(rowMats_('Sorts', data.id, 'Batch_ID'), [], null, true, () => deleteSort_(data.id, user))),
       saveExtract:        addOrAdminEdit(() => withCost_(data.ID ? rowMats_('Extracts', data.ID, 'Batch_ID') : [], (Array.isArray(data.outputs) ? data.outputs : []).map(o => o && o.Material_ID), data.Date, !!data.ID, () => saveExtract_(data, user))),
       deleteExtract:      admin(() => withCost_(rowMats_('Extracts', data.id, 'Batch_ID'), [], null, true, () => deleteExtract_(data.id, user))),
@@ -1052,7 +1052,11 @@ function editWithRollback_(sheetName, data, user, removeFn, createFn, toInput) {
 }
 
 function saveStockMove_(data, user) {
-  if (data.ID) return editWithRollback_('StockMoves', data, user, removeStockMove_, createStockMove_, moveInput_);
+  if (data.ID) {
+    const old = findById_('StockMoves', data.ID);
+    if (old && data.Type === 'إضافة' && old.Type !== 'إضافة') throw new Error('إضافة المخزون لازم يكون ليها مصدر — سجّلها «إضافة مخزون» من صنف تاني (بتتحسب فرز)');
+    return editWithRollback_('StockMoves', data, user, removeStockMove_, createStockMove_, moveInput_);
+  }
   return createStockMove_(data, user, {});
 }
 
@@ -1351,6 +1355,13 @@ function removeSort_(rows) {
    الأصل بيتخصم منه الكمية المفروزة (النواتج + الهالك) وقيمتها (النواتج بسعرها + الهالك بمتوسطه)،
    فالتكلفة بتنتقل من الأصل للنواتج من غير مكسب، والهالك بس هو اللي بيتحسب خسارة فرز. */
 function saveSort_(data, user) {
+  if (!data.ID && clean_(data.From_Add)) {
+    // إضافة قديمة من غير مصدر ← بتتشال وتتسجل فرز من المصدر (لو الفرز فشل العملية كلها بتترجع)
+    const mv = findById_('StockMoves', data.From_Add);
+    if (!mv || mv.Type !== 'إضافة') throw new Error('حركة الإضافة مش موجودة');
+    audit_(user, 'تحويل لفرز', 'StockMoves', mv.ID, mv, null);
+    removeStockMove_(mv);
+  }
   if (!data.ID) return createSort_(data, user, {});
   const old = sortRows_(data.ID);
   if (!old.length) throw new Error('عملية الفرز غير موجودة');

@@ -18,6 +18,7 @@ c('saveMaterial',{ID:mix,Name:'خردة مخلوطة',Unit:'كجم',Buy_Price:20
  await p.goto('http://app/index.html');await p.waitForFunction(()=>document.body._x_dataStack&&document.body._x_dataStack[0],null,{timeout:20000});await p.waitForTimeout(300);
  await p.fill('input[placeholder="اسم المستخدم"] >> visible=true','admin');await p.fill('input[placeholder="كلمة المرور"] >> visible=true','admin');await p.click('button:text-is("دخول")');await p.waitForTimeout(700);
  const app=(fn,...a)=>p.evaluate(([f,a])=>{const x=document.body._x_dataStack[0];return new Function('x','a','return ('+f+')(x,...a)')(x,a)},[fn.toString(),a]);
+ await app(x=>{x.priceTon=false;}); // بأسعار الكيلو (الافتراضي بقى طن)
  const M=s=>p.locator(`div[x-show="${s}.show"]`);
  // partners via UI
  await p.click('nav.bottombar >> text=الحسابات');await p.click('.acc-hub >> text=خزائن وشركاء');await p.waitForTimeout(200);

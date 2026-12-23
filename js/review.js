@@ -380,6 +380,11 @@ window.KhordaParts.push(() => ({
         else if (negCb.length > 1) out.push({ key: 'cash:*', fixed: true, lvl: 'r', icon: 'fa-vault', t: (negCb.length === 2 ? 'خزنتين' : negCb.length + ' خزن') + ' بالسالب — ' + this.fmtM(-negCb.reduce((s, x) => s + x.b, 0)),
           s: negCb.map(x => x.c.Name).join('، ') + (noStart ? ' · فلوس البداية ورأس المال مش متسجلين' : ''),
           act: noStart ? { label: 'سجّل فلوس البداية', edit: true, run: () => this.openSetup('cash') } : { label: 'الخزائن', run: () => this.go('cash') } });
+        // 3ب) إضافة مخزون قديمة من غير مصدر: لازم يتحدد مصدرها علشان تتحسب فرز
+        (d.StockMoves || []).filter(m => m.Type === 'إضافة').forEach(m => out.push({ key: 'addsrc:' + m.ID, fixed: true, lvl: 'a', icon: 'fa-square-plus',
+          t: 'إضافة مخزون من غير مصدر: ' + this.moveQtyText(m, m.Qty_Received) + ' ' + m.Material_Name,
+          s: this.shortDay(m.Date) + ' · ' + this.whName(m.From_Warehouse) + ' — حدد الصنف اللي الكمية جاية منه علشان تتحسب فرز وتتخصم منه',
+          act: this.isAdmin ? { label: 'حدد المصدر', edit: true, run: () => this.openSortFromAdd(m) } : null }));
         // 4) رصيد صنف بالسالب في مخزن
         (d.Stock || []).forEach(s => {
           const q = this.num(s.Qty), m = this.materialById(s.Material_ID);

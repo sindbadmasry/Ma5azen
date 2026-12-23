@@ -207,7 +207,7 @@
             <tbody>
               <template x-for="m in sorted('mv', filteredMoves, moveCols)" :key="m.ID">
                 <tr>
-                  <td><span class="badge" :class="m.Type === 'نقل' ? 'bg-violet-100 text-violet-700' : (m.Type === 'جرد' ? 'bg-slate-100 text-slate-700' : m.Type === 'إضافة' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700')" x-text="m.Type"></span> <span x-show="m.Edited_By" class="edited">معدّل</span></td>
+                  <td><span class="badge" :class="m.Type === 'نقل' ? 'bg-violet-100 text-violet-700' : (m.Type === 'جرد' ? 'bg-slate-100 text-slate-700' : m.Type === 'إضافة' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700')" x-text="m.Type"></span> <span x-show="m.Edited_By" class="edited">معدّل</span> <button x-show="isAdmin && m.Type === 'إضافة'" @click="openSortFromAdd(m)" class="mini bg-amber-50 text-amber-700 mv-nosrc-d" title="إضافة من غير مصدر"><i class="fa-solid fa-triangle-exclamation ml-1"></i>حدد المصدر</button></td>
                   <td class="whitespace-nowrap" x-text="fmtDate(m.Date, true)"></td>
                   <td class="font-black" x-text="m.Material_Name"></td>
                   <td class="text-xs" x-text="m.Type === 'نقل' ? whName(m.From_Warehouse) + ' ← ' + whName(m.To_Warehouse) : whName(m.From_Warehouse)"></td>
@@ -247,6 +247,7 @@
                 </div>
               </div>
               <p x-show="m.Notes" class="text-[11px] text-slate-500 mt-1" x-text="m.Notes"></p>
+              <p x-show="m.Type === 'إضافة'" class="wbox wb-warn mt-2 mv-nosrc"><i class="fa-solid fa-triangle-exclamation"></i><span>إضافة قديمة من غير مصدر — حدد الصنف اللي جت منه علشان تتحسب فرز</span><button x-show="isAdmin" @click="openSortFromAdd(m)" class="mini mini-use">حدد المصدر</button></p>
               <div class="flex gap-2 mt-2 justify-end">
                 <button @click="printMove(m)" class="mini bg-slate-100 text-slate-600"><i class="fa-solid fa-print ml-1"></i> طباعة</button>
                 <button @click="asPdf(() => printMove(m))" class="mini bg-rose-50 text-rose-700"><i class="fa-solid fa-file-pdf ml-1"></i> PDF</button>

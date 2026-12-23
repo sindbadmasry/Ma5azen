@@ -7,6 +7,8 @@ const p=await b.newPage({viewport:{width:390,height:844}});const errs=[];p.on('p
 const app=(fn,...a)=>p.evaluate(([f,a])=>{const x=document.body._x_dataStack[0];return new Function('x','a','return ('+f+')(x,...a)')(x,a)},[fn.toString(),a]);
 await p.goto('http://127.0.0.1:5183/index.html');await p.waitForFunction(()=>document.body._x_dataStack&&document.body._x_dataStack[0],null,{timeout:20000});await p.waitForTimeout(300);
 await app(async x=>{x.openWizard('offline');Object.assign(x.wizard,{name:'a',pass:'1234',pass2:'1234'});await x.createOffline();});await p.waitForTimeout(400);
+await app(x=>{x.priceTon=false;}); // الاختبار ده بأسعار الكيلو (الافتراضي بقى طن)
+
 const seed=await app(async x=>{const A=(a,d)=>x.callApi(a,d),R=[];
  const d=n=>{const t=new Date();t.setDate(t.getDate()-n);return x.dateKey(t);};
  const cu=(await A('saveMaterial',{Name:'نحاس',Unit:'كجم'})).id, fe=(await A('saveMaterial',{Name:'حديد',Unit:'كجم'})).id;
@@ -56,14 +58,14 @@ await p.fill('.srt-qty','30');
 await app(async x=>{await x.saveSort();});await p.waitForTimeout(300);
 eq('source required',await app(x=>[x.sortF.show,(x.data.Sorts||[]).length]),[true,0]);
 await p.selectOption('.srt-src',mixId);await p.waitForTimeout(150);
-eq('price = source avg',await app(x=>x.num(x.sortF.outputs[0].Price)),5);
+eq('price = item last-month avg',await app(x=>x.num(x.sortF.outputs[0].Price)),10);
 await p.click('.srt-save');await p.waitForTimeout(500);
-eq('after add',await app((x,a)=>[x.stockIn(a[0],'WH-MAIN'),x.round(x.matAvg(a[0])),x.stockIn(a[1],'WH-MAIN'),x.matAvg(a[1]),x.data.StockMoves.filter(m=>m.Type==='إضافة').length,x.sortBatches.length,x.round(x.capital.diff)],[fe,mixId]),[130,8.85,70,5,0,1,0]);
+eq('after add',await app((x,a)=>[x.stockIn(a[0],'WH-MAIN'),x.round(x.matAvg(a[0])),x.stockIn(a[1],'WH-MAIN'),x.round(x.matAvg(a[1])),x.data.StockMoves.filter(m=>m.Type==='إضافة').length,x.sortBatches.length,x.round(x.capital.diff)],[fe,mixId]),[130,10,70,2.86,0,1,0]);
 eq('backend: add without source rejected',await app(async (x,id)=>(await x.callApi('saveStockMove',{Type:'إضافة',Material_ID:id,From_Warehouse:'WH-MAIN',Qty_Received:5})).success,fe),false);
 await app((x,id)=>x.openMoveModal('جرد',x.materialById(id)),fe);await p.waitForTimeout(200);
 eq('count shows adds',await p.evaluate(()=>document.querySelector('.mv-adds').textContent),'اتضاف 30 كجم من غير توريد (فرز وإضافة) من آخر جرد — داخلين في الدفتري وبيتخصموا من العجز');
 await app(async x=>{x.moveForm.Actual_Qty=120;await x.saveMove();});await p.waitForTimeout(400);
-eq('after count',await app((x,id)=>[x.stockIn(id,'WH-MAIN'),x.round(x.profitStats('','','').wasteLoss),x.round(x.capital.diff)],fe),[120,88.46,0]);
+eq('after count',await app((x,id)=>[x.stockIn(id,'WH-MAIN'),x.round(x.profitStats('','','').wasteLoss),x.round(x.capital.diff)],fe),[120,100,0]);
 await app((x,id)=>x.openMoveModal('جرد',x.materialById(id)),fe);await p.waitForTimeout(150);
 eq('adds reset after count',await app(x=>x.moveAdds),0);
 await app(x=>{x.moveModal.show=false;});

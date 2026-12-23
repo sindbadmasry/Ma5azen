@@ -28,7 +28,7 @@ window.KhordaParts.push(() => ({
     openTxModal(type, mat, rec) { this.openInvoice(type, mat, rec); },
     invSummary(i) { return i.lines.map(l => l.Material_Name + ' ' + this.txQtyText(l)).join('، '); },
     newLine(mat) {
-      const l = { key: ++this.lineKey, Material_ID: mat ? mat.ID : '', Pack_Name: '', useScale: false, Gross: '', Tare: '', Qty: '', Unit_Price: '', ton: false, dOn: false, Disc_Qty: '', dTon: false, Disc_Amount: '' };
+      const l = { key: ++this.lineKey, Material_ID: mat ? mat.ID : '', Pack_Name: '', useScale: false, Gross: '', Tare: '', Qty: '', Unit_Price: '', ton: !!this.priceTon, dOn: false, Disc_Qty: '', dTon: !!this.priceTon, Disc_Amount: '' };
       if (mat) this.onLineMaterial(l);
       return l;
     },
@@ -39,8 +39,8 @@ window.KhordaParts.push(() => ({
           ID: inv.ID, orig: inv.Date, Type: inv.Type, Warehouse_ID: this.txWh(inv), Party: cash ? '' : inv.Party,
           Paid: Math.abs(inv.Paid - inv.Total) < 0.01 ? '' : inv.Paid, Source: this.srcOf(inv), Date: this.dateKey(inv.Date), Notes: inv.Notes || '',
           Truck_No: inv.Truck_No || '', Driver: inv.Driver || '', Photos: this.photoIds(inv.Photos), newPhotos: [],
-          lines: inv.lines.map(t => ({ key: ++this.lineKey, Material_ID: t.Material_ID, Pack_Name: t.Pack_Name || '', useScale: !!t.Gross, Gross: t.Gross, Tare: t.Tare, Qty: t.Pack_Name ? t.Pack_Qty : (inv.Type === 'شراء' && !t.Gross ? this.round(this.num(t.Qty) + this.num(t.Disc_Qty)) : t.Qty), Unit_Price: t.Unit_Price, ton: false,
-            dOn: !!(this.num(t.Disc_Qty) || this.num(t.Disc_Amount)), Disc_Qty: this.num(t.Disc_Qty) || '', dTon: false, Disc_Amount: this.num(t.Disc_Amount) || '' })),
+          lines: inv.lines.map(t => { const tk = !!this.priceTon && !t.Pack_Name && this.isKgMat(this.materialById(t.Material_ID)); return { key: ++this.lineKey, Material_ID: t.Material_ID, Pack_Name: t.Pack_Name || '', useScale: !!t.Gross, Gross: t.Gross, Tare: t.Tare, Qty: t.Pack_Name ? t.Pack_Qty : (inv.Type === 'شراء' && !t.Gross ? this.round(this.num(t.Qty) + this.num(t.Disc_Qty)) : t.Qty), Unit_Price: tk ? this.rnd(this.num(t.Unit_Price) * 1000, 4) : t.Unit_Price, ton: tk,
+            dOn: !!(this.num(t.Disc_Qty) || this.num(t.Disc_Amount)), Disc_Qty: this.num(t.Disc_Qty) ? (tk ? this.rnd(this.num(t.Disc_Qty) / 1000, 6) : this.num(t.Disc_Qty)) : '', dTon: tk, Disc_Amount: this.num(t.Disc_Amount) || '' }; }),
           T: this.newTransport(inv, this.txWh(inv), inv.Type === 'شراء'), part: false, ackSig: '', prevParty: '', savedMsg: '',
           more: !!(inv.Truck_No || inv.Driver || inv.Notes || this.photoIds(inv.Photos).length)
         };
