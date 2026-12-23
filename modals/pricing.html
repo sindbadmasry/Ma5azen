@@ -35,7 +35,7 @@
           <div class="pr-h">
             <div class="min-w-0">
               <b class="pr-name" x-text="r.name"></b>
-              <small x-text="'الرصيد ' + fmt(r.stock) + ' ' + r.unit + (r.mix ? ' · خلطة فرز' : '')"></small>
+              <small x-text="'الرصيد ' + qtyT(r.stock, r.unit) + (r.mix ? ' · خلطة فرز' : '')"></small>
             </div>
             <span class="pr-st" x-text="pricingStLabel(r.st)"></span>
           </div>

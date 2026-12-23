@@ -63,7 +63,7 @@ await p.click('.srt-save');await p.waitForTimeout(500);
 eq('after add',await app((x,a)=>[x.stockIn(a[0],'WH-MAIN'),x.round(x.matAvg(a[0])),x.stockIn(a[1],'WH-MAIN'),x.round(x.matAvg(a[1])),x.data.StockMoves.filter(m=>m.Type==='إضافة').length,x.sortBatches.length,x.round(x.capital.diff)],[fe,mixId]),[130,10,70,2.86,0,1,0]);
 eq('backend: add without source rejected',await app(async (x,id)=>(await x.callApi('saveStockMove',{Type:'إضافة',Material_ID:id,From_Warehouse:'WH-MAIN',Qty_Received:5})).success,fe),false);
 await app((x,id)=>x.openMoveModal('جرد',x.materialById(id)),fe);await p.waitForTimeout(200);
-eq('count shows adds',await p.evaluate(()=>document.querySelector('.mv-adds').textContent),'اتضاف 30 كجم من غير توريد (فرز وإضافة) من آخر جرد — داخلين في الدفتري وبيتخصموا من العجز');
+eq('count shows adds',await p.evaluate(()=>document.querySelector('.mv-adds').textContent),'اتضاف 0.03 طن من غير توريد (فرز وإضافة) من آخر جرد — داخلين في الدفتري وبيتخصموا من العجز');
 await app(async x=>{x.moveForm.Actual_Qty=120;await x.saveMove();});await p.waitForTimeout(400);
 eq('after count',await app((x,id)=>[x.stockIn(id,'WH-MAIN'),x.round(x.profitStats('','','').wasteLoss),x.round(x.capital.diff)],fe),[120,100,0]);
 await app((x,id)=>x.openMoveModal('جرد',x.materialById(id)),fe);await p.waitForTimeout(150);

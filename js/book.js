@@ -67,9 +67,10 @@ window.KhordaParts.push(() => ({
       ['شراء', 'بيع'].forEach(t => {
         const list = b.rows[t] || [], mats = this.bookMatChain(list);
         list.forEach((r, i) => {
-          if (String(r.price).trim() === '' || !this.isKgMat(mats[i])) return;
-          const p = this.bookNum(r.price);
-          if (!isNaN(p)) r.price = String(on ? this.rnd(p * 1000, 4) : this.rnd(p / 1000, 6));
+          if (!this.isKgMat(mats[i])) return;
+          const p = this.bookNum(r.price), q = this.bookNum(r.qty);
+          if (String(r.price).trim() !== '' && !isNaN(p)) r.price = String(on ? this.rnd(p * 1000, 4) : this.rnd(p / 1000, 6));
+          if (String(r.qty).trim() !== '' && !isNaN(q)) r.qty = String(on ? this.rnd(q / 1000, 6) : this.rnd(q * 1000, 3));
         });
       });
       b.ton = on; this.priceTon = on; this.saveWorkCtx(); this.bookBump(); this.bookPersist();
@@ -219,8 +220,9 @@ window.KhordaParts.push(() => ({
         v.matObj = this.bookMat(v.matName);
         v.kg = this.isKgMat(v.matObj);
         const q = this.bookNum(r.qty);
-        v.qty = isNaN(q) ? 0 : q;
         const f = b.ton && v.kg ? 1000 : 1;
+        // بالطن: الوزن والسعر بالطن، والكمية بتتحسب بالكيلو
+        v.qty = isNaN(q) ? 0 : Math.round(q * f * 1000) / 1000;
         // السعر: المكتوب، وإلا سعر السطر اللي فوقه لنفس الصنف، وإلا آخر سعر للصنف
         let shown = null, badPrice = false;
         if (String(r.price).trim() !== '') { shown = this.bookNum(r.price); if (isNaN(shown)) { shown = null; badPrice = true; } }

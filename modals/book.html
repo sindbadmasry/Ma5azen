@@ -23,7 +23,7 @@
         <select x-model="book.src" @change="bookPersist()"><template x-for="o in bookSrcOptions" :key="o.v"><option :value="o.v" x-text="o.n" :selected="o.v === book.src"></option></template></select>
       </label>
       <div class="wc" x-show="!bookIsExp"><small>السعر</small>
-        <div class="wc-seg"><button type="button" @click="bookSetTon(false)" :class="!book.ton ? 'on' : ''" x-text="bookAllKg ? 'للكيلو' : 'للوحدة'"></button><button type="button" @click="bookSetTon(true)" :class="book.ton ? 'on' : ''">للطن</button></div>
+        <div class="wc-seg"><button type="button" @click="bookSetTon(false)" :class="!book.ton ? 'on' : ''" x-text="bookAllKg ? 'بالكيلو' : 'للوحدة'"></button><button type="button" @click="bookSetTon(true)" :class="book.ton ? 'on' : ''">بالطن</button></div>
       </div>
     </div>
 
@@ -46,7 +46,7 @@
         <div class="bk-tbl">
           <div class="bk-hd">
             <span>#</span><span x-text="book.type === 'بيع' ? 'العميل' : 'المورد'"></span><span>الصنف</span>
-            <span class="n" x-text="bookAllKg ? 'كجم' : 'الكمية'"></span><span class="n" x-text="book.ton ? 'سعر طن' : 'السعر'"></span><span class="n">الإجمالي</span>
+            <span class="n" x-text="bookAllKg ? (book.ton ? 'طن' : 'كجم') : 'الكمية'"></span><span class="n" x-text="book.ton ? 'سعر طن' : 'السعر'"></span><span class="n">الإجمالي</span>
           </div>
           <template x-for="v in bookView" :key="v.r.k">
             <div class="bk-r" :class="'st-' + v.state + (v.warn && v.state === 'ready' ? ' has-w' : '')">

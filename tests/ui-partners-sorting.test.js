@@ -60,7 +60,7 @@ c('saveMaterial',{ID:mix,Name:'خردة مخلوطة',Unit:'كجم',Buy_Price:20
  eq('stock (mix untouched)',await app((x,a,b,c)=>[x.stockIn(a,'WH-MAIN'),x.stockIn(b,'WH-MAIN'),x.stockIn(c,'WH-MAIN')],mix,cu,fe),[1000,100,500]);
  await p.click('nav.bottombar >> text=الحركات');await p.click('button.chip:text-is("فرز")');await p.waitForTimeout(200);
  const card=p.locator(`div[x-show="currentTab === 'moves'"] div.border-teal-500`).first();
- eq('extract card',await card.textContent().then(t=>['من خردة مخلوطة','نحاس 100','32,500','مكسب: 12,500'].every(s=>t.includes(s))),true);
+ eq('extract card',await card.textContent().then(t=>['من خردة مخلوطة','نحاس 0.1 طن','32,500','مكسب: 12,500'].every(s=>t.includes(s))),true);
  await p.screenshot({path:require('os').tmpdir()+'/extract_list.png',fullPage:true});
  // edit via UI
  await card.locator('button:has-text("تعديل")').click();await p.waitForTimeout(200);
@@ -94,7 +94,7 @@ c('saveMaterial',{ID:mix,Name:'خردة مخلوطة',Unit:'كجم',Buy_Price:20
  await pcard('محمود').locator('button:text-is("إيداع")').click();await pt.locator('input[x-model="ptxForm.Amount"]').fill('10000');await pt.locator('button:text-is("حفظ")').click();await p.waitForTimeout(400);
  await pcard('الحاج علي').locator('button:text-is("استلام قرض")').click();await pt.locator('input[x-model="ptxForm.Amount"]').fill('50000');await pt.locator('button:text-is("حفظ")').click();await p.waitForTimeout(400);
  await pcard('محمود').locator('button:text-is("بضاعة")').click();await pt.locator('select[x-model="ptxForm.Material_ID"]').selectOption(fe);
- await pt.locator('input[x-model="ptxForm.Qty"]').fill('100');await pt.locator('input[x-model="ptxForm.Amount"]').fill('1600');await pt.locator('button:text-is("حفظ")').click();await p.waitForTimeout(400);
+ await pt.locator('input[x-model="ptxForm.Qty"]').fill('0.1');await pt.locator('input[x-model="ptxForm.Amount"]').fill('1600');await pt.locator('button:text-is("حفظ")').click();await p.waitForTimeout(400);
  eq('ptx saved',rows('PartnerTx').map(r=>[r.Type,r.Amount]),[['إيداع',10000],['إيداع',50000],['بضاعة',1600]]);
  // balances: Ahmed: +20000 purchase -17500 sale = 2500 ; Mahmoud: 10000-1600 = 8400 ; lender 50000
  eq('partner balances',await app((x,a,m,l)=>[x.partnerBalance(a),x.partnerBalance(m),x.partnerBalance(l),x.totalLoans],A,Mh,L),[2500,8400,50000,50000]);

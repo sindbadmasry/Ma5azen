@@ -128,7 +128,7 @@ window.KhordaParts.push(() => ({
       const o = parse(r.Old), n = parse(r.New);
       const desc = x => {
         if (!x) return '';
-        if (Array.isArray(x)) { const f = x[0] || {}; return 'فاتورة ' + (f.Type || '') + ' - ' + (f.Party || '') + ': ' + x.map(l => l.Material_Name + ' ' + this.fmt(l.Qty)).join('، ') + ' = ' + this.fmt(x.reduce((s, l) => s + this.num(l.Total), 0)) + ' (مدفوع ' + this.fmt(x.reduce((s, l) => s + this.num(l.Paid), 0)) + ')'; }
+        if (Array.isArray(x)) { const f = x[0] || {}; return 'فاتورة ' + (f.Type || '') + ' - ' + (f.Party || '') + ': ' + x.map(l => l.Material_Name + ' ' + this.qtyT(l.Qty, this.unitOf(l.Material_ID))).join('، ') + ' = ' + this.fmt(x.reduce((s, l) => s + this.num(l.Total), 0)) + ' (مدفوع ' + this.fmt(x.reduce((s, l) => s + this.num(l.Paid), 0)) + ')'; }
         return ['Type', 'Party', 'Holder', 'Material_Name', 'Category', 'Description', 'Name', 'Username', 'Amount', 'Total', 'Qty_Sent', 'Waste_Qty'].filter(k => x[k] !== undefined).map(k => x[k]).join(' - ');
       };
       if (r.Action === 'حذف') return ['المحذوف: ' + desc(o), 'رقم السجل: ' + r.Record_ID];

@@ -231,15 +231,21 @@ window.KhordaParts.push(() => ({
       const whole = Math.trunc(qty / f), rest = this.round(qty - whole * f);
       return this.fmt(whole) + ' ' + p.Name + (rest ? ' + ' + this.fmt(rest) : '');
     },
+    /* كل الكميات بتتعرض بالطن للأصناف اللي بالكيلو (التخزين بيفضل بالكيلو) */
+    kgU(u) { return /كجم|كيلو|kg/i.test(String(u || '')); },
+    qtyT(q, unit) { return this.kgU(unit) ? this.fmt(this.rnd(this.num(q) / 1000, 3)) + ' طن' : this.fmt(q) + ' ' + (unit || ''); },
+    unitT(unit) { return this.kgU(unit) ? 'طن' : (unit || ''); },
+    numT(q, unit) { return this.kgU(unit) ? this.rnd(this.num(q) / 1000, 3) : this.num(q); },
+    perT(p, unit) { return this.kgU(unit) ? this.fmt(this.rnd(this.num(p) * 1000, 2)) + ' للطن' : this.fmt(p) + (unit ? ' / ' + unit : ''); },
     txQtyText(t) {
       const unit = this.unitOf(t.Material_ID);
-      if (t.Pack_Name) return this.fmt(t.Pack_Qty) + ' ' + t.Pack_Name + ' (' + this.fmt(t.Qty) + ' ' + unit + ')';
-      return this.fmt(t.Qty) + ' ' + unit;
+      if (t.Pack_Name) return this.fmt(t.Pack_Qty) + ' ' + t.Pack_Name + ' (' + this.qtyT(t.Qty, unit) + ')';
+      return this.qtyT(t.Qty, unit);
     },
     moveQtyText(m, q) {
       const unit = this.unitOf(m.Material_ID), f = this.num(m.Pack_Factor);
-      if (m.Pack_Name && f) return this.fmt(this.num(q) / f) + ' ' + m.Pack_Name + ' (' + this.fmt(q) + ' ' + unit + ')';
-      return this.fmt(q) + ' ' + unit;
+      if (m.Pack_Name && f) return this.fmt(this.num(q) / f) + ' ' + m.Pack_Name + ' (' + this.qtyT(q, unit) + ')';
+      return this.qtyT(q, unit);
     },
 
     /* ---------- المخزون ---------- */

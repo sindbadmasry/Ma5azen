@@ -186,9 +186,9 @@ window.KhordaParts.push(() => ({
     sortBatchPrice(o) { return this.num(o.Qty) ? this.round(this.num(o.Value) / this.num(o.Qty)) : 0; },
     printSortRep() {
       const e = s => this.escape(s), r = this.sortR;
-      const sums = this.sortRepSum.map(s => `<h3>${e(s.name)}</h3><p class="muted">${s.n} عملية · اتفرز ${this.fmt(s.qty)} ${e(s.unit)} بقيمة ${this.fmt(s.value)} · هالك ${this.fmt(s.waste)} (${s.wastePct}%) بقيمة ${this.fmt(s.wasteCost)}</p>
-        <table><tr><th>الناتج</th><th>الكمية</th><th>النسبة</th><th>متوسط السعر</th><th>القيمة</th></tr>${s.outs.map(o => `<tr><td>${e(o.name)}</td><td>${this.fmt(o.qty)} ${e(o.unit)}</td><td>${o.pct === null ? '—' : o.pct + '%'}</td><td>${this.fmt(o.price)}</td><td>${this.fmt(o.value)}</td></tr>`).join('')}</table>`).join('');
-      const det = this.sortRepBatches.map(b => `<tr><td>${e(this.fmtDate(b.Date))}</td><td>${e(b.raw.Material_Name)} ${this.fmt(b.raw.Qty)}</td><td>${b.outputs.map(o => e(o.Material_Name) + ' ' + this.fmt(o.Qty) + ' × ' + this.fmt(this.sortBatchPrice(o))).join('<br>')}</td><td>${this.fmt(b.wasteQty)}</td><td>${e(this.whName(b.Warehouse_ID))}</td></tr>`).join('');
+      const sums = this.sortRepSum.map(s => `<h3>${e(s.name)}</h3><p class="muted">${s.n} عملية · اتفرز ${e(this.qtyT(s.qty, s.unit))} بقيمة ${this.fmt(s.value)} · هالك ${e(this.qtyT(s.waste, s.unit))} (${s.wastePct}%) بقيمة ${this.fmt(s.wasteCost)}</p>
+        <table><tr><th>الناتج</th><th>الكمية</th><th>النسبة</th><th>متوسط السعر</th><th>القيمة</th></tr>${s.outs.map(o => `<tr><td>${e(o.name)}</td><td>${e(this.qtyT(o.qty, o.unit))}</td><td>${o.pct === null ? '—' : o.pct + '%'}</td><td>${e(this.perT(o.price, o.unit))}</td><td>${this.fmt(o.value)}</td></tr>`).join('')}</table>`).join('');
+      const det = this.sortRepBatches.map(b => `<tr><td>${e(this.fmtDate(b.Date))}</td><td>${e(b.raw.Material_Name)} ${e(this.qtyT(b.raw.Qty, this.unitOf(b.raw.Material_ID)))}</td><td>${b.outputs.map(o => e(o.Material_Name) + ' ' + e(this.qtyT(o.Qty, this.unitOf(o.Material_ID))) + ' × ' + e(this.perT(this.sortBatchPrice(o), this.unitOf(o.Material_ID)))).join('<br>')}</td><td>${e(this.qtyT(b.wasteQty, this.unitOf(b.raw.Material_ID)))}</td><td>${e(this.whName(b.Warehouse_ID))}</td></tr>`).join('');
       this.printHtml('تقرير الفرز', `${this.printHeader()}<h3>تقرير الفرز</h3><p class="muted">${e(r.from ? 'من ' + this.fmtDate(r.from) : 'من البداية')} — ${e(r.to ? 'لحد ' + this.fmtDate(r.to) : 'لحد النهارده')}</p>${sums || '<p>مفيش عمليات فرز</p>'}
         <h3>العمليات</h3><table><tr><th>التاريخ</th><th>الأصل</th><th>النواتج</th><th>هالك</th><th>المخزن</th></tr>${det}</table>`);
     },
@@ -290,7 +290,7 @@ window.KhordaParts.push(() => ({
       const f = this.stForm, p = this.stPreview;
       if (!f.Source_ID) return this.notify('اختر الخلطة', 'error');
       if (p.qty <= 0) return this.notify('أدخل الكمية اللي اتفرزت', 'error');
-      if (p.qty > p.avail + 0.0001) return this.notify('المتبقي ' + this.fmt(p.avail) + ' ' + p.unit + ' فقط', 'error');
+      if (p.qty > p.avail + 0.0001) return this.notify('المتبقي ' + this.qtyT(p.avail, p.unit) + ' فقط', 'error');
       if (await this.run('saveSettlement', { Source_ID: f.Source_ID, Warehouse_ID: f.Warehouse_ID, Qty: f.Qty, Notes: f.Notes, Date: this.dateParam(f.Date) }, 'تمت التصفية')) this.stModal.show = false;
     },
     settlementsOf(srcId) { return (this.data.Settlements || []).filter(s => String(s.Source_ID) === String(srcId)); },

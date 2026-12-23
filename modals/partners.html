@@ -53,10 +53,10 @@
             </div>
           </div>
           <div class="grid grid-cols-2 gap-2">
-            <div><label class="lbl" x-text="'الكمية (' + (unitOf(ptxForm.Material_ID) || 'وحدة') + ')'"></label><input type="number" step="any" x-model="ptxForm.Qty" class="inp"></div>
+            <div><label class="lbl" x-text="'الكمية (' + (unitT(unitOf(ptxForm.Material_ID)) || 'وحدة') + ')'"></label><input type="number" step="any" x-model="ptxForm.Qty" class="inp"></div>
             <div><label class="lbl">القيمة على حسابه (ج)</label><input type="number" step="any" x-model="ptxForm.Amount" class="inp"></div>
           </div>
-          <p x-show="ptxForm.Material_ID" class="text-[11px] font-black text-slate-500" x-text="'المتاح: ' + fmt(ptxAvailable) + ' ' + unitOf(ptxForm.Material_ID) + ' — التكلفة: ' + fmt(num(ptxForm.Qty) * matAvg(ptxForm.Material_ID)) + ' ج'"></p>
+          <p x-show="ptxForm.Material_ID" class="text-[11px] font-black text-slate-500" x-text="'المتاح: ' + qtyT(ptxAvailable, unitOf(ptxForm.Material_ID)) + ' — التكلفة: ' + fmt(num(ptxForm.Qty) * ptxK * matAvg(ptxForm.Material_ID)) + ' ج'"></p>
         </div>
       </template>
       <template x-if="ptxForm.Type !== 'بضاعة'">

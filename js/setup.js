@@ -191,7 +191,8 @@ window.KhordaParts.push(() => ({
     /* ---------- بضاعة كانت موجودة ---------- */
     get openingStockList() { try { const v = JSON.parse(this.setting('Opening_Stock', '') || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } },
     setupStockInit() {
-      this.setupStockF = { wh: this.workWh, q: '', rows: this.sortedMaterials.map(m => ({ id: m.ID, name: m.Name, unit: m.Unit || '', qty: '', cost: '', ref: this.num(m.Avg_Cost) || this.num(m.Buy_Price), kg: this.isKgMat(m) })) };
+      this.setupStockF = { wh: this.workWh, q: '', rows: this.sortedMaterials.map(m => { const kg = this.isKgMat(m), k = kg ? 1000 : 1; return { id: m.ID, name: m.Name, unit: kg ? 'طن' : (m.Unit || ''), qty: '', cost: '', ref: this.rnd((this.num(m.Avg_Cost) || this.num(m.Buy_Price)) * k, 4), kg, k }; }) };
+      // الأصناف اللي بالكيلو: الكمية والتكلفة بالطن (بتتسجل بالكيلو)
     },
     get setupStockRows() {
       const q = String(this.setupStockF.q || '').trim();
@@ -215,14 +216,14 @@ window.KhordaParts.push(() => ({
       const noCost = rows.filter(r => !(this.setupStockCost(r) > 0));
       const go = async () => {
         const wh = f.wh;
-        const ok = await this.run('saveOpeningStock', { Warehouse_ID: wh, rows: rows.map(r => ({ Material_ID: r.id, Qty: this.num(r.qty), Cost: r.cost === '' ? '' : this.num(r.cost) })) }, 'اتسجلت البضاعة في ' + this.whName(wh));
+        const ok = await this.run('saveOpeningStock', { Warehouse_ID: wh, rows: rows.map(r => ({ Material_ID: r.id, Qty: this.rnd(this.num(r.qty) * (r.k || 1), 3), Cost: r.cost === '' ? '' : this.rnd(this.num(r.cost) / (r.k || 1), 6) })) }, 'اتسجلت البضاعة في ' + this.whName(wh));
         if (ok) { this.setupStockInit(); this.setupStockF.wh = wh; }
       };
       if (noCost.length) return this.confirmAction(noCost.map(r => r.name).join('، ') + ' من غير تكلفة — هتدخل بقيمة صفر. تكمّل؟', go, 'سجّل');
       return go();
     },
     setupDelStock(r) {
-      this.confirmAction('تشيل ' + this.fmt(r.Qty) + ' ' + this.unitOf(r.Material_ID) + ' ' + r.Material_Name + ' من بضاعة أول المدة في ' + this.whName(r.Warehouse_ID) + '؟', () => this.run('deleteOpeningStock', { id: r.ID }, 'اتشالت'), 'شيل');
+      this.confirmAction('تشيل ' + this.qtyT(r.Qty, this.unitOf(r.Material_ID)) + ' ' + r.Material_Name + ' من بضاعة أول المدة في ' + this.whName(r.Warehouse_ID) + '؟', () => this.run('deleteOpeningStock', { id: r.ID }, 'اتشالت'), 'شيل');
     },
 
     /* ---------- حسابات قديمة ---------- */

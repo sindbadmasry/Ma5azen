@@ -155,7 +155,7 @@
         <div class="dsc-row" @click="isAdmin && openEdit({type:'inv', rec: invoices.find(i => i.ID === (r.t.Invoice_ID || r.t.ID))})">
           <div class="flex justify-between gap-2"><b x-text="r.party"></b><span class="jr-t" :class="r.type === 'بيع' ? 's' : 'b'" x-text="r.type"></span></div>
           <p><span x-text="fmtDate(r.date) + ' · ' + r.mat"></span></p>
-          <p class="font-black"><span x-show="r.dq" x-text="'وزن ' + fmt(r.dq) + ' ' + r.unit + ' (' + fmt(r.dqv) + ' ج)'"></span><span x-show="r.dq && r.da"> + </span><span x-show="r.da" x-text="'مبلغ ' + fmt(r.da) + ' ج'"></span><span class="float-left" x-text="'= ' + fmt(r.all) + ' ج'"></span></p>
+          <p class="font-black"><span x-show="r.dq" x-text="'وزن ' + qtyT(r.dq, r.unit) + ' (' + fmt(r.dqv) + ' ج)'"></span><span x-show="r.dq && r.da"> + </span><span x-show="r.da" x-text="'مبلغ ' + fmt(r.da) + ' ج'"></span><span class="float-left" x-text="'= ' + fmt(r.all) + ' ج'"></span></p>
         </div>
       </template>
       <p x-show="!discRows.length" class="text-center text-slate-400 font-bold py-6">مفيش خصومات في الفترة دي</p>

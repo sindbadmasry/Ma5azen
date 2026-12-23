@@ -28,7 +28,7 @@ await app(x=>x.go('moves'));await p.waitForTimeout(250);
 eq('moves: no toolbar, export buttons only',[await p.locator('div[x-show="currentTab === \'moves\'"] .toolbar').count(),await p.locator('div[x-show="currentTab === \'moves\'"] button.mini:visible').allTextContents().then(a=>a.map(s=>s.trim()))],[0,['Excel','واتساب']]);
 eq('moves: rows visible, no edit/delete',[await p.locator('main table.dtable:visible tr.r').count(),await p.locator('main .ib[title="تعديل"]:visible, main .ib.del:visible').count()],[2,0]);
 await app(x=>x.go('stock'));await p.waitForTimeout(250);
-eq('stock: cost & value columns',await p.locator('main th:visible',{hasText:'متوسط التكلفة'}).count(),1);
+eq('stock: cost & value columns',await p.locator('main th:visible',{hasText:'متوسط / طن'}).count(),1);
 eq('stock: no write buttons',await p.locator('main .toolbar .tbtn:visible').allTextContents().then(a=>a.map(s=>s.trim()).filter(s=>/^(صنف|نقل|هالك|جرد|لوحة)/.test(s))),[]);
 eq('stock: no row actions except history',await p.locator('main table.dtable:visible .ib:visible').evaluateAll(els=>[...new Set(els.map(e=>e.title))]),['سجل الأسعار']);
 await app(x=>x.go('parties'));await p.waitForTimeout(250);

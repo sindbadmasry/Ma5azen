@@ -52,11 +52,11 @@
             <thead><tr>
               <th class="s" @click="sortBy('mat','name')">الصنف<i class="fa-solid" :class="sortIc('mat','name')"></i></th>
               <th class="s" @click="sortBy('mat','cat')">التصنيف<i class="fa-solid" :class="sortIc('mat','cat')"></i></th>
-              <th class="s n" @click="sortBy('mat','qty')">الرصيد<i class="fa-solid" :class="sortIc('mat','qty')"></i></th>
+              <th class="s n" @click="sortBy('mat','qty')">الرصيد (طن)<i class="fa-solid" :class="sortIc('mat','qty')"></i></th>
               <th x-show="!stockWh && warehouses.length > 1">حسب المخزن</th>
-              <th class="s n" @click="sortBy('mat','buy')">سعر الشراء<i class="fa-solid" :class="sortIc('mat','buy')"></i></th>
-              <th class="s n" @click="sortBy('mat','sell')">سعر البيع<i class="fa-solid" :class="sortIc('mat','sell')"></i></th>
-              <th x-show="seeAll" class="s n" @click="sortBy('mat','cost')">متوسط التكلفة<i class="fa-solid" :class="sortIc('mat','cost')"></i></th>
+              <th class="s n" @click="sortBy('mat','buy')">شراء / طن<i class="fa-solid" :class="sortIc('mat','buy')"></i></th>
+              <th class="s n" @click="sortBy('mat','sell')">بيع / طن<i class="fa-solid" :class="sortIc('mat','sell')"></i></th>
+              <th x-show="seeAll" class="s n" @click="sortBy('mat','cost')">متوسط / طن<i class="fa-solid" :class="sortIc('mat','cost')"></i></th>
               <th x-show="seeAll" class="s n" @click="sortBy('mat','value')">القيمة<i class="fa-solid" :class="sortIc('mat','value')"></i></th>
               <th></th>
             </tr></thead>
@@ -66,12 +66,12 @@
                   <td><span class="font-black" x-text="m.Name"></span> <span x-show="m.For_Sorting === 'نعم'" class="text-[10px] px-2 py-0.5 rounded-full bg-teal-100 text-teal-700">للفرز</span> <i x-show="isLow(m)" class="fa-solid fa-triangle-exclamation text-rose-500 text-xs" title="أقل من الحد الأدنى"></i>
                     <template x-for="pk in packs(m)" :key="pk.Name"><span class="block text-[10px] text-slate-400" x-text="pk.Name + ' (' + fmt(pk.Factor) + ' ' + m.Unit + ')'"></span></template></td>
                   <td class="text-xs text-slate-500" x-text="m.Category || '—'"></td>
-                  <td class="n"><b :class="matQty(m) <= 0 ? 'text-rose-600' : ''" x-text="fmt(matQty(m))"></b> <span class="text-xs text-slate-400" x-text="m.Unit"></span>
+                  <td class="n"><b :class="matQty(m) <= 0 ? 'text-rose-600' : ''" x-text="fmt(numT(matQty(m), m.Unit))"></b> <span class="text-xs text-slate-400" x-text="unitT(m.Unit)"></span>
                     <span x-show="packs(m).length" class="block text-[10px] text-amber-700" x-text="packText(m, matQty(m))"></span></td>
-                  <td x-show="!stockWh && warehouses.length > 1" class="text-[11px] text-slate-500"><template x-for="x in stockBreakdown(m.ID)" :key="x.wh"><span class="ml-2 whitespace-nowrap" x-text="whName(x.wh) + ': ' + fmt(x.qty)"></span></template></td>
-                  <td class="n text-emerald-700" x-text="fmt(m.Buy_Price)"></td>
-                  <td class="n text-blue-700" x-text="fmt(m.Sell_Price)"></td>
-                  <td x-show="seeAll" class="n" x-text="fmt(m.Avg_Cost)"></td>
+                  <td x-show="!stockWh && warehouses.length > 1" class="text-[11px] text-slate-500"><template x-for="x in stockBreakdown(m.ID)" :key="x.wh"><span class="ml-2 whitespace-nowrap" x-text="whName(x.wh) + ': ' + fmt(numT(x.qty, m.Unit))"></span></template></td>
+                  <td class="n text-emerald-700" x-text="fmt(kgU(m.Unit) ? rnd(num(m.Buy_Price) * 1000, 2) : m.Buy_Price)"></td>
+                  <td class="n text-blue-700" x-text="fmt(kgU(m.Unit) ? rnd(num(m.Sell_Price) * 1000, 2) : m.Sell_Price)"></td>
+                  <td x-show="seeAll" class="n" x-text="fmt(kgU(m.Unit) ? rnd(num(m.Avg_Cost) * 1000, 2) : m.Avg_Cost)"></td>
                   <td x-show="isAdmin" class="n font-black" x-text="fmt(matQty(m) * num(m.Avg_Cost))"></td>
                   <td><div class="acts">
                     <button x-show="canWrite" @click="openTxModal('شراء', m)" class="ib" title="شراء"><i class="fa-solid fa-truck-ramp-box text-emerald-600"></i></button>
@@ -96,18 +96,18 @@
               <div>
                 <p class="font-black text-lg"><span x-text="m.Name"></span> <span x-show="m.For_Sorting === 'نعم'" class="text-[10px] px-2 py-0.5 rounded-full bg-teal-100 text-teal-700 align-middle">للفرز — ما اتصفاش</span> <span x-show="m.Category" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 align-middle" x-text="m.Category"></span></p>
                 <p class="text-[11px] font-bold text-slate-400">
-                  شراء: <span class="text-emerald-600" x-text="fmt(m.Buy_Price)"></span> |
-                  بيع: <span class="text-blue-600" x-text="fmt(m.Sell_Price)"></span>
-                  <span x-text="' / ' + m.Unit"></span>
+                  شراء: <span class="text-emerald-600" x-text="fmt(kgU(m.Unit) ? rnd(num(m.Buy_Price) * 1000, 2) : m.Buy_Price)"></span> |
+                  بيع: <span class="text-blue-600" x-text="fmt(kgU(m.Unit) ? rnd(num(m.Sell_Price) * 1000, 2) : m.Sell_Price)"></span>
+                  <span x-text="' / ' + unitT(m.Unit)"></span>
                 </p>
                 <template x-for="p in packs(m)" :key="p.Name">
                   <p class="text-[10px] font-bold text-slate-400" x-text="p.Name + ' (' + fmt(p.Factor) + ' ' + m.Unit + '): بيع ' + fmt(p.Sell_Price) + (num(p.Buy_Price) ? ' / شراء ' + fmt(p.Buy_Price) : '')"></p>
                 </template>
-                <p x-show="seeAll" class="text-[10px] font-bold text-slate-400" x-text="'متوسط التكلفة: ' + fmt(m.Avg_Cost) + ' / ' + m.Unit"></p>
+                <p x-show="seeAll" class="text-[10px] font-bold text-slate-400" x-text="'متوسط التكلفة: ' + perT(m.Avg_Cost, m.Unit)"></p>
               </div>
               <div class="text-left">
-                <p class="text-2xl font-black tabular-nums" :class="matQty(m) <= 0 ? 'text-rose-600' : 'text-slate-800'" x-text="fmt(matQty(m))"></p>
-                <p class="text-[10px] font-bold text-slate-400" x-text="m.Unit"></p>
+                <p class="text-2xl font-black tabular-nums" :class="matQty(m) <= 0 ? 'text-rose-600' : 'text-slate-800'" x-text="fmt(numT(matQty(m), m.Unit))"></p>
+                <p class="text-[10px] font-bold text-slate-400" x-text="unitT(m.Unit)"></p>
                 <p x-show="packs(m).length" class="text-[10px] font-black text-amber-700 whitespace-nowrap" x-text="packText(m, matQty(m))"></p>
               </div>
             </div>

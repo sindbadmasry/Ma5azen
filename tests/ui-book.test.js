@@ -88,7 +88,7 @@ await app(x=>{x.bookList[3].price='';x.bookTouch(3);});await wait(100);
 eq('back to inherited price',await app(x=>[x.bookView[3].price,x.bookView[3].state,x.bookList[3].ack]),[16.5,'ready',false]);
 
 // السعر للطن: الأسعار المكتوبة بتتحول
-await p.click('.wc-seg button:has-text("للطن")');await wait(150);
+await p.click('.wc-seg button:has-text("بالطن")');await wait(150);
 eq('ton converts typed prices',await app(x=>[x.book.ton,x.bookList[0].price,x.bookList[5].price,x.bookView[1].shown,x.bookView[1].total]),[true,'16500','9000',16500,519750]);
 eq('ton header',(await p.locator('.bk-hd span >> nth=4').innerText()).trim(),'سعر طن');
 await p.click('.wc-seg button >> nth=0');await wait(150);

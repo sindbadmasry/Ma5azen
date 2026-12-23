@@ -39,7 +39,8 @@ window.KhordaParts.push(() => ({
           ID: inv.ID, orig: inv.Date, Type: inv.Type, Warehouse_ID: this.txWh(inv), Party: cash ? '' : inv.Party,
           Paid: Math.abs(inv.Paid - inv.Total) < 0.01 ? '' : inv.Paid, Source: this.srcOf(inv), Date: this.dateKey(inv.Date), Notes: inv.Notes || '',
           Truck_No: inv.Truck_No || '', Driver: inv.Driver || '', Photos: this.photoIds(inv.Photos), newPhotos: [],
-          lines: inv.lines.map(t => { const tk = !!this.priceTon && !t.Pack_Name && this.isKgMat(this.materialById(t.Material_ID)); return { key: ++this.lineKey, Material_ID: t.Material_ID, Pack_Name: t.Pack_Name || '', useScale: !!t.Gross, Gross: t.Gross, Tare: t.Tare, Qty: t.Pack_Name ? t.Pack_Qty : (inv.Type === 'شراء' && !t.Gross ? this.round(this.num(t.Qty) + this.num(t.Disc_Qty)) : t.Qty), Unit_Price: tk ? this.rnd(this.num(t.Unit_Price) * 1000, 4) : t.Unit_Price, ton: tk,
+          lines: inv.lines.map(t => { const tk = !!this.priceTon && !t.Pack_Name && this.isKgMat(this.materialById(t.Material_ID)); return { key: ++this.lineKey, Material_ID: t.Material_ID, Pack_Name: t.Pack_Name || '', useScale: !!t.Gross, Gross: t.Gross === '' || t.Gross == null ? t.Gross : (tk ? this.rnd(this.num(t.Gross) / 1000, 6) : t.Gross), Tare: t.Gross === '' || t.Gross == null ? t.Tare : (tk ? this.rnd(this.num(t.Tare) / 1000, 6) : t.Tare),
+            Qty: t.Pack_Name ? t.Pack_Qty : ((q => tk ? this.rnd(q / 1000, 6) : q)(inv.Type === 'شراء' && !t.Gross ? this.round(this.num(t.Qty) + this.num(t.Disc_Qty)) : this.num(t.Qty))), Unit_Price: tk ? this.rnd(this.num(t.Unit_Price) * 1000, 4) : t.Unit_Price, ton: tk,
             dOn: !!(this.num(t.Disc_Qty) || this.num(t.Disc_Amount)), Disc_Qty: this.num(t.Disc_Qty) ? (tk ? this.rnd(this.num(t.Disc_Qty) / 1000, 6) : this.num(t.Disc_Qty)) : '', dTon: tk, Disc_Amount: this.num(t.Disc_Amount) || '' }; }),
           T: this.newTransport(inv, this.txWh(inv), inv.Type === 'شراء'), part: false, ackSig: '', prevParty: '', savedMsg: '',
           more: !!(inv.Truck_No || inv.Driver || inv.Notes || this.photoIds(inv.Photos).length)
@@ -94,7 +95,7 @@ window.KhordaParts.push(() => ({
         const l = this.newLine();
         l.Material_ID = r.id; l.Pack_Name = r.pack;
         this.onLineMaterial(l);
-        l.Qty = r.qty;
+        l.Qty = r.qty; // البيكر بنفس وحدة السطر (طن للأصناف بالكيلو)
         this.invForm.lines.push(l);
       });
       if (!this.invForm.lines.length) this.invForm.lines.push(this.newLine());
@@ -109,8 +110,11 @@ window.KhordaParts.push(() => ({
     onInvWarehouseChange() { if (!/^(ADV|PRT):/.test(this.invForm.Source)) this.invForm.Source = 'CB:' + this.whCashbox(this.invForm.Warehouse_ID); },
     lineMat(l) { return this.materialById(l.Material_ID); },
     lineFactor(l) { const p = this.packOf(this.lineMat(l), l.Pack_Name); return p ? this.num(p.Factor) : 1; },
-    lineUnitName(l) { return l.Pack_Name || (this.lineMat(l) ? this.lineMat(l).Unit : 'وحدة'); },
-    lineUnits(l) { return l.useScale && !l.Pack_Name ? Math.round((this.num(l.Gross) - this.num(l.Tare)) * 1000) / 1000 : this.num(l.Qty); },
+    /* السطر بالطن (الكمية والوزن والسعر) للأصناف اللي بالكيلو — الكميات بتتبعت بالكيلو */
+    lineQK(l) { return l.ton && this.lineTonOk(l) ? 1000 : 1; },
+    lineUnitName(l) { return l.Pack_Name || (this.lineQK(l) === 1000 ? 'طن' : (this.lineMat(l) ? this.lineMat(l).Unit : 'وحدة')); },
+    lineTyped(l) { return l.useScale && !l.Pack_Name ? Math.round((this.num(l.Gross) - this.num(l.Tare)) * 1e6) / 1e6 : this.num(l.Qty); },
+    lineUnits(l) { return Math.round(this.lineTyped(l) * this.lineQK(l) * 1000) / 1000; },
     lineBase(l) { return Math.round(this.lineUnits(l) * this.lineFactor(l) * 1000) / 1000; },
     /* الخصم: وزن بوحدة الصنف (للأصناف بالكيلو تقدر تكتبه طن) + مبلغ ثابت على السطر */
     lineDiscBase(l) { if (!l.dOn) return 0; return Math.round(this.num(l.Disc_Qty) * (l.dTon && this.isKgMat(this.lineMat(l)) ? 1000 : 1) * 1000) / 1000; },
@@ -147,7 +151,7 @@ window.KhordaParts.push(() => ({
         let avail = this.stockIn(id, f.Warehouse_ID);
         if (old && old.Type === 'بيع' && this.txWh(old) === f.Warehouse_ID) old.lines.filter(l => l.Material_ID === id).forEach(l => { avail += this.num(l.Qty); });
         const m = this.materialById(id);
-        return need[id] > avail + 0.0001 ? 'الكمية المطلوبة من ' + m.Name + ' (' + this.fmt(need[id]) + ') أكبر من المتاح (' + this.fmt(avail) + ' ' + m.Unit + ')' : '';
+        return need[id] > avail + 0.0001 ? 'الكمية المطلوبة من ' + m.Name + ' (' + this.fmt(need[id]) + ') أكبر من المتاح (' + this.qtyT(avail, m.Unit) + ')' : '';
       }).filter(Boolean);
     },
     async saveInvoice(next) {
@@ -184,7 +188,8 @@ window.KhordaParts.push(() => ({
         Date: f.ID ? this.editDate(f.orig, f.Date) : this.dateParam(f.Date), ...this.parseSource(f.Source), Transport: this.trPayload(f.T, this.invQty, f.Type === 'شراء'),
         lines: f.lines.map(l => {
           const scale = l.useScale && !l.Pack_Name;
-          return { Material_ID: l.Material_ID, Gross: scale ? l.Gross : '', Tare: scale ? l.Tare : '', Qty: l.Pack_Name ? '' : this.lineUnits(l),
+          const qk = this.lineQK(l);
+          return { Material_ID: l.Material_ID, Gross: scale ? this.rnd(this.num(l.Gross) * qk, 3) : '', Tare: scale ? this.rnd(this.num(l.Tare) * qk, 3) : '', Qty: l.Pack_Name ? '' : this.lineUnits(l),
             Pack_Name: l.Pack_Name, Pack_Factor: l.Pack_Name ? this.lineFactor(l) : '', Pack_Qty: l.Pack_Name ? this.lineUnits(l) : '', Unit_Price: this.rnd(this.lineUnitPrice(l), 6),
             Disc_Qty: l.dOn ? this.lineDiscBase(l) : '', Disc_Amount: l.dOn ? this.round(this.num(l.Disc_Amount)) : '' };
         })
@@ -264,7 +269,7 @@ window.KhordaParts.push(() => ({
     /* نص خصم سطر الفاتورة (لو فيه) */
     discText(t) {
       const q = this.num(t.Disc_Qty), a = this.num(t.Disc_Amount);
-      return [q ? 'خصم وزن ' + this.fmt(q) + ' ' + this.unitOf(t.Material_ID) : '', a ? 'خصم ' + this.fmt(a) + ' ج' : ''].filter(Boolean).join(' + ');
+      return [q ? 'خصم وزن ' + this.qtyT(q, this.unitOf(t.Material_ID)) : '', a ? 'خصم ' + this.fmt(a) + ' ج' : ''].filter(Boolean).join(' + ');
     },
     waInvoice(inv) {
       const lines = inv.lines.map(l => '• ' + l.Material_Name + ': ' + this.txQtyText(l) + ' × ' + this.fmt(l.Unit_Price) + (this.discText(l) ? ' (' + this.discText(l) + ')' : '') + ' = ' + this.fmt(l.Total));
@@ -286,23 +291,32 @@ window.KhordaParts.push(() => ({
     /* ---------- نقل / هالك / جرد ---------- */
     openMoveModal(type, mat, rec) {
       if (rec) {
-        const f = rec.Pack_Name ? this.num(rec.Pack_Factor) || 1 : 1;
-        this.moveForm = {
+        const tk = !rec.Pack_Name && !!this.priceTon && this.isKgMat(this.materialById(rec.Material_ID));
+        const f = rec.Pack_Name ? this.num(rec.Pack_Factor) || 1 : (tk ? 1000 : 1);
+        this.moveForm = { ton: tk,
           ID: rec.ID, orig: rec.Date, Type: rec.Type, Material_ID: rec.Material_ID, From_Warehouse: rec.From_Warehouse, To_Warehouse: rec.To_Warehouse || '',
           Pack_Name: rec.Type === 'جرد' ? '' : (rec.Pack_Name || ''),
           Qty_Sent: rec.Type === 'نقل' ? this.num(rec.Qty_Sent) / f : '', Qty_Received: rec.Type === 'نقل' || rec.Type === 'إضافة' ? this.num(rec.Qty_Received) / f : '',
-          Waste_Qty: rec.Type === 'هالك' ? this.num(rec.Waste_Qty) / f : '', Actual_Qty: rec.Type === 'جرد' ? rec.Qty_Received : '',
+          Waste_Qty: rec.Type === 'هالك' ? this.num(rec.Waste_Qty) / f : '', Actual_Qty: rec.Type === 'جرد' ? this.num(rec.Qty_Received) / (tk ? 1000 : 1) : '',
           Date: this.dateKey(rec.Date), Notes: rec.Notes, T: this.newTransport(rec, rec.From_Warehouse)
         };
       } else {
         const from = this.myWarehouses.some(w => w.ID === (this.stockWh || this.workWh)) ? (this.stockWh || this.workWh) : (this.myWarehouses[0] || {}).ID;
-        this.moveForm = { ID: '', Type: type, Material_ID: mat ? mat.ID : '', From_Warehouse: from, To_Warehouse: '', Pack_Name: '', Qty_Sent: '', Qty_Received: '', Waste_Qty: '', Actual_Qty: '', Date: this.entryDate, Notes: '', T: this.newTransport(null, from) };
+        this.moveForm = { ton: !!this.priceTon, ID: '', Type: type, Material_ID: mat ? mat.ID : '', From_Warehouse: from, To_Warehouse: '', Pack_Name: '', Qty_Sent: '', Qty_Received: '', Waste_Qty: '', Actual_Qty: '', Date: this.entryDate, Notes: '', T: this.newTransport(null, from) };
       }
       this.moveModal.show = true;
     },
     get moveMat() { return this.materialById(this.moveForm.Material_ID); },
-    get moveFactor() { const p = this.packOf(this.moveMat, this.moveForm.Pack_Name); return p ? this.num(p.Factor) : 1; },
-    get moveUnitName() { return this.moveForm.Pack_Name || (this.moveMat ? this.moveMat.Unit : ''); },
+    /* الحركات بالطن للأصناف اللي بالكيلو (moveTK = 1000) — بتتبعت بالكيلو */
+    get moveTK() { return !this.moveForm.Pack_Name && this.moveForm.ton && this.isKgMat(this.moveMat) ? 1000 : 1; },
+    get moveFactor() { const p = this.packOf(this.moveMat, this.moveForm.Pack_Name); return p ? this.num(p.Factor) : this.moveTK; },
+    get moveUnitName() { return this.moveForm.Pack_Name || (this.moveTK === 1000 ? 'طن' : (this.moveMat ? this.moveMat.Unit : '')); },
+    setMoveTon(on) {
+      const f = this.moveForm; if (!!f.ton === on) return;
+      const k = this.isKgMat(this.moveMat) && !f.Pack_Name ? (on ? 1 / 1000 : 1000) : 1;
+      ['Qty_Sent', 'Qty_Received', 'Waste_Qty', 'Actual_Qty'].forEach(x => { if (f[x] !== '' && f[x] != null) f[x] = this.rnd(this.num(f[x]) * k, 6); });
+      f.ton = on; this.priceTon = on; this.saveWorkCtx();
+    },
     /* إضافات من غير توريد من آخر جرد للصنف في المخزن ده (بتتخصم من الهالك) */
     get moveAdds() {
       const f = this.moveForm, mv = (this.data.StockMoves || []).filter(m => String(m.Material_ID) === String(f.Material_ID) && String(m.From_Warehouse) === String(f.From_Warehouse) && m.ID !== f.ID);
@@ -325,8 +339,9 @@ window.KhordaParts.push(() => ({
       if (f.Type === 'جرد' && f.Actual_Qty === '') return this.notify('أدخل الرصيد الفعلي', 'error');
       const trErr = f.Type === 'نقل' ? this.trCheck(f.T, this.moveQty) : '';
       if (trErr) return this.notify(trErr, 'error');
-      const payload = { ...f, Pack_Factor: f.Pack_Name ? this.moveFactor : '', Date: f.ID ? this.editDate(f.orig, f.Date) : this.dateParam(f.Date), Transport: f.Type === 'نقل' ? this.trPayload(f.T, this.moveQty, false) : null };
-      delete payload.orig; delete payload.T;
+      const tk = this.moveTK, kv = v => v === '' || v == null ? v : this.rnd(this.num(v) * tk, 3);
+      const payload = { ...f, Qty_Sent: kv(f.Qty_Sent), Qty_Received: kv(f.Qty_Received), Waste_Qty: kv(f.Waste_Qty), Actual_Qty: kv(f.Actual_Qty), Pack_Factor: f.Pack_Name ? this.moveFactor : '', Date: f.ID ? this.editDate(f.orig, f.Date) : this.dateParam(f.Date), Transport: f.Type === 'نقل' ? this.trPayload(f.T, this.moveQty, false) : null };
+      delete payload.orig; delete payload.T; delete payload.ton;
       if (await this.run('saveStockMove', payload, f.ID ? 'تم حفظ التعديل' : 'تم الحفظ', { queue: true, label: f.Type + ' ' + this.unitOf(f.Material_ID) + ' ' + ((this.materialById(f.Material_ID) || {}).Name || '') })) { this.keepDate(f); this.moveModal.show = false; }
     },
 

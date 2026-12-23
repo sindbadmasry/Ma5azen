@@ -15,7 +15,7 @@ window.KhordaParts.push(() => ({
       const lender = this.partnerKind(r.Partner_ID) === 'مُقرض';
       if (r.Type === 'إيداع') return (lender ? 'استلام قرض في ' : 'إيداع في ') + this.cbName(r.Cashbox_ID || this.generalCb);
       if (r.Type === 'سحب') return (lender ? 'سداد قرض من ' : 'سحب نقدي من ') + this.cbName(r.Cashbox_ID || this.generalCb);
-      if (r.Type === 'بضاعة') return 'سحب بضاعة: ' + r.Material_Name + ' ' + this.fmt(r.Qty) + ' ' + this.unitOf(r.Material_ID) + ' من ' + this.whName(r.Warehouse_ID);
+      if (r.Type === 'بضاعة') return 'سحب بضاعة: ' + r.Material_Name + ' ' + this.qtyT(r.Qty, this.unitOf(r.Material_ID)) + ' من ' + this.whName(r.Warehouse_ID);
       return 'نصيبه من ' + (this.num(r.Amount) >= 0 ? 'الأرباح' : 'الخسائر') + ' (' + this.dateKey(r.Period_From) + ' إلى ' + this.dateKey(r.Period_To) + ')';
     },
     /* كشف الشريك / المُقرض: a = له ، b = عليه */
@@ -64,7 +64,7 @@ window.KhordaParts.push(() => ({
     },
     openPtxModal(p, type, rec) {
       if (rec) {
-        this.ptxForm = { ID: rec.ID, orig: rec.Date, Partner_ID: rec.Partner_ID, Type: rec.Type, Amount: rec.Amount, Cashbox_ID: rec.Cashbox_ID || this.generalCb, Material_ID: rec.Material_ID || '', Qty: rec.Qty || '', Warehouse_ID: rec.Warehouse_ID || this.workWh, Date: this.dateKey(rec.Date), Notes: rec.Notes || '' };
+        this.ptxForm = { ID: rec.ID, orig: rec.Date, Partner_ID: rec.Partner_ID, Type: rec.Type, Amount: rec.Amount, Cashbox_ID: rec.Cashbox_ID || this.generalCb, Material_ID: rec.Material_ID || '', Qty: rec.Qty ? this.num(rec.Qty) / (this.isKgMat(this.materialById(rec.Material_ID)) ? 1000 : 1) : '', Warehouse_ID: rec.Warehouse_ID || this.workWh, Date: this.dateKey(rec.Date), Notes: rec.Notes || '' };
       } else {
         this.ptxForm = { ID: '', pick: !p, Partner_ID: p ? p.ID : '', Type: type, Amount: '', Cashbox_ID: this.generalCb, Material_ID: '', Qty: '', Warehouse_ID: this.workWh, Date: this.entryDate, Notes: '' };
       }
@@ -72,6 +72,8 @@ window.KhordaParts.push(() => ({
     },
     get ptxLender() { return this.partnerKind(this.ptxForm.Partner_ID) === 'مُقرض'; },
     ptxTypeName(t, lender) { return lender ? { 'إيداع': 'استلام قرض', 'سحب': 'سداد قرض' }[t] : { 'إيداع': 'إيداع نقدية', 'سحب': 'سحب نقدية', 'بضاعة': 'سحب بضاعة' }[t]; },
+    /* البضاعة بالطن للأصناف اللي بالكيلو */
+    get ptxK() { return this.isKgMat(this.materialById(this.ptxForm.Material_ID)) ? 1000 : 1; },
     get ptxAvailable() {
       const f = this.ptxForm;
       let a = this.stockIn(f.Material_ID, f.Warehouse_ID);
@@ -85,10 +87,10 @@ window.KhordaParts.push(() => ({
       if (f.Type === 'بضاعة') {
         if (!f.Material_ID) return this.notify('اختر الصنف', 'error');
         if (this.num(f.Qty) <= 0) return this.notify('أدخل الكمية', 'error');
-        if (this.num(f.Qty) > this.ptxAvailable + 0.0001) return this.notify('المتاح ' + this.fmt(this.ptxAvailable) + ' ' + this.unitOf(f.Material_ID) + ' فقط', 'error');
+        if (this.num(f.Qty) * this.ptxK > this.ptxAvailable + 0.0001) return this.notify('المتاح ' + this.qtyT(this.ptxAvailable, this.unitOf(f.Material_ID)) + ' فقط', 'error');
         if (f.Amount === '' || this.num(f.Amount) < 0) return this.notify('أدخل قيمة البضاعة', 'error');
       } else if (this.num(f.Amount) <= 0) return this.notify('أدخل المبلغ', 'error');
-      const payload = { ...f, Date: f.ID ? this.editDate(f.orig, f.Date) : this.dateParam(f.Date) };
+      const payload = { ...f, Qty: f.Type === 'بضاعة' ? this.rnd(this.num(f.Qty) * this.ptxK, 3) : f.Qty, Date: f.ID ? this.editDate(f.orig, f.Date) : this.dateParam(f.Date) };
       delete payload.orig;
       if (await this.run('savePartnerTx', payload, f.ID ? 'تم حفظ التعديل' : 'تم الحفظ')) { this.keepDate(f); this.ptxModal.show = false; }
     },

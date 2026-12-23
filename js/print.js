@@ -198,9 +198,9 @@ window.KhordaParts.push(() => ({
       const rest = inv.Total - inv.Paid;
       const hasScale = inv.lines.some(l => l.Gross), hasDisc = inv.lines.some(l => this.discText(l));
       const rows = inv.lines.map((l, i) => {
-        const unit = l.Pack_Name || this.unitOf(l.Material_ID);
-        const qty = l.Pack_Name ? `${this.fmt(l.Pack_Qty)} ${e(l.Pack_Name)}<br><small>(${this.fmt(l.Qty)} ${e(this.unitOf(l.Material_ID))})</small>` : `${this.fmt(l.Qty)} ${e(unit)}`;
-        return `<tr><td>${i + 1}</td><td>${e(l.Material_Name)}</td>${hasScale ? `<td>${l.Gross ? this.fmt(l.Gross) : ''}</td><td>${l.Gross ? this.fmt(l.Tare) : ''}</td>` : ''}<td>${qty}</td><td>${this.fmt(l.Unit_Price)} / ${e(unit)}</td>${hasDisc ? `<td>${e(this.discText(l))}</td>` : ''}<td>${this.fmt(l.Total)}</td></tr>`;
+        const bu = this.unitOf(l.Material_ID), unit = l.Pack_Name || this.unitT(bu), tk = !l.Pack_Name && this.kgU(bu);
+        const qty = l.Pack_Name ? `${this.fmt(l.Pack_Qty)} ${e(l.Pack_Name)}<br><small>(${e(this.qtyT(l.Qty, bu))})</small>` : e(this.qtyT(l.Qty, bu));
+        return `<tr><td>${i + 1}</td><td>${e(l.Material_Name)}</td>${hasScale ? `<td>${l.Gross ? this.fmt(this.numT(l.Gross, bu)) : ''}</td><td>${l.Gross ? this.fmt(this.numT(l.Tare, bu)) : ''}</td>` : ''}<td>${qty}</td><td>${this.fmt(tk ? this.rnd(this.num(l.Unit_Price) * 1000, 2) : l.Unit_Price)} / ${e(unit)}</td>${hasDisc ? `<td>${e(this.discText(l))}</td>` : ''}<td>${this.fmt(l.Total)}</td></tr>`;
       }).join('');
       const body = `${this.printHeader()}<h3>فاتورة ${e(inv.Type)}</h3>
         <p class="muted">رقم: ${e(inv.ID)} — التاريخ: ${e(this.fmtDate(inv.Date, true))} — ${e(this.whName(this.txWh(inv)))}</p>
@@ -214,13 +214,14 @@ window.KhordaParts.push(() => ({
     /* تذكرة ميزان: قائم / فارغ / صافي لكل صنف + بيانات العربية */
     printTicket(inv) {
       const e = s => this.escape(s);
-      const rows = inv.lines.map(l => `<tr><td>${e(l.Material_Name)}</td><td>${l.Gross ? this.fmt(l.Gross) : '—'}</td><td>${l.Gross ? this.fmt(l.Tare) : '—'}</td><td><b>${this.fmt(l.Qty)}</b> ${e(this.unitOf(l.Material_ID))}</td></tr>`).join('');
-      const net = inv.lines.reduce((s, l) => s + this.num(l.Qty), 0);
+      const rows = inv.lines.map(l => { const u = this.unitOf(l.Material_ID); return `<tr><td>${e(l.Material_Name)}</td><td>${l.Gross ? this.fmt(this.numT(l.Gross, u)) : '—'}</td><td>${l.Gross ? this.fmt(this.numT(l.Tare, u)) : '—'}</td><td><b>${e(this.qtyT(l.Qty, u))}</b></td></tr>`; }).join('');
+      const allKg = inv.lines.every(l => this.kgU(this.unitOf(l.Material_ID)));
+      const net = allKg ? this.qtyT(inv.lines.reduce((s, l) => s + this.num(l.Qty), 0), 'كجم') : this.fmt(inv.lines.reduce((s, l) => s + this.num(l.Qty), 0));
       const body = `<div style="max-width:420px;margin:auto;border:2px dashed #333;padding:12px">${this.printHeader()}<h3>تذكرة ميزان</h3>
         <p class="muted">رقم: ${e(inv.ID)} — ${e(this.fmtDate(inv.Date, true))}</p>
         <p><b>${inv.Type === 'شراء' ? 'المورد' : 'العميل'}:</b> ${e(inv.Party)}</p>
         <p><b>رقم العربية:</b> ${e(inv.Truck_No || '..........')} &nbsp; <b>السواق:</b> ${e(inv.Driver || '..........')}</p>
-        <table><tr><th>الصنف</th><th>القائم</th><th>الفارغ</th><th>الصافي</th></tr>${rows}<tr><th colspan="3">إجمالي الصافي</th><th>${this.fmt(net)}</th></tr></table>
+        <table><tr><th>الصنف</th><th>القائم</th><th>الفارغ</th><th>الصافي</th></tr>${rows}<tr><th colspan="3">إجمالي الصافي</th><th>${e(net)}</th></tr></table>
         <div class="sign"><span>الوزّان: ..........</span><span>السواق: ..........</span></div></div>`;
       this.printHtml('تذكرة ميزان ' + inv.ID, body);
     },
@@ -228,7 +229,7 @@ window.KhordaParts.push(() => ({
       const e = s => this.escape(s);
       let rows;
       if (m.Type === 'نقل') rows = `<tr><th>من</th><th>إلى</th><th>مرسل</th><th>مستلم</th><th>هالك</th></tr><tr><td>${e(this.whName(m.From_Warehouse))}</td><td>${e(this.whName(m.To_Warehouse))}</td><td>${e(this.moveQtyText(m, m.Qty_Sent))}</td><td>${e(this.moveQtyText(m, m.Qty_Received))}</td><td>${e(this.moveQtyText(m, m.Waste_Qty))}</td></tr>`;
-      else if (m.Type === 'جرد') rows = `<tr><th>المخزن</th><th>دفتري</th><th>فعلي</th><th>الفرق</th></tr><tr><td>${e(this.whName(m.From_Warehouse))}</td><td>${this.fmt(m.Qty_Sent)}</td><td>${this.fmt(m.Qty_Received)}</td><td>${this.fmt(-this.num(m.Waste_Qty))} ${e(this.unitOf(m.Material_ID))}</td></tr>`;
+      else if (m.Type === 'جرد') rows = `<tr><th>المخزن</th><th>دفتري</th><th>فعلي</th><th>الفرق</th></tr><tr><td>${e(this.whName(m.From_Warehouse))}</td><td>${e(this.qtyT(m.Qty_Sent, this.unitOf(m.Material_ID)))}</td><td>${e(this.qtyT(m.Qty_Received, this.unitOf(m.Material_ID)))}</td><td>${e(this.qtyT(-this.num(m.Waste_Qty), this.unitOf(m.Material_ID)))}</td></tr>`;
       else if (m.Type === 'إضافة') rows = `<tr><th>المخزن</th><th>الكمية المضافة</th></tr><tr><td>${e(this.whName(m.From_Warehouse))}</td><td>${e(this.moveQtyText(m, m.Qty_Received))}</td></tr>`;
       else rows = `<tr><th>المخزن</th><th>كمية الهالك</th></tr><tr><td>${e(this.whName(m.From_Warehouse))}</td><td>${e(this.moveQtyText(m, m.Waste_Qty))}</td></tr>`;
       const title = m.Type === 'نقل' ? 'إذن نقل بين المخازن' : m.Type === 'هالك' ? 'محضر هالك' : m.Type === 'إضافة' ? 'محضر إضافة مخزون' : 'محضر جرد';

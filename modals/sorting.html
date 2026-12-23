@@ -45,7 +45,7 @@
       </div>
       <div x-show="isAdmin && exValue > 0" class="p-3 sum-box rounded-2xl text-sm font-black space-y-1">
         <div class="flex justify-between"><span>قيمة المستخلص (بسعر القائمة)</span><span class="tabular-nums" x-text="fmt(exValue)"></span></div>
-        <p x-show="exForm.Source_ID" class="text-[11px] opacity-70" x-text="'من آخر تصفية: ' + fmt(pendingOf(exForm.Source_ID).value) + ' — لسه ما اتصفاش: ' + fmt(stockIn(exForm.Source_ID, exForm.Warehouse_ID)) + ' ' + unitOf(exForm.Source_ID) + ' بتكلفة ' + fmt(stockIn(exForm.Source_ID, exForm.Warehouse_ID) * matAvg(exForm.Source_ID))"></p>
+        <p x-show="exForm.Source_ID" class="text-[11px] opacity-70" x-text="'من آخر تصفية: ' + fmt(pendingOf(exForm.Source_ID).value) + ' — لسه ما اتصفاش: ' + qtyT(stockIn(exForm.Source_ID, exForm.Warehouse_ID), unitOf(exForm.Source_ID)) + ' بتكلفة ' + fmt(stockIn(exForm.Source_ID, exForm.Warehouse_ID) * matAvg(exForm.Source_ID))"></p>
       </div>
       <p x-show="!isAdmin" class="text-[10px] font-bold text-slate-400">القيمة بتتحسب تلقائياً من قائمة أسعار الاستخلاص.</p>
       <button @click="saveExtract()" class="w-full py-4 bg-teal-600 text-white rounded-2xl font-black text-lg" x-text="exForm.ID ? 'حفظ التعديل' : 'حفظ الاستخلاص'"></button>
@@ -74,13 +74,13 @@
         <div><label class="lbl" x-text="'الكمية اللي اتفرزت (' + stPreview.unit + ')'"></label><input type="number" step="any" x-model="stForm.Qty" class="inp"></div>
         <div><label class="lbl">التاريخ</label><input type="date" x-model="stForm.Date" :class="dateCls(stForm.Date)" class="inp"><small x-show="stForm.Date && stForm.Date !== today()" class="date-note" x-text="relDay(stForm.Date) + ' — ' + dayLabel(stForm.Date)"></small></div>
       </div>
-      <p class="text-[11px] font-black text-slate-500" x-text="'لسه ما اتصفاش: ' + fmt(stPreview.avail) + ' ' + stPreview.unit"></p>
+      <p class="text-[11px] font-black text-slate-500" x-text="'لسه ما اتصفاش: ' + qtyT(stPreview.avail, stPreview.unit)"></p>
       <div><label class="lbl">ملاحظات</label><input type="text" x-model="stForm.Notes" class="inp"></div>
       <div x-show="stPreview.qty > 0" class="p-4 sum-box rounded-2xl text-sm font-black space-y-1">
         <div class="flex justify-between"><span>تكلفة الكمية</span><span class="tabular-nums" x-text="fmt(stPreview.cost)"></span></div>
-        <div class="flex justify-between"><span x-text="'المستخلص (' + stPreview.out.count + ' سطر)'"></span><span class="tabular-nums" x-text="fmt(stPreview.out.qty) + ' ' + stPreview.unit + ' = ' + fmt(stPreview.out.value)"></span></div>
+        <div class="flex justify-between"><span x-text="'المستخلص (' + stPreview.out.count + ' سطر)'"></span><span class="tabular-nums" x-text="qtyT(stPreview.out.qty, stPreview.unit) + ' = ' + fmt(stPreview.out.value)"></span></div>
         <div class="flex justify-between"><span>نسبة الاستخراج</span><span class="tabular-nums" x-text="stPreview.pct + '%'"></span></div>
-        <div class="flex justify-between"><span>الهالك</span><span class="tabular-nums" x-text="fmt(stPreview.waste) + ' ' + stPreview.unit + ' (' + stPreview.wastePct + '%)'"></span></div>
+        <div class="flex justify-between"><span>الهالك</span><span class="tabular-nums" x-text="qtyT(stPreview.waste, stPreview.unit) + ' (' + stPreview.wastePct + '%)'"></span></div>
         <div x-show="stPreview.out.gain" class="flex justify-between text-[11px] opacity-70"><span>مكسب اتسجل قبل كده</span><span class="tabular-nums" x-text="fmt(stPreview.out.gain)"></span></div>
         <div class="flex justify-between border-t border-slate-300 pt-1"><span x-text="stPreview.gain >= 0 ? 'مكسب التصفية' : 'خسارة التصفية'"></span>
           <span class="tabular-nums" :class="stPreview.gain >= 0 ? 'text-emerald-600' : 'text-rose-600'" x-text="fmt(Math.abs(stPreview.gain))"></span></div>
@@ -109,18 +109,18 @@
     <template x-if="srep.id">
       <div class="space-y-3 text-sm">
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          <div class="p-3 bg-slate-50 rounded-2xl"><p class="text-[10px] font-black text-slate-400">مشتريات</p><p class="font-black tabular-nums" x-text="fmt(sortReport.buyQty) + ' ' + sortReport.unit"></p><p class="text-[11px] font-bold text-slate-500 tabular-nums" x-text="fmt(sortReport.buyValue) + ' ج'"></p></div>
+          <div class="p-3 bg-slate-50 rounded-2xl"><p class="text-[10px] font-black text-slate-400">مشتريات</p><p class="font-black tabular-nums" x-text="qtyT(sortReport.buyQty, sortReport.unit)"></p><p class="text-[11px] font-bold text-slate-500 tabular-nums" x-text="fmt(sortReport.buyValue) + ' ج'"></p></div>
           <div class="p-3 bg-slate-50 rounded-2xl"><p class="text-[10px] font-black text-slate-400">المستخلص</p><p class="font-black tabular-nums" x-text="fmt(sortReport.exValue) + ' ج'"></p><p class="text-[11px] font-bold text-slate-500" x-text="sortReport.exCount + ' عملية'"></p></div>
           <div class="p-3 bg-teal-50 rounded-2xl"><p class="text-[10px] font-black text-teal-700">نسبة الاستخراج</p><p class="font-black tabular-nums" x-text="sortReport.stQty ? sortReport.pct + '%' : '—'"></p><p class="text-[11px] font-bold text-slate-500" x-text="sortReport.stQty ? 'هالك ' + sortReport.wastePct + '%' : 'بعد أول تصفية'"></p></div>
           <div class="p-3 rounded-2xl" :class="sortReport.gain >= 0 ? 'bg-emerald-50' : 'bg-rose-50'"><p class="text-[10px] font-black text-slate-500" x-text="sortReport.gain >= 0 ? 'مكسب الفرز' : 'خسارة الفرز'"></p><p class="font-black tabular-nums" :class="sortReport.gain >= 0 ? 'text-emerald-700' : 'text-rose-600'" x-text="fmt(Math.abs(sortReport.gain))"></p><p class="text-[11px] font-bold text-slate-500" x-text="'مبكر ' + fmt(sortReport.earlyGain) + ' + تصفيات ' + fmt(sortReport.stGain)"></p></div>
         </div>
-        <div x-show="sortReport.sellQty" class="text-[11px] font-bold text-slate-500" x-text="'بيع خلطة زي ما هي: ' + fmt(sortReport.sellQty) + ' ' + sortReport.unit + ' بـ ' + fmt(sortReport.sellValue) + ' ج'"></div>
+        <div x-show="sortReport.sellQty" class="text-[11px] font-bold text-slate-500" x-text="'بيع خلطة زي ما هي: ' + qtyT(sortReport.sellQty, sortReport.unit) + ' بـ ' + fmt(sortReport.sellValue) + ' ج'"></div>
 
         <p class="font-black text-slate-600">الأصناف المستخلصة</p>
         <table class="w-full text-xs">
           <thead class="bg-slate-50 text-slate-500"><tr><th class="p-2 text-right">الصنف</th><th class="p-2">الكمية</th><th class="p-2">القيمة</th></tr></thead>
           <tbody>
-            <template x-for="o in sortReport.outputs" :key="o.id"><tr class="border-t font-bold"><td class="p-2" x-text="o.name"></td><td class="p-2 text-center tabular-nums" x-text="fmt(o.qty) + ' ' + o.unit"></td><td class="p-2 text-center tabular-nums" x-text="fmt(o.value)"></td></tr></template>
+            <template x-for="o in sortReport.outputs" :key="o.id"><tr class="border-t font-bold"><td class="p-2" x-text="o.name"></td><td class="p-2 text-center tabular-nums" x-text="qtyT(o.qty, o.unit)"></td><td class="p-2 text-center tabular-nums" x-text="fmt(o.value)"></td></tr></template>
             <tr x-show="!sortReport.outputs.length"><td colspan="3" class="p-3 text-center text-slate-400 font-bold">مفيش استخلاص في الفترة دي</td></tr>
           </tbody>
         </table>
@@ -152,8 +152,8 @@
         </div>
 
         <div class="p-3 bg-amber-50 rounded-2xl text-xs font-black text-amber-900 space-y-1">
-          <div class="flex justify-between"><span>لسه ما اتصفاش (دلوقتي)</span><span class="tabular-nums" x-text="fmt(sortReport.remQty) + ' ' + sortReport.unit + ' = ' + fmt(sortReport.remValue)"></span></div>
-          <div class="flex justify-between"><span>مستخلص من آخر تصفية</span><span class="tabular-nums" x-text="fmt(sortReport.pending.qty) + ' ' + sortReport.unit + ' = ' + fmt(sortReport.pending.value)"></span></div>
+          <div class="flex justify-between"><span>لسه ما اتصفاش (دلوقتي)</span><span class="tabular-nums" x-text="qtyT(sortReport.remQty, sortReport.unit) + ' = ' + fmt(sortReport.remValue)"></span></div>
+          <div class="flex justify-between"><span>مستخلص من آخر تصفية</span><span class="tabular-nums" x-text="qtyT(sortReport.pending.qty, sortReport.unit) + ' = ' + fmt(sortReport.pending.value)"></span></div>
           <div class="flex justify-between"><span>لسه ما رجعش</span><span class="tabular-nums" x-text="fmt(Math.max(sortReport.remValue - sortReport.pending.value + sortReport.pending.gain, 0))"></span></div>
         </div>
       </div>
@@ -172,7 +172,7 @@
       <div class="grid grid-cols-2 gap-2">
         <div><label class="lbl" x-text="sortF.into ? 'جاي منين (المصدر)' : 'بنفرز إيه'"></label>
           <select x-model="sortF.Source_ID" @change="sortPickSource()" class="inp srt-src"><option value="" x-text="sortF.into ? '— لازم تختار المصدر —' : '— اختار الصنف —'"></option>
-            <template x-for="m in sortSrcMats" :key="m.ID"><option :value="m.ID" :selected="m.ID === sortF.Source_ID" x-text="m.Name + ' (' + fmt(matQty(m)) + ' ' + m.Unit + ')'"></option></template></select></div>
+            <template x-for="m in sortSrcMats" :key="m.ID"><option :value="m.ID" :selected="m.ID === sortF.Source_ID" x-text="m.Name + ' (' + qtyT(matQty(m), m.Unit) + ')'"></option></template></select></div>
         <div><label class="lbl">المخزن</label>
           <select x-model="sortF.Warehouse_ID" class="inp"><template x-for="w in myWarehouses" :key="w.ID"><option :value="w.ID" :selected="w.ID === sortF.Warehouse_ID" x-text="w.Name + (sortF.Source_ID ? ' (' + fmt(stockIn(sortF.Source_ID, w.ID)) + ')' : '')"></option></template></select></div>
       </div>
@@ -246,12 +246,12 @@
       <template x-for="s in sortRepSum" :key="s.id">
         <div class="srt-sum">
           <div class="flex justify-between"><b x-text="s.name"></b><small x-text="s.n + ' عملية'"></small></div>
-          <p x-text="'اتفرز ' + fmt(s.qty) + ' ' + s.unit + ' بقيمة ' + fmt(s.value) + ' ج'"></p>
+          <p x-text="'اتفرز ' + qtyT(s.qty, s.unit) + ' بقيمة ' + fmt(s.value) + ' ج'"></p>
           <table class="jr-tbl">
             <thead><tr><th class="text-right">الناتج</th><th>الكمية</th><th>النسبة</th><th>متوسط السعر</th><th>القيمة</th></tr></thead>
             <tbody>
-              <template x-for="o in s.outs" :key="o.name"><tr><td x-text="o.name"></td><td class="n" x-text="fmt(o.qty) + ' ' + o.unit"></td><td class="n" x-text="o.pct === null ? '—' : o.pct + '%'"></td><td class="n" x-text="fmt(o.price)"></td><td class="n" x-text="fmt(o.value)"></td></tr></template>
-              <tr x-show="s.waste"><td class="text-rose-700 font-black">هالك</td><td class="n text-rose-700" x-text="fmt(s.waste) + ' ' + s.unit"></td><td class="n text-rose-700" x-text="s.wastePct + '%'"></td><td></td><td class="n text-rose-700" x-text="fmt(s.wasteCost)"></td></tr>
+              <template x-for="o in s.outs" :key="o.name"><tr><td x-text="o.name"></td><td class="n" x-text="qtyT(o.qty, o.unit)"></td><td class="n" x-text="o.pct === null ? '—' : o.pct + '%'"></td><td class="n" x-text="perT(o.price, o.unit)"></td><td class="n" x-text="fmt(o.value)"></td></tr></template>
+              <tr x-show="s.waste"><td class="text-rose-700 font-black">هالك</td><td class="n text-rose-700" x-text="qtyT(s.waste, s.unit)"></td><td class="n text-rose-700" x-text="s.wastePct + '%'"></td><td></td><td class="n text-rose-700" x-text="fmt(s.wasteCost)"></td></tr>
             </tbody>
           </table>
         </div>
@@ -259,9 +259,9 @@
       <p class="text-xs font-black text-slate-500">العمليات</p>
       <template x-for="b in sortRepBatches" :key="b.ID">
         <div class="dsc-row srt-op">
-          <div class="flex justify-between gap-2"><b x-text="b.raw.Material_Name + ' ' + fmt(b.raw.Qty) + ' ' + unitOf(b.raw.Material_ID)"></b><span class="text-[10px] text-slate-400" x-text="fmtDate(b.Date) + ' · ' + whName(b.Warehouse_ID)"></span></div>
-          <template x-for="o in b.outputs" :key="o.ID"><p x-text="'← ' + o.Material_Name + ' ' + fmt(o.Qty) + ' ' + unitOf(o.Material_ID) + ' × ' + fmt(sortBatchPrice(o)) + ' = ' + fmt(o.Value)"></p></template>
-          <p x-show="b.wasteQty" class="text-rose-700" x-text="'هالك ' + fmt(b.wasteQty) + ' ' + unitOf(b.raw.Material_ID)"></p>
+          <div class="flex justify-between gap-2"><b x-text="b.raw.Material_Name + ' ' + qtyT(b.raw.Qty, unitOf(b.raw.Material_ID))"></b><span class="text-[10px] text-slate-400" x-text="fmtDate(b.Date) + ' · ' + whName(b.Warehouse_ID)"></span></div>
+          <template x-for="o in b.outputs" :key="o.ID"><p x-text="'← ' + o.Material_Name + ' ' + qtyT(o.Qty, unitOf(o.Material_ID)) + ' × ' + perT(sortBatchPrice(o), unitOf(o.Material_ID)) + ' = ' + fmt(o.Value)"></p></template>
+          <p x-show="b.wasteQty" class="text-rose-700" x-text="'هالك ' + qtyT(b.wasteQty, unitOf(b.raw.Material_ID))"></p>
           <div x-show="isAdmin" class="flex gap-2 justify-end">
             <button @click="openSort(null, b)" class="mini bg-amber-50 text-amber-700"><i class="fa-solid fa-pen ml-1"></i> تعديل</button>
             <button @click="confirmDelete('deleteSort', b.ID, 'حذف عملية الفرز؟ الكميات والقيمة هترجع للأصل.')" class="mini bg-rose-50 text-rose-600"><i class="fa-solid fa-trash ml-1"></i> حذف</button>

@@ -165,12 +165,12 @@
                         <template x-for="r in setupStockRows" :key="r.id">
                           <div class="su-gr">
                             <span class="nm"><b x-text="r.name"></b><small x-text="r.unit"></small></span>
-                            <span><input type="number" inputmode="decimal" step="any" min="0" x-model="r.qty" class="inp" placeholder="0"><small x-show="r.kg && num(r.qty) >= 1000" x-text="'يعني ' + fmt(rnd(num(r.qty) / 1000, 3)) + ' طن'"></small></span>
-                            <span><input type="number" inputmode="decimal" step="any" min="0" x-model="r.cost" class="inp" :class="setupStockOdd(r) ? 'inp-bad' : ''" :placeholder="r.ref ? fmt(r.ref) : 'سعر'"><small x-text="r.kg ? 'للكيلو' : (r.unit ? 'لكل ' + r.unit : 'للوحدة')"></small></span>
+                            <span><input type="number" inputmode="decimal" step="any" min="0" x-model="r.qty" class="inp" placeholder="0"></span>
+                            <span><input type="number" inputmode="decimal" step="any" min="0" x-model="r.cost" class="inp" :class="setupStockOdd(r) ? 'inp-bad' : ''" :placeholder="r.ref ? fmt(r.ref) : 'سعر'"><small x-text="r.kg ? 'للطن' : (r.unit ? 'لكل ' + r.unit : 'للوحدة')"></small></span>
                             <template x-if="setupStockOdd(r)">
                               <div class="wbox wb-warn su-wide"><i class="fa-solid fa-triangle-exclamation"></i>
-                                <span class="flex-1" x-text="setupStockOdd(r) === 'big' ? 'السعر ده أكبر 50 مرة من تكلفة الصنف (' + fmt(r.ref) + ')' + (r.kg ? ' — ده سعر الطن؟' : '') : 'السعر ده أصغر 50 مرة من تكلفة الصنف (' + fmt(r.ref) + ')'"></span>
-                                <button x-show="setupStockOdd(r) === 'big' && r.kg" class="mini mini-use" @click="r.cost = rnd(num(r.cost) / 1000, 4)">قسّم على 1000</button>
+                                <span class="flex-1" x-text="setupStockOdd(r) === 'big' ? 'السعر ده أكبر 50 مرة من تكلفة الصنف (' + fmt(r.ref) + ')' : 'السعر ده أصغر 50 مرة من تكلفة الصنف (' + fmt(r.ref) + ')' + (r.kg ? ' — ده سعر الكيلو؟' : '')"></span>
+                                <button x-show="setupStockOdd(r) === 'small' && r.kg" class="mini mini-use" @click="r.cost = rnd(num(r.cost) * 1000, 4)">اضرب في 1000 (سعر الطن)</button>
                               </div>
                             </template>
                           </div>
@@ -186,7 +186,7 @@
                         <div class="su-rec">
                           <p class="su-gh2">المتسجّل</p>
                           <template x-for="r in openingStockList" :key="r.ID">
-                            <div class="su-li"><i class="fa-solid fa-cube text-slate-500"></i><span class="flex-1 min-w-0"><b x-text="r.Material_Name + ' ' + fmt(r.Qty) + ' ' + unitOf(r.Material_ID)"></b><small x-text="whName(r.Warehouse_ID) + ' · بسعر ' + fmt(r.Cost) + ' = ' + fmt(round(num(r.Qty) * num(r.Cost))) + ' ج'"></small></span><button class="mini" @click="setupDelStock(r)">شيل</button></div>
+                            <div class="su-li"><i class="fa-solid fa-cube text-slate-500"></i><span class="flex-1 min-w-0"><b x-text="r.Material_Name + ' ' + qtyT(r.Qty, unitOf(r.Material_ID))"></b><small x-text="whName(r.Warehouse_ID) + ' · بسعر ' + fmt(r.Cost) + ' = ' + fmt(round(num(r.Qty) * num(r.Cost))) + ' ج'"></small></span><button class="mini" @click="setupDelStock(r)">شيل</button></div>
                           </template>
                         </div>
                       </template>

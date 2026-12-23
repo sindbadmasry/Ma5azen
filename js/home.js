@@ -34,7 +34,7 @@ window.KhordaParts.push(() => ({
         (this.data.Payments || []).forEach(p => { if (mine(p)) out.push({ k: 'pay' + p.ID, date: p.Date, t: 'سند ' + p.Type + ' · ' + p.Party, s: p.Notes || '', amt: this.num(p.Amount), ref: { type: 'pay', rec: p }, cls: p.Type === 'قبض' ? 'k-g' : 'k-r' }); });
         (this.data.Expenses || []).forEach(e => { if (mine(e) && !e.Ref_ID) out.push({ k: 'exp' + e.ID, date: e.Date, t: 'مصروف · ' + (e.Category || e.Description || ''), s: e.Category ? (e.Description || '') : '', amt: this.num(e.Amount), ref: { type: 'exp', rec: e }, cls: 'k-a' }); });
         (this.data.WorkerTx || []).forEach(w => { if (mine(w)) out.push({ k: 'wtx' + w.ID, date: w.Date, t: w.Type + ' · ' + this.workerName(w.Worker_ID), s: w.Notes || '', amt: this.num(w.Amount), ref: { type: 'wtx', rec: w }, cls: 'k-r' }); });
-        (this.data.StockMoves || []).forEach(m => { if (mine(m)) out.push({ k: 'mv' + m.ID, date: m.Date, t: m.Type + ' · ' + m.Material_Name, s: this.fmt(m.Qty_Sent || m.Waste_Qty || m.Qty_Received) + ' ' + (this.unitOf(m.Material_ID) || ''), amt: null, ref: { type: 'move', rec: m }, cls: 'k-v' }); });
+        (this.data.StockMoves || []).forEach(m => { if (mine(m)) out.push({ k: 'mv' + m.ID, date: m.Date, t: m.Type + ' · ' + m.Material_Name, s: this.qtyT(m.Qty_Sent || m.Waste_Qty || m.Qty_Received, this.unitOf(m.Material_ID)), amt: null, ref: { type: 'move', rec: m }, cls: 'k-v' }); });
         return out.sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 8);
       });
       const q = (this.queue || []).slice(-4).reverse().map((x, i) => ({ k: 'q' + i + x.ref, wait: true, t: x.label || x.action, s: 'على الجهاز — هيتبعت أول ما النت يرجع', date: x.at }));

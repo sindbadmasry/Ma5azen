@@ -133,11 +133,11 @@ window.KhordaParts.push(() => ({
         add(i.Type, i.Total);
       });
       if (f === 'all' || f === 'sort') this.filteredExtracts.forEach(b => {
-        items.push({ d: b.Date, t: '🔵 استخلاص من ' + b.Source_Name + ': ' + b.lines.map(l => l.Material_Name + ' ' + this.fmt(l.Qty) + ' ' + this.unitOf(l.Material_ID)).join('، ') + (money ? ' = ' + this.fmt(b.value) + ' ج' : '') });
+        items.push({ d: b.Date, t: '🔵 استخلاص من ' + b.Source_Name + ': ' + b.lines.map(l => l.Material_Name + ' ' + this.qtyT(l.Qty, this.unitOf(l.Material_ID))).join('، ') + (money ? ' = ' + this.fmt(b.value) + ' ج' : '') });
         if (money) add('استخلاص', b.value);
       });
       if (f === 'all' || f === 'stock') this.filteredMoves.forEach(m => {
-        items.push({ d: m.Date, t: '⚪ ' + m.Type + ' ' + m.Material_Name + ' ' + this.fmt(m.Qty_Sent || m.Waste_Qty) + ' ' + this.unitOf(m.Material_ID) + (m.Type === 'نقل' ? ' من ' + this.whName(m.From_Warehouse) + ' إلى ' + this.whName(m.To_Warehouse) : '') });
+        items.push({ d: m.Date, t: '⚪ ' + m.Type + ' ' + m.Material_Name + ' ' + this.qtyT(m.Qty_Sent || m.Waste_Qty, this.unitOf(m.Material_ID)) + (m.Type === 'نقل' ? ' من ' + this.whName(m.From_Warehouse) + ' إلى ' + this.whName(m.To_Warehouse) : '') });
       });
       if (f === 'pay') this.filteredPayments.forEach(p => {
         items.push({ d: p.Date, t: (p.Type === 'قبض' ? '⬇️ قبض من ' : '⬆️ صرف إلى ') + p.Party + ': ' + this.fmt(p.Amount) + ' ج' });

@@ -175,7 +175,7 @@
         <p class="font-black text-sm mb-3">مجمل الربح حسب الصنف</p>
         <template x-for="r in profitByMaterial" :key="r.name">
           <div class="mb-2">
-            <div class="flex justify-between text-[11px] font-bold"><span x-text="r.name"></span><span class="tabular-nums" x-text="fmt(r.profit) + ' ج (' + fmt(r.qty) + ' ' + r.unit + ')'"></span></div>
+            <div class="flex justify-between text-[11px] font-bold"><span x-text="r.name"></span><span class="tabular-nums" x-text="fmt(r.profit) + ' ج (' + qtyT(r.qty, r.unit) + ')'"></span></div>
             <div class="h-2.5 bg-slate-100 rounded-full mt-1"><div class="h-2.5 rounded-full" :style="'width:' + r.pct + '%;background:' + (r.profit >= 0 ? 'var(--s1)' : '#94a3b8')"></div></div>
           </div>
         </template>

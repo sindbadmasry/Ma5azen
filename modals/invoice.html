@@ -45,7 +45,7 @@
           </div>
           <select x-model="l.Material_ID" @change="l.Pack_Name = ''; onLineMaterial(l)" class="inp inp-lg">
             <option value="">-- اختر الصنف --</option>
-            <template x-for="m in sortedMaterials" :key="m.ID"><option :value="m.ID" :selected="String(m.ID) === String(l.Material_ID)" x-text="(m.Category ? m.Category + ' / ' : '') + m.Name + ' (متاح: ' + fmt(stockIn(m.ID, invForm.Warehouse_ID)) + ' ' + m.Unit + ')'"></option></template>
+            <template x-for="m in sortedMaterials" :key="m.ID"><option :value="m.ID" :selected="String(m.ID) === String(l.Material_ID)" x-text="(m.Category ? m.Category + ' / ' : '') + m.Name + ' (متاح: ' + qtyT(stockIn(m.ID, invForm.Warehouse_ID), m.Unit) + ')'"></option></template>
           </select>
           <p x-show="lineHint(l)" class="hint-row"><span class="flex-1" x-html="lineHint(l)"></span><button type="button" x-show="lineHintUse(l)" @click="useRefPrice(l)" class="mini-use">استخدم</button></p>
           <p x-show="invForm.Type === 'بيع' && l.Material_ID" class="hint-row font-black" :class="lineShort(l) ? 'text-rose-600' : 'text-emerald-700'"><i class="fa-solid" :class="lineShort(l) ? 'fa-triangle-exclamation' : 'fa-circle-check'"></i> <span x-text="lineAvailText(l)"></span></p>
@@ -62,20 +62,20 @@
             </div>
           </div>
           <div x-show="l.useScale && !l.Pack_Name" class="grid grid-cols-2 gap-2">
-            <div><label class="lbl">الوزن القائم</label><input :id="'inv-gross-' + i" type="number" step="any" inputmode="decimal" x-model="l.Gross" class="inp inp-lg"></div>
-            <div><label class="lbl">وزن الفارغ</label><input type="number" step="any" inputmode="decimal" x-model="l.Tare" class="inp inp-lg"></div>
+            <div><label class="lbl" x-text="'الوزن القائم' + (lineQK(l) === 1000 ? ' (طن)' : '')"></label><input :id="'inv-gross-' + i" type="number" step="any" inputmode="decimal" x-model="l.Gross" class="inp inp-lg"></div>
+            <div><label class="lbl" x-text="'وزن الفارغ' + (lineQK(l) === 1000 ? ' (طن)' : '')"></label><input type="number" step="any" inputmode="decimal" x-model="l.Tare" class="inp inp-lg"></div>
           </div>
           <div class="flex items-center gap-2">
-            <input :id="'inv-qty-' + i" type="number" step="any" inputmode="decimal" :value="l.useScale && !l.Pack_Name ? lineUnits(l) : l.Qty" @input="l.Qty = $event.target.value" :readonly="l.useScale && !l.Pack_Name" :class="l.useScale && !l.Pack_Name ? 'bg-slate-50 text-slate-600' : ''" class="inp inp-lg flex-1" :placeholder="l.useScale && !l.Pack_Name ? 'الصافي' : 'الكمية'">
+            <input :id="'inv-qty-' + i" type="number" step="any" inputmode="decimal" :value="l.useScale && !l.Pack_Name ? lineTyped(l) : l.Qty" @input="l.Qty = $event.target.value" :readonly="l.useScale && !l.Pack_Name" :class="l.useScale && !l.Pack_Name ? 'bg-slate-50 text-slate-600' : ''" class="inp inp-lg flex-1" :placeholder="l.useScale && !l.Pack_Name ? 'الصافي' : 'الكمية'">
             <span class="unit-tag" x-text="lineUnitName(l)"></span>
           </div>
-          <p x-show="lineTonOk(l) && lineBase(l) >= 1000" class="hint-row" x-text="'يعني ' + fmt(rnd(lineBase(l) / 1000, 3)) + ' طن'"></p>
+          <p x-show="lineTonOk(l) && !l.ton && lineBase(l) >= 1000" class="hint-row" x-text="'يعني ' + fmt(rnd(lineBase(l) / 1000, 3)) + ' طن'"></p>
 
           <!-- السعر -->
           <span class="lbl m-0">السعر</span>
           <div class="flex items-center gap-2">
             <input type="number" step="any" inputmode="decimal" x-model="l.Unit_Price" :class="lineIssues(l).some(x => x.lvl === 'err') ? 'inp-bad' : ''" class="inp inp-lg flex-1" placeholder="السعر">
-            <div x-show="lineTonOk(l)" class="tseg"><button type="button" @click="setLineTon(l, false)" :class="!l.ton ? 'on' : ''">للكيلو</button><button type="button" @click="setLineTon(l, true)" :class="l.ton ? 'on' : ''">للطن</button></div>
+            <div x-show="lineTonOk(l)" class="tseg"><button type="button" @click="setLineTon(l, false)" :class="!l.ton ? 'on' : ''">بالكيلو</button><button type="button" @click="setLineTon(l, true)" :class="l.ton ? 'on' : ''">بالطن</button></div>
             <span x-show="!lineTonOk(l)" class="unit-tag" x-text="linePriceUnit(l)"></span>
           </div>
           <p x-show="lineTonOk(l) && num(l.Unit_Price) > 0" class="hint-row" x-text="l.ton ? 'يعني ' + fmt(rnd(lineBasePrice(l), 4)) + ' للكيلو' : 'يعني ' + fmt(rnd(lineBasePrice(l) * 1000, 2)) + ' للطن'"></p>
@@ -97,7 +97,7 @@
                 </div></div>
               <div><label class="lbl">خصم مبلغ (ج)</label><input type="number" step="any" min="0" inputmode="decimal" x-model="l.Disc_Amount" class="inp disc-amt" placeholder="0"></div>
             </div>
-            <p x-show="lineDiscBase(l) > 0" class="hint-row font-black disc-net" x-text="(invForm.Type === 'شراء' ? 'يدخل المخزن ويتحاسب على ' : 'يتحاسب على ') + fmt(lineBilledBase(l)) + ' ' + unitOf(l.Material_ID) + (invForm.Type === 'بيع' ? ' — ويطلع من المخزن ' + fmt(lineBase(l)) : '')"></p>
+            <p x-show="lineDiscBase(l) > 0" class="hint-row font-black disc-net" x-text="(invForm.Type === 'شراء' ? 'يدخل المخزن ويتحاسب على ' : 'يتحاسب على ') + qtyT(lineBilledBase(l), unitOf(l.Material_ID)) + (invForm.Type === 'بيع' ? ' — ويطلع من المخزن ' + fmt(lineBase(l)) : '')"></p>
             <p x-show="lineDiscValue(l) > 0" class="hint-row text-rose-700 font-black" x-text="'قيمة الخصم: ' + fmt(lineDiscValue(l)) + ' ج (قبل الخصم ' + fmt(lineGrossTotal(l)) + ')'"></p>
           </div>
           <div class="line-tot"><span>قيمة السطر</span><b :class="lineTotal(l) === 0 && l.Unit_Price !== '' && lineBase(l) > 0 ? 'text-rose-600' : ''" x-text="fmt(lineTotal(l)) + ' ج'"></b></div>
@@ -141,7 +141,7 @@
             <div x-show="invForm.T.Mode === 'fixed'"><label class="lbl">المبلغ</label><input type="number" step="any" inputmode="decimal" x-model="invForm.T.Amount" class="inp bg-white"></div>
             <div x-show="invForm.T.Mode !== 'fixed'"><label class="lbl" x-text="invForm.T.Mode === 'ton' ? 'سعر الطن' : 'سعر الوحدة'"></label><input type="number" step="any" inputmode="decimal" x-model="invForm.T.Rate" class="inp bg-white"></div>
           </div>
-          <p x-show="invForm.T.Mode !== 'fixed'" class="text-[10px] font-black text-sky-700" x-text="'الكمية: ' + fmt(invQty) + (invForm.T.Mode === 'ton' ? ' كجم = ' + fmt(invQty / 1000) + ' طن' : '') + ' ← ' + fmt(trAmount(invForm.T, invQty)) + ' ج'"></p>
+          <p x-show="invForm.T.Mode !== 'fixed'" class="text-[10px] font-black text-sky-700" x-text="'الكمية: ' + (invForm.lines.every(l => !l.Material_ID || isKgMat(lineMat(l))) ? qtyT(invQty, 'كجم') : fmt(invQty)) + ' ← ' + fmt(trAmount(invForm.T, invQty)) + ' ج'"></p>
           <div class="grid grid-cols-2 gap-2">
             <div><label class="lbl">الناقل (اختياري)</label><input type="text" x-model="invForm.T.Party" list="partiesList" placeholder="اسم صاحب العربية" class="inp bg-white"></div>
             <div><label class="lbl">الدفع</label>
@@ -229,11 +229,12 @@
       <div x-show="moveForm.Type !== 'جرد' && moveMat && packs(moveMat).length">
         <label class="lbl">الوحدة</label>
         <select x-model="moveForm.Pack_Name" class="inp">
-          <option value="" x-text="moveMat ? moveMat.Unit : ''"></option>
+          <option value="" x-text="moveMat ? (moveForm.ton ? unitT(moveMat.Unit) : moveMat.Unit) : ''"></option>
           <template x-for="p in packs(moveMat)" :key="p.Name"><option :value="p.Name" :selected="p.Name === moveForm.Pack_Name" x-text="p.Name + ' (' + fmt(p.Factor) + ' ' + unitOf(moveForm.Material_ID) + ')'"></option></template>
         </select>
       </div>
-      <p x-show="moveForm.Material_ID" class="text-xs font-black text-slate-500" x-text="'الرصيد الدفتري في ' + whName(moveForm.From_Warehouse) + ': ' + fmt(moveAvailable) + ' ' + unitOf(moveForm.Material_ID) + (moveMat && packs(moveMat).length ? ' = ' + packText(moveMat, moveAvailable) : '')"></p>
+      <div x-show="isKgMat(moveMat) && !moveForm.Pack_Name" class="flex justify-end"><div class="tseg tseg-sm mv-unit"><button type="button" @click="setMoveTon(true)" :class="moveForm.ton ? 'on' : ''">بالطن</button><button type="button" @click="setMoveTon(false)" :class="!moveForm.ton ? 'on' : ''">بالكيلو</button></div></div>
+      <p x-show="moveForm.Material_ID" class="text-xs font-black text-slate-500" x-text="'الرصيد الدفتري في ' + whName(moveForm.From_Warehouse) + ': ' + qtyT(moveAvailable, unitOf(moveForm.Material_ID)) + (moveMat && packs(moveMat).length ? ' = ' + packText(moveMat, moveAvailable) : '')"></p>
 
       <template x-if="moveForm.Type === 'نقل'">
         <div class="space-y-2">
@@ -251,7 +252,7 @@
             <div x-show="moveForm.T.Mode === 'fixed'"><label class="lbl">المبلغ</label><input type="number" step="any" x-model="moveForm.T.Amount" class="inp bg-white"></div>
             <div x-show="moveForm.T.Mode !== 'fixed'"><label class="lbl" x-text="moveForm.T.Mode === 'ton' ? 'سعر الطن' : 'سعر الوحدة'"></label><input type="number" step="any" x-model="moveForm.T.Rate" class="inp bg-white"></div>
           </div>
-          <p x-show="moveForm.T.Mode !== 'fixed'" class="text-[10px] font-black text-sky-700" x-text="'الكمية: ' + fmt(moveQty) + (moveForm.T.Mode === 'ton' ? ' كجم = ' + fmt(moveQty / 1000) + ' طن' : '') + ' ← ' + fmt(trAmount(moveForm.T, moveQty)) + ' ج'"></p>
+          <p x-show="moveForm.T.Mode !== 'fixed'" class="text-[10px] font-black text-sky-700" x-text="'الكمية: ' + qtyT(moveQty, unitOf(moveForm.Material_ID)) + ' ← ' + fmt(trAmount(moveForm.T, moveQty)) + ' ج'"></p>
           <div class="grid grid-cols-2 gap-2">
             <div><label class="lbl">الناقل (اختياري)</label><input type="text" x-model="moveForm.T.Party" list="partiesList" placeholder="اسم صاحب العربية" class="inp bg-white"></div>
             <div><label class="lbl">الدفع</label>
@@ -261,7 +262,7 @@
             <select x-model="moveForm.T.Source" class="inp bg-white"><template x-for="o in moneyOptions(true, 'pay')" :key="o.v"><option :value="o.v" x-text="o.n"></option></template></select></div>
         </div>
       </div>
-          <p x-show="moveWaste > 0" class="p-3 bg-rose-50 rounded-xl text-xs font-black text-rose-700" x-text="'هالك النقل: ' + fmt(moveWaste * moveFactor) + ' ' + unitOf(moveForm.Material_ID) + (isAdmin ? ' (قيمته ' + fmt(moveWaste * moveFactor * matAvg(moveForm.Material_ID)) + ' ج)' : '')"></p>
+          <p x-show="moveWaste > 0" class="p-3 bg-rose-50 rounded-xl text-xs font-black text-rose-700" x-text="'هالك النقل: ' + qtyT(moveWaste * moveFactor, unitOf(moveForm.Material_ID)) + (isAdmin ? ' (قيمته ' + fmt(moveWaste * moveFactor * matAvg(moveForm.Material_ID)) + ' ج)' : '')"></p>
         </div>
       </template>
       <template x-if="moveForm.Type === 'هالك'">
@@ -275,10 +276,10 @@
       </template>
       <template x-if="moveForm.Type === 'جرد'">
         <div class="space-y-2">
-          <p x-show="moveAdds > 0" class="p-2 bg-emerald-50 rounded-xl text-[11px] font-black text-emerald-800 mv-adds" x-text="'اتضاف ' + fmt(moveAdds) + ' ' + unitOf(moveForm.Material_ID) + ' من غير توريد (فرز وإضافة) من آخر جرد — داخلين في الدفتري وبيتخصموا من العجز'"></p>
-          <div><label class="lbl" x-text="'الرصيد الفعلي بعد الوزن (' + unitOf(moveForm.Material_ID) + ')'"></label><input type="number" step="any" x-model="moveForm.Actual_Qty" class="inp"></div>
-          <p x-show="moveForm.Actual_Qty !== ''" class="p-3 rounded-xl text-xs font-black" :class="moveAvailable - num(moveForm.Actual_Qty) > 0 ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'"
-             x-text="(moveAvailable - num(moveForm.Actual_Qty) > 0 ? 'عجز: ' : 'زيادة: ') + fmt(Math.abs(moveAvailable - num(moveForm.Actual_Qty)))"></p>
+          <p x-show="moveAdds > 0" class="p-2 bg-emerald-50 rounded-xl text-[11px] font-black text-emerald-800 mv-adds" x-text="'اتضاف ' + qtyT(moveAdds, unitOf(moveForm.Material_ID)) + ' من غير توريد (فرز وإضافة) من آخر جرد — داخلين في الدفتري وبيتخصموا من العجز'"></p>
+          <div><label class="lbl" x-text="'الرصيد الفعلي بعد الوزن (' + moveUnitName + ')'"></label><input type="number" step="any" x-model="moveForm.Actual_Qty" class="inp"></div>
+          <p x-show="moveForm.Actual_Qty !== ''" class="p-3 rounded-xl text-xs font-black" :class="moveAvailable - num(moveForm.Actual_Qty) * moveTK > 0 ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'"
+             x-text="(moveAvailable - num(moveForm.Actual_Qty) * moveTK > 0 ? 'عجز: ' : 'زيادة: ') + qtyT(Math.abs(moveAvailable - num(moveForm.Actual_Qty) * moveTK), unitOf(moveForm.Material_ID))"></p>
         </div>
       </template>
       <div class="grid grid-cols-2 gap-2">
@@ -305,10 +306,10 @@
         <div class="flex items-center gap-2 p-2 rounded-xl" :class="num(r.qty) > 0 ? 'bg-amber-50' : 'bg-slate-50'">
           <div class="flex-1 min-w-0">
             <p class="font-black text-sm truncate" x-text="materialById(r.id).Name"></p>
-            <p class="text-[10px] font-bold text-slate-400" x-text="(materialById(r.id).Category ? materialById(r.id).Category + ' — ' : '') + 'متاح: ' + fmt(stockIn(r.id, invForm.Warehouse_ID)) + ' ' + materialById(r.id).Unit"></p>
+            <p class="text-[10px] font-bold text-slate-400" x-text="(materialById(r.id).Category ? materialById(r.id).Category + ' — ' : '') + 'متاح: ' + qtyT(stockIn(r.id, invForm.Warehouse_ID), materialById(r.id).Unit)"></p>
           </div>
           <select x-show="packs(materialById(r.id)).length" x-model="r.pack" class="inp !w-24 !p-2 text-xs bg-white">
-            <option value="" x-text="materialById(r.id).Unit"></option>
+            <option value="" x-text="priceTon ? unitT(materialById(r.id).Unit) : materialById(r.id).Unit"></option>
             <template x-for="p in packs(materialById(r.id))" :key="p.Name"><option :value="p.Name" x-text="p.Name"></option></template>
           </select>
           <input type="number" step="any" min="0" x-model="r.qty" placeholder="الكمية" class="inp !w-24 !p-2 text-center bg-white">

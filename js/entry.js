@@ -144,17 +144,21 @@ window.KhordaParts.push(() => ({
     linePriceUnit(l) { return l.Pack_Name ? this.perUnit(l.Pack_Name) : (l.ton && this.lineTonOk(l) ? 'للطن' : this.perUnit(this.lineMat(l) ? this.lineMat(l).Unit : '')); },
     setLineTon(l, on) {
       if (!this.lineTonOk(l) || !!l.ton === on) return;
-      if (l.Unit_Price !== '' && l.Unit_Price !== null && l.Unit_Price !== undefined) l.Unit_Price = on ? this.rnd(this.num(l.Unit_Price) * 1000, 4) : this.rnd(this.num(l.Unit_Price) / 1000, 6);
-      l.ton = on;
+      const has = v => v !== '' && v !== null && v !== undefined;
+      if (has(l.Unit_Price)) l.Unit_Price = on ? this.rnd(this.num(l.Unit_Price) * 1000, 4) : this.rnd(this.num(l.Unit_Price) / 1000, 6);
+      ['Qty', 'Gross', 'Tare'].forEach(k => { if (has(l[k])) l[k] = on ? this.rnd(this.num(l[k]) / 1000, 6) : this.rnd(this.num(l[k]) * 1000, 3); });
+      if (l.dTon !== on && has(l.Disc_Qty)) l.Disc_Qty = on ? this.rnd(this.num(l.Disc_Qty) / 1000, 6) : this.rnd(this.num(l.Disc_Qty) * 1000, 3);
+      l.ton = on; l.dTon = on;
       this.priceTon = on; this.saveWorkCtx();
     },
     /* الرقم المكتوب نفسه بس للطن (لما يتكتب سعر الطن في خانة الكيلو) */
-    meantTon(l) { l.ton = true; this.priceTon = true; this.saveWorkCtx(); },
-    meantKg(l) { l.ton = false; this.priceTon = false; this.saveWorkCtx(); },
+    /* الوزن بيفضل زي ما هو، والسعر بس اللي معناه بيتغير */
+    meantTon(l) { const p = l.Unit_Price; this.setLineTon(l, true); l.Unit_Price = p; },
+    meantKg(l) { const p = l.Unit_Price; this.setLineTon(l, false); l.Unit_Price = p; },
     setLinePrice(l, base) { l.Unit_Price = this.rnd(base * this.priceShowFactor(l), 4); },
     qtyNice(m, base, l) {
       if (l && l.Pack_Name) return this.fmt(this.lineUnits(l)) + ' ' + l.Pack_Name;
-      if (this.isKgMat(m) && base >= 1000) return this.fmt(this.rnd(base / 1000, 3)) + ' طن';
+      if (this.isKgMat(m)) return this.fmt(this.rnd(base / 1000, 3)) + ' طن';
       return this.fmt(base) + ' ' + (m ? m.Unit : '');
     },
     lineHintRef(l) {

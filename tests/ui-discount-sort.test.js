@@ -139,7 +139,7 @@ const addId=await app(async (x,z)=>{const r=await x.callApi('saveStockMove',{Typ
  const e=KhordaLocal.engine(x.company.id),sh=e.sheets.StockMoves,H=sh.rows[0],row=sh.rows.find(r=>r[H.indexOf('ID')]===r0(r));function r0(r){return r[H.indexOf('Type')]==='جرد'&&r[H.indexOf('Material_ID')]===z.zh?r[H.indexOf('ID')]:null;}
  row[H.indexOf('Type')]='إضافة';row[H.indexOf('Qty_Sent')]='';row[H.indexOf('Qty_Received')]=50;e.dirty.add('StockMoves');await e.persist();e.api.reset();await x.fetchData();return row[H.indexOf('ID')];},z);
 eq('legacy add exists',await app(x=>x.data.StockMoves.filter(m=>m.Type==='إضافة').length),1);
-eq('alert to add source',await app(x=>x.revAlertsAll.filter(a=>a.key.startsWith('addsrc:')).map(a=>a.t)),['إضافة مخزون من غير مصدر: 50 كجم زهر']);
+eq('alert to add source',await app(x=>x.revAlertsAll.filter(a=>a.key.startsWith('addsrc:')).map(a=>a.t)),['إضافة مخزون من غير مصدر: 0.05 طن زهر']);
 eq('edit other move into add blocked',await app(async (x,z)=>{const r=await x.callApi('saveStockMove',{Type:'هالك',Material_ID:z.zh,From_Warehouse:'WH-MAIN',Waste_Qty:1});const r2=await x.callApi('saveStockMove',{ID:r.id,Type:'إضافة',Material_ID:z.zh,From_Warehouse:'WH-MAIN',Qty_Received:5});await x.callApi('deleteStockMove',{id:r.id});await x.fetchData();return r2.success;},z),false);
 await app(x=>{x.go('moves');x.txFilter='stock';});await p.waitForTimeout(250);
 eq('moves card warns',await p.locator('.mv-nosrc:visible').count(),1);
@@ -152,6 +152,24 @@ eq('converted to sort',await app((x,z)=>[x.data.StockMoves.filter(m=>m.Type==='�
 await app(x=>{x.user.role='viewer';});await app(x=>x.openSort());eq('viewer no form',await app(x=>x.sortF.show),false);
 await app(x=>{x.user.role='worker';x.data.limited=true;x.go('reports');});await p.waitForTimeout(150);
 eq('worker no disc card',await p.locator('.rp-dsc:visible').count(),0);
+// ---------- كل حاجة بالطن: الفاتورة والنقل والجرد بالطن وبتتسجل بالكيلو
+await app(x=>{x.user.role='admin';x.data.limited=false;x.priceTon=true;});
+const tn=await app(async (x,ids)=>{x.openInvoice('شراء');const f=x.invForm;f.Party='طن تست';f.Warehouse_ID='WH-MAIN';const l=f.lines[0];l.Material_ID=ids.al;x.onLineMaterial&&x.onLineMaterial(l);
+ l.Qty=2.5;l.Unit_Price=40000;l.Disc_Qty='';l.Disc_Amount='';
+ const r=[l.ton,x.lineUnitName(l),x.lineUnits(l),x.invTotal];await x.saveInvoice();await x.fetchData();
+ const t=x.data.Transactions.filter(t=>t.Party==='طن تست');return [r,t.map(t=>[Number(t.Qty),Number(t.Unit_Price)])];},ids);
+eq('ton invoice: typed tons, stored kg',tn,[[true,'طن',2500,100000],[[2500,40]]]);
+const ed=await app(x=>{const i=x.invoices.find(i=>i.Party==='طن تست');x.openInvoice(i.Type,null,i);const l=x.invForm.lines[0];const r=[l.ton,Number(l.Qty),Number(l.Unit_Price)];x.invModal.show=false;return r;});
+eq('ton invoice edit restores tons',ed,[true,2.5,40000]);
+eq('kg toggle converts qty',await app((x,ids)=>{x.openInvoice('شراء');const l=x.invForm.lines[0];l.Material_ID=ids.al;l.Qty=1.2;l.Unit_Price=30000;x.setLineTon(l,false);const r=[Number(l.Qty),Number(l.Unit_Price),x.lineUnits(l)];x.setLineTon(l,true);x.invModal.show=false;return r.concat([Number(l.Qty)]);},ids),[1200,30,1200,1.2]);
+const mv=await app(async (x,ids)=>{await x.callApi('saveWarehouse',{Name:'مخزن طن'});await x.fetchData();const w2=x.warehouses.find(w=>w.Name==='مخزن طن').ID;
+ x.openMoveModal('نقل',x.materialById(ids.al));Object.assign(x.moveForm,{From_Warehouse:'WH-MAIN',To_Warehouse:w2,Qty_Sent:1,Qty_Received:0.98});
+ const lab=[x.moveUnitName,x.moveWaste,x.moveQty];await x.saveMove();await x.fetchData();
+ const m=x.data.StockMoves.find(m=>m.Type==='نقل'&&String(m.Material_ID)===String(ids.al));
+ x.openMoveModal(null,null,m);const back=[x.moveForm.ton,Number(x.moveForm.Qty_Sent),Number(x.moveForm.Qty_Received)];x.moveModal.show=false;
+ return [lab,[Number(m.Qty_Sent),Number(m.Qty_Received),Number(m.Waste_Qty)],back,x.stockIn(ids.al,w2)];},ids);
+eq('ton transfer: tons in, kg stored, edit back in tons',mv,[['طن',0.02,1000],[1000,980,20],[true,1,0.98],980]);
+eq('stock & move texts in tons',await app((x,ids)=>[x.qtyT(x.stockIn(ids.al,'WH-MAIN'),'كجم'),x.moveQtyText(x.data.StockMoves.find(m=>m.Type==='نقل'&&String(m.Material_ID)===String(ids.al)),980)],ids),['1.5 طن','0.98 طن']);
 eq('no errors',errs,[]);
 console.log(ok+' ok, '+fail+' failed');
 await b.close();srv.close();process.exit(fail?1:0);})();

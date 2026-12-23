@@ -50,17 +50,17 @@ eq('cash alert gone',await app(x=>x.revAlerts.some(a=>a.key.startsWith('cash')))
 // ---------- بضاعة كانت موجودة ----------
 await app(x=>{x.setupStockF.wh=x.warehouses.find(w=>w.Name==='الكسارة').ID;});await wait(100);
 const alRow=p.locator('#su-stock .su-gr').filter({hasText:'ألومنيوم'});
-await alRow.locator('input').nth(0).fill('5000');await alRow.locator('input').nth(1).fill('80000');await wait(150);
-eq('ton price warning',(await alRow.locator('.wbox').innerText()).includes('ده سعر الطن؟'),true);
-await alRow.locator('button:has-text("قسّم على 1000")').click();await wait(150);
-eq('price fixed',await app(x=>x.setupStockF.rows.find(r=>r.name==='ألومنيوم').cost),80);
+await alRow.locator('input').nth(0).fill('5');await alRow.locator('input').nth(1).fill('80');await wait(150);
+eq('ton price warning',(await alRow.locator('.wbox').innerText()).includes('ده سعر الكيلو؟'),true);
+await alRow.locator('button:has-text("اضرب في 1000")').click();await wait(150);
+eq('price fixed',await app(x=>x.setupStockF.rows.find(r=>r.name==='ألومنيوم').cost),80000);
 eq('stock total',(await p.locator('#su-stock .su-res').innerText()).trim(),'1 صنف بقيمة 400,000 ج في الكسارة');
 await p.click('#su-stock button.su-save');await wait(900);
 eq('stock in warehouse',await app(x=>[x.stockIn(x.materials.find(m=>m.Name==='ألومنيوم').ID,x.warehouses.find(w=>w.Name==='الكسارة').ID),x.num(x.setting('Opening_Stock_Value',0))]),[5000,400000]);
 eq('stock step done, stays open for another warehouse',await app(x=>[x.setupSteps.find(s=>s.id==='stock').sub,x.setupW.open,x.setupStockF.wh===x.warehouses.find(w=>w.Name==='الكسارة').ID]),['بقيمة 400,000 ج','stock',true]);
-eq('recorded list',(await p.locator('#su-stock .su-rec .su-li b').innerText()).trim(),'ألومنيوم 5,000 كجم');
+eq('recorded list',(await p.locator('#su-stock .su-rec .su-li b').innerText()).trim(),'ألومنيوم 5 طن');
 await p.click('#su-stock .su-rec button:has-text("شيل")');await wait(200);
-eq('confirm text',(await p.locator('[x-show="confirmBox.show"] p').innerText()).trim(),'تشيل 5,000 كجم ألومنيوم من بضاعة أول المدة في الكسارة؟');
+eq('confirm text',(await p.locator('[x-show="confirmBox.show"] p').innerText()).trim(),'تشيل 5 طن ألومنيوم من بضاعة أول المدة في الكسارة؟');
 await p.click('[x-show="confirmBox.show"] button:has-text("شيل")');await wait(900);
 eq('removed',await app(x=>[x.openingStockList.length,x.num(x.setting('Opening_Stock_Value',0))]),[0,0]);
 await app(x=>x.setupFlag('stock'));await wait(300);
