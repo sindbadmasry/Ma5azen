@@ -1,0 +1,278 @@
+/* الميزان المحاسبي: قيود مدين/دائن بتتحسب من العمليات المسجلة (من غير ما تتخزن)
+ * كل عملية = قيد متوازن. منه: ميزان المراجعة، دفتر الأستاذ، قائمة الدخل، الميزانية،
+ * ومطابقة كل حساب مع الرصيد اللي البرنامج بيحسبه في الشاشات (الخزن، العملاء، المخزون...). */
+window.KhordaParts.push(() => ({
+  led: { show: false, tab: 'tb', from: '', to: '', group: '', acc: '' },
+  openLedgerReport() { this.led = { show: true, tab: 'tb', from: '', to: '', group: '', acc: '' }; },
+
+  /* ---------- دليل الحسابات ---------- */
+  // type: A أصول ، L خصوم ، Q حقوق ملكية ، R إيرادات ، X مصروفات
+  ledAccInfo(key) {
+    const [k, ...rest] = String(key).split(':'), id = rest.join(':');
+    const fixed = {
+      inv: ['المخزون', 'A', 'المخزون'], pend: ['مستخلص من خلطات لسه ما اتصفتش', 'A', 'المخزون'],
+      fa: ['الأصول الثابتة (بالتكلفة)', 'A', 'الأصول الثابتة'], accdep: ['مجمع الإهلاك', 'A', 'الأصول الثابتة'],
+      opening: ['أرصدة افتتاحية (رأس مال البداية)', 'Q', 'حقوق الملكية'], dist: ['أرباح وخسائر موزعة على الشركاء', 'Q', 'حقوق الملكية'],
+      sales: ['المبيعات', 'R', 'الإيرادات'], sortgain: ['مكسب / خسارة الفرز', 'R', 'الإيرادات'], pgoods: ['مكسب بضاعة سحبها الشركاء', 'R', 'الإيرادات'],
+      cashover: ['زيادة جرد الخزنة', 'R', 'الإيرادات'], woearned: ['خصم مكتسب', 'R', 'الإيرادات'], assetgain: ['أرباح / خسائر بيع أصول', 'R', 'الإيرادات'],
+      cogs: ['تكلفة البضاعة المباعة', 'X', 'التكاليف'], wages: ['الأجور والرواتب', 'X', 'المصروفات'], waste: ['الهالك وفروق الجرد', 'X', 'التكاليف'],
+      cashshort: ['عجز جرد الخزنة', 'X', 'المصروفات'], wo: ['خصم مسموح وديون معدومة', 'X', 'المصروفات'], dep: ['الإهلاك', 'X', 'المصروفات']
+    };
+    if (fixed[k]) return { key, name: fixed[k][0], type: fixed[k][1], group: fixed[k][2], sub: false };
+    if (k === 'cash') return { key, name: this.cbName(id) || id, type: 'A', group: 'الخزائن', sub: true };
+    if (k === 'holder') return { key, name: id, type: 'A', group: 'العُهد والسلف', sub: true };
+    if (k === 'party') return { key, name: id, type: 'A', group: 'العملاء والموردين', sub: true };
+    if (k === 'worker') return { key, name: this.workerName(id) || id, type: 'L', group: 'حسابات العمال', sub: true };
+    if (k === 'loan') return { key, name: this.partnerName(id), type: 'L', group: 'القروض', sub: true };
+    if (k === 'partner') return { key, name: this.partnerName(id), type: 'Q', group: 'حسابات الشركاء الجارية', sub: true };
+    if (k === 'exp') return { key, name: id, type: 'X', group: 'المصروفات', sub: true };
+    return { key, name: key, type: 'X', group: 'أخرى', sub: false };
+  },
+  ledPartnerAcc(id) { return (this.partnerKind(id) === 'مُقرض' ? 'loan:' : 'partner:') + id; },
+  /* مصدر الفلوس في أي عملية: آجل على طرف / شريك / سلفة / خزنة */
+  ledSrc(r) {
+    if (r.Credit === 'نعم' && String(r.Party || '').trim()) return 'party:' + String(r.Party).trim();
+    if (r.Partner_ID) return this.ledPartnerAcc(r.Partner_ID);
+    if (String(r.Advance_Holder || '').trim()) return 'holder:' + String(r.Advance_Holder).trim();
+    return 'cash:' + (r.Cashbox_ID || this.generalCb);
+  },
+  ledCutDay(k) { return k ? this.prevDay(k) : ''; },
+
+  /* ---------- القيود ---------- */
+  /* cuts: أيام قفل الإهلاك (قبل بداية الفترة ونهايتها) */
+  ledJournal(cuts) {
+    return memo('ledJournal:' + (cuts || []).join(','), this.data, () => {
+      const J = [], r2 = v => Math.round(this.num(v) * 100) / 100, OPEN = '2000-01-01';
+      // add(date, desc, ref, [[acc, مدين], ...]) — الموجب مدين والسالب دائن، والقيد لازم يتوازن
+      const add = (date, desc, ref, lines) => {
+        const ls = lines.map(([acc, v]) => [acc, r2(v)]).filter(([acc, v]) => acc && v);
+        if (ls.length) J.push({ date, desc, ref: ref || null, lines: ls });
+      };
+      const D = this.data;
+      // أرصدة افتتاحية
+      (D.Cashboxes || []).forEach(c => add(OPEN, 'رصيد افتتاحي: ' + c.Name, null, [['cash:' + c.ID, c.Opening_Balance], ['opening', -this.num(c.Opening_Balance)]]));
+      (D.Parties || []).forEach(p => { const n = String(p.Name).trim(); add(OPEN, 'رصيد سابق: ' + n, null, [['party:' + n, p.Opening_Balance], ['opening', -this.num(p.Opening_Balance)]]); });
+      (D.Workers || []).forEach(w => add(OPEN, 'رصيد سابق للعامل: ' + w.Name, null, [['worker:' + w.ID, -this.num(w.Opening_Balance)], ['opening', w.Opening_Balance]]));
+      (D.Partners || []).forEach(p => add(OPEN, 'رصيد سابق: ' + p.Name, null, [[this.ledPartnerAcc(p.ID), -this.num(p.Opening_Balance)], ['opening', p.Opening_Balance]]));
+      const osv = this.num(this.setting('Opening_Stock_Value', 0));
+      add(OPEN, 'بضاعة أول المدة', null, [['inv', osv], ['opening', -osv]]);
+      // الفواتير
+      this.invoices.forEach(i => {
+        const party = 'party:' + String(i.Party || '').trim(), ref = { type: 'inv', rec: i }, what = 'فاتورة ' + i.Type + ' - ' + i.Party;
+        const src = i.Partner_ID ? this.ledPartnerAcc(i.Partner_ID) : String(i.Advance_Holder || '').trim() ? 'holder:' + String(i.Advance_Holder).trim() : 'cash:' + (i.Cashbox_ID || this.generalCb);
+        if (i.Type === 'شراء') {
+          add(i.Date, what, ref, [['inv', i.Total], [party, -i.Total]]);
+          add(i.Date, 'دفع ' + what, ref, [[party, i.Paid], [src, -i.Paid]]);
+        } else {
+          add(i.Date, what, ref, [[party, i.Total], ['sales', -i.Total]]);
+          add(i.Date, 'تكلفة ' + what, ref, [['cogs', i.Cost], ['inv', -i.Cost]]);
+          add(i.Date, 'تحصيل ' + what, ref, [[src, i.Paid], [party, -i.Paid]]);
+        }
+      });
+      (D.Payments || []).forEach(p => {
+        const party = 'party:' + String(p.Party).trim(), src = this.ledSrc({ ...p, Credit: '' }), v = this.num(p.Amount), ref = { type: 'pay', rec: p };
+        if (p.Type === 'قبض') add(p.Date, 'سند قبض من ' + p.Party, ref, [[src, v], [party, -v]]);
+        else add(p.Date, 'سند صرف لـ ' + p.Party, ref, [[party, v], [src, -v]]);
+      });
+      (D.PartyTransfers || []).forEach(t => add(t.Date, 'تحويل من ' + t.From_Party + ' إلى ' + t.To_Party, { type: 'pt', rec: t },
+        [['party:' + String(t.To_Party).trim(), t.Amount], ['party:' + String(t.From_Party).trim(), -this.num(t.Amount)]]));
+      (D.Expenses || []).forEach(e => {
+        const cat = String(e.Category || '').trim() || 'غير مصنف', v = this.num(e.Amount);
+        add(e.Date, 'مصروف: ' + (e.Description || cat), { type: 'exp', rec: e }, [[e.In_Cost === 'نعم' ? 'inv' : 'exp:' + cat, v], [this.ledSrc(e), -v]]);
+      });
+      (D.Advances || []).forEach(a => {
+        const h = 'holder:' + String(a.Holder).trim(), cb = 'cash:' + (a.Cashbox_ID || this.generalCb), v = this.num(a.Amount), ref = { type: 'adv', rec: a };
+        if (a.Type === 'افتتاحي') add(a.Date || OPEN, 'رصيد مرحّل: ' + a.Holder, null, [[h, v], ['opening', -v]]);
+        else if (a.Type === 'صرف') add(a.Date, 'سلفة لـ ' + a.Holder, ref, [[h, v], [cb, -v]]);
+        else add(a.Date, 'رد سلفة من ' + a.Holder, ref, [[cb, v], [h, -v]]);
+      });
+      (D.CashTransfers || []).forEach(t => add(t.Date, 'تحويل من ' + this.cbName(t.From_Cashbox) + ' إلى ' + this.cbName(t.To_Cashbox), { type: 'ct', rec: t },
+        [['cash:' + t.To_Cashbox, t.Amount], ['cash:' + t.From_Cashbox, -this.num(t.Amount)]]));
+      (D.WorkerTx || []).forEach(t => {
+        const w = 'worker:' + t.Worker_ID, n = this.workerName(t.Worker_ID), v = this.num(t.Amount), ref = { type: 'wtx', rec: t };
+        const src = String(t.Advance_Holder || '').trim() ? 'holder:' + String(t.Advance_Holder).trim() : 'cash:' + (t.Cashbox_ID || this.generalCb);
+        if (t.Type === 'سلفة') add(t.Date, 'سلفة عامل: ' + n, ref, [[w, v], [src, -v]]);
+        else if (t.Type === 'حافز') add(t.Date, 'حافز: ' + n, ref, [['wages', v], [w, -v]]);
+        else if (t.Type === 'خصم') add(t.Date, 'خصم: ' + n, ref, [[w, v], ['wages', -v]]);
+        else {
+          add(t.Date, 'راتب ' + (t.Period || '') + ': ' + n, ref, [['wages', t.Gross], [w, -this.num(t.Gross)]]);
+          add(t.Date, 'صرف راتب: ' + n, ref, [[w, v], [src, -v]]);
+        }
+      });
+      (D.PartnerTx || []).forEach(r => {
+        const p = this.ledPartnerAcc(r.Partner_ID), n = this.partnerName(r.Partner_ID), v = this.num(r.Amount), cb = 'cash:' + (r.Cashbox_ID || this.generalCb), ref = { type: 'ptx', rec: r };
+        if (r.Type === 'إيداع') add(r.Date, 'إيداع / قرض من ' + n, ref, [[cb, v], [p, -v]]);
+        else if (r.Type === 'سحب') add(r.Date, 'سحب / سداد لـ ' + n, ref, [[p, v], [cb, -v]]);
+        else if (r.Type === 'بضاعة') add(r.Date, 'بضاعة سحبها ' + n + ': ' + r.Material_Name, ref, [[p, v], ['inv', -this.num(r.Cost_Value)], ['pgoods', this.num(r.Cost_Value) - v]]);
+        else if (r.Type === 'أرباح') add(r.Date, 'نصيب ' + n + ' من ' + (v >= 0 ? 'الأرباح' : 'الخسائر'), null, [['dist', v], [p, -v]]);
+      });
+      // المخزون: هالك ونقل وجرد وإضافات قديمة (Cost_Value موجب = خسارة، سالب = زيادة)
+      (D.StockMoves || []).forEach(m => {
+        const c = this.num(m.Cost_Value);
+        add(m.Date, m.Type + ' ' + m.Material_Name, { type: 'move', rec: m }, [['waste', c], ['inv', -c]]);
+      });
+      const batches = {};
+      (D.Sorts || []).forEach(r => { const b = batches[r.Batch_ID || r.ID] || (batches[r.Batch_ID || r.ID] = { date: r.Date, raw: '', v: 0, rec: r }); if (r.Role === 'خام') b.raw = r.Material_Name; b.v += (r.Role === 'خام' ? -1 : 1) * this.num(r.Value); });
+      Object.values(batches).forEach(b => add(b.date, 'فرز ' + (b.raw || ''), { type: 'sort', rec: b.rec }, [['inv', b.v], ['sortgain', -b.v]]));
+      (D.Extracts || []).forEach(r => {
+        const v = this.num(r.Value), g = this.num(r.Gain);
+        add(r.Date, 'استخلاص ' + r.Material_Name + ' من ' + r.Source_Name, { type: 'ex', rec: r }, [['inv', v], ['pend', -(v - g)], ['sortgain', -g]]);
+      });
+      (D.Settlements || []).forEach(s => {
+        const ov = this.num(s.Out_Value), e = this.num(s.Early_Gain), c = this.num(s.Cost);
+        add(s.Date, 'تصفية ' + s.Source_Name, null, [['pend', ov - e], ['inv', -c], ['sortgain', -(ov - e - c)]]);
+      });
+      (D.CashCounts || []).forEach(c => {
+        const v = this.num(c.Amount), cb = 'cash:' + c.Cashbox_ID;
+        if (c.Type === 'زيادة') add(c.Date, 'زيادة جرد خزنة', null, [[cb, v], ['cashover', -v]]);
+        else add(c.Date, 'عجز جرد خزنة', null, [['cashshort', v], [cb, -v]]);
+      });
+      (D.WriteOffs || []).forEach(w => {
+        const v = this.num(w.Amount), party = 'party:' + String(w.Party).trim();
+        if (w.Type === 'خصم مكتسب') add(w.Date, 'خصم مكتسب من ' + w.Party, null, [[party, v], ['woearned', -v]]);
+        else add(w.Date, w.Type + ': ' + w.Party, null, [['wo', v], [party, -v]]);
+      });
+      // الأصول الثابتة
+      this.assets.forEach(a => {
+        const buy = (D.AssetTx || []).find(t => String(t.Asset_ID) === String(a.ID) && t.Type === 'شراء');
+        const sell = (D.AssetTx || []).find(t => String(t.Asset_ID) === String(a.ID) && t.Type === 'بيع');
+        if (buy) add(buy.Date, 'شراء أصل: ' + a.Name, null, [['fa', buy.Amount], [this.ledSrc(buy), -this.num(buy.Amount)]]);
+        else add(a.Purchase_Date || OPEN, 'أصل موجود: ' + a.Name, null, [['fa', a.Cost], ['opening', -this.num(a.Cost)]]);
+        let prev = 0;
+        (cuts || []).filter(Boolean).forEach(day => {
+          const acc = this.assetAccum(a, day), d = acc - prev;
+          if (d > 0.001) add(day + 'T23:59:59', 'إهلاك ' + a.Name + ' حتى ' + day, null, [['dep', d], ['accdep', -d]]);
+          prev = Math.max(prev, acc);
+        });
+        if (a.Status === 'مباع' && this.dateKey(a.Disposal_Date)) {
+          const dd = this.dateKey(a.Disposal_Date), acc = this.assetAccum(a, dd), price = sell ? this.num(sell.Amount) : this.num(a.Disposal_Price);
+          const cost = buy ? this.num(buy.Amount) : this.num(a.Cost);
+          add(a.Disposal_Date, (price ? 'بيع أصل: ' : 'تكهين أصل: ') + a.Name, null,
+            [[sell ? this.ledSrc(sell) : '', sell ? price : 0], ['accdep', acc], ['fa', -cost], ['assetgain', cost - acc - (sell ? price : 0)]]);
+        }
+      });
+      J.forEach(j => { j.day = this.dateKey(j.date); });
+      J.sort((x, y) => (x.day < y.day ? -1 : x.day > y.day ? 1 : 0));
+      return J;
+    });
+  },
+  get ledCuts() { const to = this.led.to || this.today(); return [this.ledCutDay(this.led.from), to].filter(Boolean); },
+  get ledEntries() { return this.ledJournal(this.ledCuts); },
+
+  /* ---------- ميزان المراجعة ---------- */
+  get ledTB() {
+    const { from, to } = this.led, end = to || this.today();
+    return memo('ledTB:' + from + ':' + end, this.data, () => {
+      const acc = {};
+      const row = k => acc[k] || (acc[k] = { ...this.ledAccInfo(k), open: 0, dr: 0, cr: 0 });
+      let unbalanced = 0;
+      this.ledJournal([this.ledCutDay(from), end].filter(Boolean)).forEach(j => {
+        if (j.day > end) return;
+        const s = j.lines.reduce((a, l) => a + l[1], 0);
+        if (Math.abs(s) > 0.02) unbalanced++;
+        const before = from && j.day < from;
+        j.lines.forEach(([k, v]) => { const r = row(k); if (before) r.open += v; else if (v > 0) r.dr += v; else r.cr -= v; });
+      });
+      const rows = Object.values(acc).map(r => ({ ...r, open: this.round(r.open), dr: this.round(r.dr), cr: this.round(r.cr), bal: this.round(r.open + r.dr - r.cr) }));
+      const T = rows.reduce((t, r) => ({ dr: t.dr + r.dr, cr: t.cr + r.cr, bal: t.bal + r.bal }), { dr: 0, cr: 0, bal: 0 });
+      return { rows, dr: this.round(T.dr), cr: this.round(T.cr), bal: this.round(T.bal), unbalanced };
+    });
+  },
+  get ledGroups() {
+    const order = ['الخزائن', 'العُهد والسلف', 'العملاء والموردين', 'المخزون', 'الأصول الثابتة', 'حسابات العمال', 'القروض', 'حسابات الشركاء الجارية', 'حقوق الملكية', 'الإيرادات', 'التكاليف', 'المصروفات', 'أخرى'];
+    const g = {};
+    this.ledTB.rows.forEach(r => {
+      const x = g[r.group] || (g[r.group] = { name: r.group, type: r.type, dr: 0, cr: 0, bal: 0, rows: [] });
+      x.dr += r.dr; x.cr += r.cr; x.bal += r.bal; x.rows.push(r);
+    });
+    return order.filter(n => g[n]).map(n => ({ ...g[n], dr: this.round(g[n].dr), cr: this.round(g[n].cr), bal: this.round(g[n].bal),
+      rows: g[n].rows.filter(r => r.dr || r.cr || Math.abs(r.bal) > 0.005).sort((a, b) => Math.abs(b.bal) - Math.abs(a.bal)) }))
+      .filter(x => x.rows.length);
+  },
+  get ledOk() { const t = this.ledTB; return Math.abs(t.dr - t.cr) < 0.05 && Math.abs(t.bal) < 0.05 && !t.unbalanced; },
+  ledSide(v) { return Math.abs(v) < 0.005 ? '—' : this.fmt(Math.abs(v)) + (v > 0 ? ' مدين' : ' دائن'); },
+
+  /* ---------- دفتر الأستاذ لحساب ---------- */
+  get ledAccRows() {
+    const k = this.led.acc; if (!k) return [];
+    const { from, to } = this.led, end = to || this.today();
+    let bal = 0;
+    const out = [];
+    this.ledEntries.forEach(j => {
+      if (j.day > end) return;
+      const v = j.lines.filter(l => l[0] === k).reduce((a, l) => a + l[1], 0);
+      if (!v) return;
+      if (from && j.day < from) { bal += v; return; }
+      if (!out.length && Math.abs(bal) > 0.005) out.push({ day: from, desc: 'رصيد أول الفترة', dr: bal > 0 ? bal : 0, cr: bal < 0 ? -bal : 0, bal: this.round(bal), ref: null });
+      bal += v;
+      out.push({ day: j.day, desc: j.desc, dr: v > 0 ? v : 0, cr: v < 0 ? -v : 0, bal: this.round(bal), ref: j.ref });
+    });
+    return out;
+  },
+  get ledAccName() { return this.led.acc ? this.ledAccInfo(this.led.acc).name : ''; },
+  ledOpenRef(ref) { if (ref && ['inv', 'pay', 'exp', 'adv', 'ct', 'pt', 'ptx', 'move', 'ex', 'sort'].includes(ref.type) && this.isAdmin) { this.led.show = false; this.openEdit(ref); } },
+
+  /* ---------- قائمة الدخل (حركة الفترة) ---------- */
+  get ledPL() {
+    const rows = this.ledTB.rows.filter(r => r.type === 'R' || r.type === 'X').map(r => ({ ...r, v: this.round(r.cr - r.dr) })).filter(r => Math.abs(r.v) > 0.005);
+    const rev = rows.filter(r => r.type === 'R').sort((a, b) => b.v - a.v), exp = rows.filter(r => r.type === 'X').sort((a, b) => a.v - b.v);
+    const sum = l => this.round(l.reduce((a, r) => a + r.v, 0));
+    const sales = rows.filter(r => r.key === 'sales').reduce((a, r) => a + r.v, 0), cogs = rows.filter(r => r.key === 'cogs').reduce((a, r) => a + r.v, 0);
+    return { rev, exp, revT: sum(rev), expT: sum(exp), gross: this.round(sales + cogs), net: sum(rows) };
+  },
+  get ledPLCheck() {
+    const s = this.profitStats(this.led.from, this.led.to || this.today(), '');
+    return { app: this.round(s.netProfit), diff: this.round(this.ledPL.net - s.netProfit) };
+  },
+
+  /* ---------- الميزانية (المركز المالي في آخر يوم) ---------- */
+  get ledBS() {
+    const R = this.ledTB.rows, b = k => R.filter(r => r.key === k).reduce((a, r) => a + r.bal, 0);
+    const pre = p => R.filter(r => r.key.startsWith(p));
+    const pos = l => this.round(l.reduce((a, r) => a + Math.max(r.bal, 0), 0)), neg = l => this.round(l.reduce((a, r) => a + Math.max(-r.bal, 0), 0));
+    const cash = pre('cash:'), holders = pre('holder:'), parties = pre('party:'), workers = pre('worker:');
+    const assets = [
+      ['الخزائن', this.round(cash.reduce((a, r) => a + r.bal, 0))],
+      ['العُهد مع الموظفين', pos(holders)],
+      ['العملاء (عليهم)', pos(parties)],
+      ['سلف العمال (عليهم)', pos(workers)],
+      ['المخزون', this.round(b('inv') + b('pend'))],
+      ['الأصول الثابتة (بعد الإهلاك)', this.round(b('fa') + b('accdep'))]
+    ];
+    const liab = [
+      ['الموردين (لهم)', neg(parties)],
+      ['مستحقات العمال', neg(workers)],
+      ['القروض', this.round(-pre('loan:').reduce((a, r) => a + r.bal, 0))],
+      ['صرف من جيبه (لموظفين)', neg(holders)]
+    ];
+    const profit = this.round(-R.filter(r => r.type === 'R' || r.type === 'X').reduce((a, r) => a + r.bal, 0));
+    const equity = [
+      ['رأس مال البداية (أرصدة افتتاحية)', this.round(-b('opening'))],
+      ['حسابات الشركاء الجارية', this.round(-pre('partner:').reduce((a, r) => a + r.bal, 0))],
+      ['أرباح متراكمة', profit],
+      ['أرباح وزعت على الشركاء', this.round(-b('dist'))]
+    ];
+    const t = l => this.round(l.reduce((a, x) => a + x[1], 0));
+    return { assets: assets.filter(x => Math.abs(x[1]) > 0.005), liab: liab.filter(x => Math.abs(x[1]) > 0.005), equity: equity.filter(x => Math.abs(x[1]) > 0.005),
+      A: t(assets), L: t(liab), E: t(equity), diff: this.round(t(assets) - t(liab) - t(equity)) };
+  },
+
+  /* ---------- المطابقة مع أرصدة البرنامج (النهارده) ---------- */
+  get ledRecon() {
+    if (this.led.to && this.led.to < this.today()) return null;
+    const R = {}; this.ledTB.rows.forEach(r => { R[r.key] = r.bal; });
+    const g = k => this.round(R[k] || 0), out = [];
+    const chk = (name, book, app, acc) => { const d = this.round(book - app); out.push({ name, book: this.round(book) || 0, app: this.round(app) || 0, diff: d || 0, ok: Math.abs(d) < 1, acc }); };
+    this.cashboxes.forEach(c => chk('خزنة: ' + c.Name, g('cash:' + c.ID), this.cashboxBalance(c.ID), 'cash:' + c.ID));
+    const pb = this.balances.party;
+    Object.keys(pb).forEach(n => { if (Math.abs(pb[n]) > 0.005 || Math.abs(g('party:' + n)) > 0.005) chk(n, g('party:' + n), pb[n], 'party:' + n); });
+    this.holders.forEach(h => chk('عهدة: ' + h, g('holder:' + h), this.holderBalance(h), 'holder:' + h));
+    this.workers.forEach(w => chk('عامل: ' + w.Name, -g('worker:' + w.ID), this.workerBalance(w.ID), 'worker:' + w.ID));
+    this.partners.forEach(p => chk((p.Kind === 'مُقرض' ? 'قرض: ' : 'شريك: ') + p.Name, -g(this.ledPartnerAcc(p.ID)), this.partnerBalance(p.ID), this.ledPartnerAcc(p.ID)));
+    chk('المخزون (الكمية × متوسط التكلفة)', g('inv'), this.stockValue(''), 'inv');
+    chk('مستخلص لسه ما اتصفاش', -g('pend'), this.deferredSortGain, 'pend');
+    if (this.assets.length) chk('الأصول الثابتة بعد الإهلاك', g('fa') + g('accdep'), this.assets.filter(a => this.dateKey(a.Purchase_Date) <= this.today()).reduce((s, a) => s + this.assetBook(a), 0), 'fa');
+    return out.sort((a, b) => (a.ok - b.ok) || Math.abs(b.diff) - Math.abs(a.diff));
+  },
+  get ledReconBad() { return (this.ledRecon || []).filter(r => !r.ok); }
+}));

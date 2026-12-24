@@ -58,8 +58,10 @@ const res=await app(async (x,[N,SEED])=>{
   H.push([k,r&&r.success,JSON.stringify(last).slice(0,400)]);
  }
  const aud=(x.audit&&x.audit.items)||x.audItems||null;
- return {okN,cnt,bad,capital:{now:x.capital.now.total,exp:x.capital.exp.value,diff:x.capital.diff},profit:x.round(x.profitStats('','','').netProfit)};
+ x.led.from='';x.led.to='';const lg={ok:x.ledOk,dr:x.ledTB.dr,cr:x.ledTB.cr,bad:x.ledReconBad.map(r=>[r.name,r.book,r.app]),pl:x.ledPLCheck.diff,bs:x.ledBS.diff};
+ return {lg,okN,cnt,bad,capital:{now:x.capital.now.total,exp:x.capital.exp.value,diff:x.capital.diff},profit:x.round(x.profitStats('','','').netProfit)};
 },[N,SEED]);
-const okRun=!res.bad.length&&Math.abs(res.capital.diff)<1&&!errs.length&&res.okN>N/3;if(!okRun)fails++;
-console.log((okRun?'✓ ':'✗ ')+'seed '+SEED+': '+res.okN+' عملية ناجحة، فرق الميزانية '+res.capital.diff+(okRun?'':' '+JSON.stringify(res.bad[0]||errs).slice(0,3000)));await p.close();}
+const okLed=res.lg.ok&&!res.lg.bad.length&&Math.abs(res.lg.pl)<1&&Math.abs(res.lg.bs)<1;
+const okRun=okLed&&!res.bad.length&&Math.abs(res.capital.diff)<1&&!errs.length&&res.okN>N/3;if(!okRun)fails++;
+console.log((okRun?'✓ ':'✗ ')+'seed '+SEED+': '+res.okN+' عملية ناجحة، فرق الميزانية '+res.capital.diff+(okRun?'':' '+JSON.stringify(res.lg)+' '+JSON.stringify(res.bad[0]||errs).slice(0,3000)));await p.close();}
 console.log((SEEDS.length-fails)+' ok, '+fails+' failed');await b.close();srv.close();process.exit(fails?1:0);})();

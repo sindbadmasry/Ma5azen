@@ -1,0 +1,132 @@
+<!-- ===================== الميزان المحاسبي (مدين / دائن) ===================== -->
+<div x-show="led.show && seeAll" x-cloak class="fixed inset-0 z-[500] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4" @keydown.escape.window="led.acc ? led.acc = '' : led.show = false">
+  <div class="lg-box bg-white w-full max-w-3xl rounded-t-lg sm:rounded-lg max-h-[96vh] flex flex-col">
+    <div class="lg-top">
+      <div class="flex justify-between items-center">
+        <h3 class="font-black text-lg"><i class="fa-solid fa-scale-balanced ml-1 text-slate-700"></i> الميزان المحاسبي</h3>
+        <button @click="led.show = false" class="text-slate-400 text-xl" title="إغلاق"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="lg-range">
+        <label>من <input type="date" x-model="led.from" class="inp inp-sm"></label>
+        <label>إلى <input type="date" x-model="led.to" class="inp inp-sm"></label>
+        <button x-show="led.from || led.to" @click="led.from = ''; led.to = ''" class="mini">من البداية لحد النهارده</button>
+      </div>
+      <div class="tseg tseg-sm lg-tabs">
+        <button type="button" @click="led.tab = 'tb'; led.acc = ''" :class="led.tab === 'tb' ? 'on' : ''">ميزان المراجعة</button>
+        <button type="button" @click="led.tab = 'pl'; led.acc = ''" :class="led.tab === 'pl' ? 'on' : ''">قائمة الدخل</button>
+        <button type="button" @click="led.tab = 'bs'; led.acc = ''" :class="led.tab === 'bs' ? 'on' : ''">الميزانية</button>
+        <button type="button" @click="led.tab = 'rc'; led.acc = ''" :class="led.tab === 'rc' ? 'on' : ''">المطابقة <b x-show="ledReconBad.length" class="lg-badge" x-text="ledReconBad.length"></b></button>
+      </div>
+    </div>
+    <div class="lg-body overflow-y-auto custom-scrollbar">
+
+      <!-- دفتر أستاذ حساب -->
+      <template x-if="led.acc">
+        <div class="lg-acc">
+          <div class="flex items-center gap-2 mb-2">
+            <button @click="led.acc = ''" class="mini"><i class="fa-solid fa-arrow-right"></i> رجوع</button>
+            <b class="font-black" x-text="'دفتر أستاذ: ' + ledAccName"></b>
+          </div>
+          <table class="lg-t">
+            <thead><tr><th>التاريخ</th><th>البيان</th><th class="n">مدين</th><th class="n">دائن</th><th class="n">الرصيد</th></tr></thead>
+            <tbody>
+              <template x-for="(r, i) in ledAccRows" :key="i">
+                <tr :class="r.ref && isAdmin ? 'lg-click' : ''" @click="ledOpenRef(r.ref)">
+                  <td class="whitespace-nowrap" x-text="r.day === '2000-01-01' ? 'افتتاحي' : r.day"></td><td x-text="r.desc"></td>
+                  <td class="n" x-text="r.dr ? fmt(r.dr) : ''"></td><td class="n" x-text="r.cr ? fmt(r.cr) : ''"></td><td class="n" x-text="ledSide(r.bal)"></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+          <p x-show="!ledAccRows.length" class="text-center text-slate-400 text-sm py-6">مفيش قيود على الحساب ده في الفترة</p>
+        </div>
+      </template>
+
+      <!-- ميزان المراجعة -->
+      <template x-if="!led.acc && led.tab === 'tb'">
+        <div>
+          <div class="lg-status" :class="ledOk ? 'ok' : 'bad'">
+            <i class="fa-solid" :class="ledOk ? 'fa-circle-check' : 'fa-triangle-exclamation'"></i>
+            <span x-text="ledOk ? 'الميزان متوازن: مجموع المدين = مجموع الدائن' : 'الميزان مش متوازن — فرق ' + fmt(Math.abs(ledTB.dr - ledTB.cr))"></span>
+          </div>
+          <table class="lg-t lg-tb">
+            <thead><tr><th>الحساب</th><th class="n">مدين</th><th class="n">دائن</th><th class="n">الرصيد</th></tr></thead>
+            <template x-for="g in ledGroups" :key="g.name">
+              <tbody>
+                <tr class="lg-g" @click="led.group = led.group === g.name ? '' : g.name">
+                  <td><i class="fa-solid text-[10px] ml-1" :class="led.group === g.name ? 'fa-chevron-down' : 'fa-chevron-left'"></i><b x-text="g.name"></b> <small x-show="g.rows.length > 1" x-text="'(' + g.rows.length + ')'"></small></td>
+                  <td class="n" x-text="fmt(g.dr)"></td><td class="n" x-text="fmt(g.cr)"></td><td class="n font-black" x-text="ledSide(g.bal)"></td>
+                </tr>
+                <template x-for="r in (led.group === g.name ? g.rows : [])" :key="r.key">
+                  <tr class="lg-r lg-click" @click="led.acc = r.key">
+                    <td x-text="r.name"></td><td class="n" x-text="fmt(r.dr)"></td><td class="n" x-text="fmt(r.cr)"></td><td class="n" x-text="ledSide(r.bal)"></td>
+                  </tr>
+                </template>
+              </tbody>
+            </template>
+            <tfoot><tr><td>الإجمالي</td><td class="n" x-text="fmt(ledTB.dr)"></td><td class="n" x-text="fmt(ledTB.cr)"></td><td class="n" x-text="ledSide(ledTB.bal)"></td></tr></tfoot>
+          </table>
+          <p class="lg-note">مدين ودائن = حركة الفترة. الرصيد = لحد آخر يوم في الفترة. اضغط على أي مجموعة تفتح حساباتها، وعلى أي حساب تشوف قيوده.</p>
+        </div>
+      </template>
+
+      <!-- قائمة الدخل -->
+      <template x-if="!led.acc && led.tab === 'pl'">
+        <div class="lg-pl">
+          <h4>الإيرادات</h4>
+          <template x-for="r in ledPL.rev" :key="r.key"><p class="lg-line lg-click" @click="led.acc = r.key"><span x-text="r.name"></span><b x-text="fmt(r.v)"></b></p></template>
+          <p class="lg-line lg-sum"><span>إجمالي الإيرادات</span><b x-text="fmt(ledPL.revT)"></b></p>
+          <h4>التكاليف والمصروفات</h4>
+          <template x-for="r in ledPL.exp" :key="r.key"><p class="lg-line lg-click" @click="led.acc = r.key"><span x-text="r.name"></span><b x-text="fmt(-r.v)"></b></p></template>
+          <p class="lg-line lg-sum"><span>إجمالي التكاليف والمصروفات</span><b x-text="fmt(-ledPL.expT)"></b></p>
+          <p class="lg-line"><span>مجمل الربح (المبيعات − تكلفتها)</span><b x-text="fmt(ledPL.gross)"></b></p>
+          <p class="lg-net" :class="ledPL.net >= 0 ? 'ok' : 'bad'"><span x-text="ledPL.net >= 0 ? 'صافي الربح' : 'صافي الخسارة'"></span><b x-text="fmt(Math.abs(ledPL.net)) + ' ج'"></b></p>
+          <p class="lg-chk" :class="Math.abs(ledPLCheck.diff) < 1 ? 'ok' : 'bad'" x-text="Math.abs(ledPLCheck.diff) < 1 ? '✓ نفس صافي الربح في تقرير الأرباح' : 'فرق ' + fmt(ledPLCheck.diff) + ' عن تقرير الأرباح (' + fmt(ledPLCheck.app) + ')'"></p>
+        </div>
+      </template>
+
+      <!-- الميزانية -->
+      <template x-if="!led.acc && led.tab === 'bs'">
+        <div class="lg-bs">
+          <p class="lg-note" x-text="'المركز المالي في ' + (led.to || today())"></p>
+          <h4>الأصول (اللي عندنا)</h4>
+          <template x-for="x in ledBS.assets" :key="x[0]"><p class="lg-line"><span x-text="x[0]"></span><b x-text="fmt(x[1])"></b></p></template>
+          <p class="lg-line lg-sum"><span>إجمالي الأصول</span><b x-text="fmt(ledBS.A)"></b></p>
+          <h4>الخصوم (اللي علينا)</h4>
+          <template x-for="x in ledBS.liab" :key="x[0]"><p class="lg-line"><span x-text="x[0]"></span><b x-text="fmt(x[1])"></b></p></template>
+          <p class="lg-line lg-sum"><span>إجمالي الخصوم</span><b x-text="fmt(ledBS.L)"></b></p>
+          <h4>حقوق الملكية</h4>
+          <template x-for="x in ledBS.equity" :key="x[0]"><p class="lg-line"><span x-text="x[0]"></span><b x-text="fmt(x[1])"></b></p></template>
+          <p class="lg-line lg-sum"><span>إجمالي حقوق الملكية</span><b x-text="fmt(ledBS.E)"></b></p>
+          <p class="lg-chk" :class="Math.abs(ledBS.diff) < 1 ? 'ok' : 'bad'" x-text="Math.abs(ledBS.diff) < 1 ? '✓ الأصول = الخصوم + حقوق الملكية' : 'فرق ' + fmt(ledBS.diff)"></p>
+        </div>
+      </template>
+
+      <!-- المطابقة -->
+      <template x-if="!led.acc && led.tab === 'rc'">
+        <div>
+          <template x-if="!ledRecon"><p class="lg-note">المطابقة بتتعمل على أرصدة النهارده بس — خلّي «إلى» فاضي.</p></template>
+          <template x-if="ledRecon">
+            <div>
+              <div class="lg-status" :class="ledReconBad.length ? 'bad' : 'ok'">
+                <i class="fa-solid" :class="ledReconBad.length ? 'fa-triangle-exclamation' : 'fa-circle-check'"></i>
+                <span x-text="ledReconBad.length ? ledReconBad.length + ' حساب رصيده في الميزان مختلف عن رصيده في البرنامج' : 'كل الحسابات مطابقة لأرصدة البرنامج'"></span>
+              </div>
+              <table class="lg-t">
+                <thead><tr><th>الحساب</th><th class="n">في الميزان</th><th class="n">في البرنامج</th><th class="n">الفرق</th></tr></thead>
+                <tbody>
+                  <template x-for="r in ledRecon" :key="r.name">
+                    <tr class="lg-click" :class="r.ok ? '' : 'lg-bad'" @click="led.acc = r.acc">
+                      <td x-text="r.name"></td><td class="n" x-text="fmt(r.book)"></td><td class="n" x-text="fmt(r.app)"></td><td class="n" x-text="r.ok ? '✓' : fmt(r.diff)"></td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+              <p class="lg-note">الميزان بيتحسب من القيود، والبرنامج بيحسب كل رصيد بطريقته في شاشته. أي فرق معناه حركة ناقصة أو متسجلة غلط أو تكلفة محتاجة «إعادة حساب التكلفة».</p>
+            </div>
+          </template>
+        </div>
+      </template>
+    </div>
+  </div>
+</div>
