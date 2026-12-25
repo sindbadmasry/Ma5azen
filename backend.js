@@ -7,7 +7,7 @@
  * الخدمات الخارجية (التخزين، التشفير، الملفات) يوفرها المحرك عبر الكائن HOST.
  */
 
-const SCHEMA_VERSION = '14';
+const SCHEMA_VERSION = '15';
 
 const SHEETS = {
   Warehouses:    ['ID', 'Name', 'Location', 'Cashbox_ID', 'Notes', 'Created_At'],
@@ -25,10 +25,12 @@ const SHEETS = {
   Workers:       ['ID', 'Name', 'Job', 'Warehouse_ID', 'Phone', 'Pay_Type', 'Rate', 'Active', 'Opening_Balance', 'Notes', 'Created_At'],
   WorkerTx:      ['ID', 'Date', 'Worker_ID', 'Type', 'Period', 'Days', 'Gross', 'Amount', 'Cashbox_ID', 'Advance_Holder', 'Warehouse_ID', 'Notes', 'User', 'Edited_By', 'Edited_At'],
   Attendance:    ['ID', 'Date', 'Worker_ID', 'Status', 'User'],
-  Parties:       ['ID', 'Name', 'Phone', 'Kind', 'Notes', 'Created_At', 'Opening_Balance', 'Credit_Limit'],
+  Parties:       ['ID', 'Name', 'Phone', 'Kind', 'Notes', 'Created_At', 'Opening_Balance', 'Credit_Limit', 'Tax_No'],
   // شيكات: وارد من عميل / صادر لمورد — معلق ← اتصرف (دخل/خرج من الخزنة) أو مرتجع (رجع على الطرف)
   // العربيات (اختياري من الإعدادات): Owner = شركة / خارجي ، Owner_Party = الناقل صاحب العربية الخارجية
   Vehicles:      ['ID', 'Name', 'Plate', 'Owner', 'Owner_Party', 'Driver', 'Active', 'Notes', 'Created_At'],
+  // ضريبة القيمة المضافة على الفواتير (اختياري من الإعدادات): Kind = مبيعات / مشتريات
+  Taxes:         ['ID', 'Date', 'Ref_ID', 'Kind', 'Party', 'Base', 'Rate', 'Amount', 'Paid', 'Cashbox_ID', 'Advance_Holder', 'Partner_ID', 'User'],
   Cheques:       ['ID', 'Date', 'Direction', 'Party', 'Amount', 'Number', 'Bank', 'Due_Date', 'Status', 'Settle_Date', 'Cashbox_ID', 'Notes', 'User', 'Edited_By', 'Edited_At'],
   // الفرز القديم بالدفعات (للقراءة فقط)
   Sorts:         ['ID', 'Batch_ID', 'Date', 'Role', 'Material_ID', 'Material_Name', 'Warehouse_ID', 'Qty', 'Value', 'Waste_Qty', 'Notes', 'User', 'Edited_By', 'Edited_At'],
@@ -93,8 +95,9 @@ function handle(req) {
     }
 
     if (isWrite) {
-      const own = ownerOnlyErr_(action, data, user);
+      const own = ownerOnlyErr_(action, data, user) || permErr_(action, data, user);
       if (own) return { success: false, error: own };
+      applyNoPrice_(action, data, user);
       if (needsApproval_(action, data, user)) {
         if ((/^delete/.test(action) || data.ID) && user.role !== 'admin') requireAdmin_(user);
         lockGuard_(action, data);
@@ -222,12 +225,41 @@ function runAction_(action, data, user) {
 }
 
 /* ====================== الأمان: صاحب الشركة، الموافقات، قفل الفترة ====================== */
-const SEC_KEYS = ['Owner_User', 'Approval_On', 'Approval_Limit', 'Lock_Date'];
+const SEC_KEYS = ['Owner_User', 'Approval_On', 'Approval_Limit', 'Lock_Date', 'Perms'];
 const OWNER_ACTIONS = ['addUser', 'updateUser', 'deleteUser', 'closePeriod', 'restoreAll', 'requestCode'];
 // حاجات بتتنفذ على طول من غير موافقة حتى لو الموافقة شغالة
 const FREE_ACTIONS = ['saveAttendance', 'uploadPhoto', 'changePassword', 'decideApproval', 'cancelApproval', 'saveSetting'];
 // تعديل/حذف حاجات مهمة حتى من غير ID
 const RISKY_ACTIONS = ['rebuildCosts', 'distributeProfit', 'saveOpenings', 'saveOpeningStock', 'saveOpeningCash', 'setEquityBase', 'unsellAsset', 'savePrices'];
+/* صلاحيات الموظف بالتفصيل (Settings.Perms = { اسم: { deny: [...], noPrice: true } }) — المدير مش بيتقيد */
+const PERM_ACTIONS = {
+  sell: { n: 'البيع' }, buy: { n: 'الشراء' },
+  pay: { n: 'القبض والدفع', a: ['savePayment', 'deletePayment', 'savePartyTransfer', 'deletePartyTransfer', 'saveWriteOff', 'deleteWriteOff'] },
+  exp: { n: 'المصروفات', a: ['saveExpense', 'deleteExpense'] },
+  move: { n: 'نقل البضاعة والفلوس', a: ['saveStockMove', 'deleteStockMove', 'saveCashTransfer', 'deleteCashTransfer', 'saveAdvance', 'deleteAdvance'] },
+  sort: { n: 'الفرز والاستخلاص', a: ['saveSort', 'deleteSort', 'saveExtract', 'deleteExtract', 'saveSettlement', 'deleteSettlement'] },
+  workers: { n: 'العمال والرواتب', a: ['saveWorker', 'deleteWorker', 'saveWorkerTx', 'deleteWorkerTx', 'payPayroll', 'saveAttendance'] },
+  cheque: { n: 'الشيكات', a: ['saveCheque', 'deleteCheque'] }
+};
+function userPerms_(user) {
+  if (!user || user.role === 'admin') return null;
+  try { const all = JSON.parse(settingValue_('Perms') || '{}'); return all[user.username] || null; } catch (e) { return null; }
+}
+function permErr_(action, data, user) {
+  const p = userPerms_(user); if (!p || !Array.isArray(p.deny)) return '';
+  let key = '';
+  if (action === 'saveInvoice' || action === 'saveTransaction') key = data.Type === 'بيع' ? 'sell' : 'buy';
+  else if (action === 'deleteInvoice' || action === 'deleteTransaction') { const t = findById_('Transactions', data.id) || readSheet_('Transactions').find(x => String(x.Invoice_ID) === String(data.id)); key = t ? (t.Type === 'بيع' ? 'sell' : 'buy') : ''; }
+  else Object.keys(PERM_ACTIONS).forEach(k => { if ((PERM_ACTIONS[k].a || []).indexOf(action) >= 0) key = k; });
+  return key && p.deny.indexOf(key) >= 0 ? 'مش مسموح لك بـ ' + PERM_ACTIONS[key].n + ' — كلّم المدير' : '';
+}
+/* «من غير أسعار»: فواتير الموظف بتتسجل بسعر القائمة، مهما بعت */
+function applyNoPrice_(action, data, user) {
+  const p = userPerms_(user); if (!p || !p.noPrice || (action !== 'saveInvoice' && action !== 'saveTransaction')) return;
+  const sale = data.Type === 'بيع';
+  const fix = l => { const m = findById_('Materials', l.Material_ID); if (m) { l.Unit_Price = num_(sale ? m.Sell_Price : m.Buy_Price); l.Disc_Amount = ''; } };
+  if (Array.isArray(data.lines)) data.lines.forEach(fix); else fix(data);
+}
 function ownerUser_() { return clean_(settingValue_('Owner_User')); }
 function isOwner_(user) { const o = ownerUser_(); return o ? o === user.username : user.role === 'admin'; }
 function ownerOnlyErr_(action, data, user) {
@@ -718,11 +750,12 @@ function getAllData_(user) {
   result.AssetTx = [];
   result.Partners = [];
   result.PartnerTx = [];
-  result.Settings = strip_(readSheet_('Settings').filter(s => ['Shop_Name', 'Shop_Phone', 'Feature_Vehicles'].indexOf(s.Key) >= 0));
+  result.Settings = strip_(readSheet_('Settings').filter(s => ['Shop_Name', 'Shop_Phone', 'Feature_Vehicles', 'Tax_On', 'Tax_Rate', 'Tax_No', 'EInvoice_On', 'Perms'].indexOf(s.Key) >= 0));
   result.Vehicles = strip_(readSheet_('Vehicles').filter(v => v.Active !== 'لا'));
   result.Users = readSheet_('Users').map(u => ({ Username: String(u.Username) }));
   result.Approvals = strip_(readSheet_('Approvals').filter(a => String(a.User) === user.username), ['Data']);
   result.Cheques = strip_(readSheet_('Cheques').filter(c => String(c.User) === user.username));
+  result.Taxes = strip_(readSheet_('Taxes').filter(t => String(t.User) === user.username));
   result.limited = true;
   return result;
 }
@@ -994,7 +1027,7 @@ function invoiceInput_(lines) {
   return {
     Type: h.Type, Party: h.Party, Warehouse_ID: h.Warehouse_ID, Date: h.Date, Notes: h.Notes,
     Paid: round_(lines.reduce((s, l) => s + num_(l.Paid), 0), 2),
-    Cashbox_ID: h.Cashbox_ID, Advance_Holder: h.Advance_Holder, Partner_ID: h.Partner_ID, Truck_No: h.Truck_No, Driver: h.Driver, Photos: h.Photos, Vehicle_ID: h.Vehicle_ID,
+    Cashbox_ID: h.Cashbox_ID, Advance_Holder: h.Advance_Holder, Partner_ID: h.Partner_ID, Truck_No: h.Truck_No, Driver: h.Driver, Photos: h.Photos, Vehicle_ID: h.Vehicle_ID, Tax_Rate: taxOf_(h.Invoice_ID || h.ID),
     Transport: transportOf_(h.Invoice_ID || h.ID),
     // الشراء: الكمية المتسجلة صافية بعد خصم الوزن، فالمدخل الأصلي = الكمية + الخصم
     lines: lines.map(l => ({ Material_ID: l.Material_ID, Gross: l.Gross, Tare: l.Tare, Qty: l.Type === 'شراء' && !num_(l.Gross) && !clean_(l.Pack_Name) ? round_(num_(l.Qty) + num_(l.Disc_Qty)) : l.Qty, Pack_Name: l.Pack_Name, Pack_Factor: l.Pack_Factor, Pack_Qty: l.Pack_Qty, Unit_Price: l.Unit_Price, Disc_Qty: l.Disc_Qty, Disc_Amount: l.Disc_Amount }))
@@ -1007,6 +1040,7 @@ function saveInvoice_(data, user) {
   if (!old.length) throw new Error('الفاتورة غير موجودة (ربما تم إقفال فترتها)');
   const oldInput = invoiceInput_(old);
   removeTransport_(data.ID);
+  removeTax_(data.ID);
   removeInvoiceLines_(old);
   try {
     const res = createInvoice_(data, user, { id: data.ID, user: old[0].User, editedBy: user.username });
@@ -1116,8 +1150,10 @@ function createInvoice_(data, user, opts) {
       created.push(obj);
     });
     if (tr) addTransport_(tr, invId, date, 'نقل فاتورة ' + type + ' - ' + party, opts, user);
+    addTax_(data, invId, date, type, party, total, paid, money, opts, user);
   } catch (e) {
     removeTransport_(invId);
+    removeTax_(invId);
     removeInvoiceLines_(created.map(c => findById_('Transactions', c.ID)).filter(Boolean));
     throw e;
   }
@@ -1157,6 +1193,7 @@ function deleteInvoice_(id, user) {
   if (!lines.length) throw new Error('الفاتورة غير موجودة');
   audit_(user, 'حذف', 'Transactions', lines[0].Invoice_ID || lines[0].ID, lines, null);
   removeTransport_(lines[0].Invoice_ID || lines[0].ID);
+  removeTax_(lines[0].Invoice_ID || lines[0].ID);
   removeInvoiceLines_(lines);
   return { success: true };
 }
@@ -1607,6 +1644,25 @@ function transportOf_(refId) {
   return { Mode: e.Rate_Mode || 'fixed', Rate: e.Rate, Amount: e.Amount, Party: e.Party, Credit: e.Credit === 'نعم', In_Cost: e.In_Cost === 'نعم', Vehicle_ID: e.Vehicle_ID,
     Cashbox_ID: e.Cashbox_ID, Advance_Holder: e.Advance_Holder, Partner_ID: e.Partner_ID };
 }
+
+/* الضريبة: سطر واحد لكل فاتورة. على البيع العميل بيدفعها وإحنا بنوردها، وعلى الشراء بندفعها للمورد ونخصمها.
+   حساب «مصلحة الضرائب» = ضريبة المبيعات − ضريبة المشتريات − اللي اتورد بسندات صرف ليها.
+   لو الفاتورة اتدفعت كاملة الضريبة بتتدفع معاها من نفس الخزنة. */
+const TAX_PARTY = 'مصلحة الضرائب';
+function addTax_(data, invId, date, type, party, total, paid, money, opts, user) {
+  const rate = round_(num_(data.Tax_Rate), 2);
+  if (!rate) return;
+  if (settingValue_('Tax_On') !== 'نعم') throw new Error('الضرايب مقفولة من الإعدادات');
+  if (rate < 0 || rate > 100) throw new Error('نسبة الضريبة غير صالحة');
+  const amount = round_(total * rate / 100, 2);
+  if (amount <= 0) return;
+  ensureParty_(TAX_PARTY, 'مورد');
+  const full = paid >= total - 0.001 && !money.Advance_Holder && !money.Partner_ID;
+  appendObj_('Taxes', { ID: 'TAX-' + invId, Date: date, Ref_ID: invId, Kind: type === 'بيع' ? 'مبيعات' : 'مشتريات', Party: party, Base: total, Rate: rate, Amount: amount,
+    Paid: full ? amount : 0, Cashbox_ID: full ? money.Cashbox_ID : '', Advance_Holder: full ? money.Advance_Holder : '', Partner_ID: full ? money.Partner_ID : '', User: opts.user || user.username });
+}
+function taxOf_(refId) { const t = readSheet_('Taxes').find(x => String(x.Ref_ID) === String(refId)); return t ? num_(t.Rate) : ''; }
+function removeTax_(refId) { readSheet_('Taxes').filter(x => String(x.Ref_ID) === String(refId)).reverse().forEach(x => deleteRow_('Taxes', x._row)); }
 
 function removeTransport_(refId) {
   readSheet_('Expenses').filter(x => String(x.Ref_ID || '') === String(refId)).reverse().forEach(x => deleteRow_('Expenses', x._row));
@@ -2083,6 +2139,7 @@ function saveParty_(data, user) {
     obj.Opening_Balance = round_(num_(data.Opening_Balance), 2);
     if (existing && num_(existing.Opening_Balance) !== obj.Opening_Balance) audit_(user, 'تعديل رصيد افتتاحي', 'Parties', existing.ID, { Opening_Balance: existing.Opening_Balance }, { Opening_Balance: obj.Opening_Balance });
   }
+  if (data.Tax_No !== undefined) obj.Tax_No = clean_(data.Tax_No);
   if (user && user.role === 'admin' && data.Credit_Limit !== undefined) obj.Credit_Limit = data.Credit_Limit === '' || data.Credit_Limit === null ? '' : round_(Math.max(num_(data.Credit_Limit), 0), 2);
   if (existing) {
     if (clean_(existing.Name) !== name) {

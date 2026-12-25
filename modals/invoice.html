@@ -74,7 +74,7 @@
           <!-- السعر -->
           <span class="lbl m-0">السعر</span>
           <div class="flex items-center gap-2">
-            <input type="number" step="any" inputmode="decimal" x-model="l.Unit_Price" :class="lineIssues(l).some(x => x.lvl === 'err') ? 'inp-bad' : ''" class="inp inp-lg flex-1" placeholder="السعر">
+            <input type="number" step="any" inputmode="decimal" x-model="l.Unit_Price" :readonly="noPriceLine(l)" :class="lineIssues(l).some(x => x.lvl === 'err') ? 'inp-bad' : ''" class="inp inp-lg flex-1" placeholder="السعر">
             <div x-show="lineTonOk(l)" class="tseg"><button type="button" @click="setLineTon(l, false)" :class="!l.ton ? 'on' : ''">بالكيلو</button><button type="button" @click="setLineTon(l, true)" :class="l.ton ? 'on' : ''">بالطن</button></div>
             <span x-show="!lineTonOk(l)" class="unit-tag" x-text="linePriceUnit(l)"></span>
           </div>
@@ -114,6 +114,12 @@
       <div class="p-3 sum-box rounded-2xl flex justify-between items-center">
         <span class="font-black text-sm" x-text="'إجمالي الفاتورة (' + invForm.lines.length + ' صنف)'"></span>
         <span class="font-black text-2xl tabular-nums" x-text="fmt(invTotal) + ' ج'"></span>
+      </div>
+      <div x-show="taxOn" class="p-3 rounded-2xl border border-violet-200 bg-violet-50 space-y-1 inv-tax">
+        <label class="flex items-center gap-2 text-sm font-black text-slate-700"><input type="checkbox" class="w-4 h-4 accent-violet-600" :checked="num(invForm.Tax_Rate) > 0" @change="invForm.Tax_Rate = $event.target.checked ? taxRate : ''"> ضريبة القيمة المضافة
+          <input x-show="num(invForm.Tax_Rate) > 0" type="number" step="any" min="0" max="100" x-model="invForm.Tax_Rate" class="inp inp-sm w-16 text-center bg-white" aria-label="نسبة الضريبة"><span x-show="num(invForm.Tax_Rate) > 0">%</span>
+          <b x-show="num(invForm.Tax_Rate) > 0" class="mr-auto tabular-nums" x-text="fmt(invTax) + ' ج'"></b></label>
+        <p x-show="num(invForm.Tax_Rate) > 0" class="text-xs font-black text-violet-800" x-text="'الإجمالي بالضريبة: ' + fmt(invTotal + invTax) + ' ج' + (invPayMode === 'full' ? ' — الضريبة بتتدفع مع الفاتورة' : ' — الضريبة بتتسجل على حساب ' + (invForm.Type === 'بيع' ? 'العميل' : 'المورد'))"></p>
       </div>
 
       <!-- الدفع -->

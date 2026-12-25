@@ -171,3 +171,37 @@
     </div>
   </div>
 </div>
+
+<!-- ===================== إقرار القيمة المضافة ===================== -->
+<div x-show="taxR.show && seeAll" x-cloak class="fixed inset-0 z-[500] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4" @keydown.escape.window="taxR.show = false">
+  <div class="lg-box bg-white w-full max-w-xl rounded-t-lg sm:rounded-lg max-h-[96vh] flex flex-col">
+    <div class="lg-top">
+      <div class="flex justify-between items-center">
+        <h3 class="font-black text-lg"><i class="fa-solid fa-file-invoice-dollar ml-1 text-violet-700"></i> إقرار القيمة المضافة</h3>
+        <button @click="taxR.show = false" class="text-slate-400 text-xl" title="إغلاق"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="lg-range">
+        <label>من <input type="date" x-model="taxR.from" class="inp inp-sm"></label>
+        <label>إلى <input type="date" x-model="taxR.to" class="inp inp-sm"></label>
+        <button @click="exportTaxReport()" class="mini"><i class="fa-solid fa-file-excel ml-1 text-emerald-700"></i> Excel</button>
+      </div>
+    </div>
+    <div class="lg-body overflow-y-auto custom-scrollbar">
+      <table class="lg-t tax-t">
+        <tbody>
+          <tr><td>ضريبة المبيعات <small class="text-slate-400" x-text="'على ' + fmt(taxReport.outBase)"></small></td><td class="n" x-text="fmt(taxReport.out)"></td></tr>
+          <tr><td>(−) ضريبة المشتريات <small class="text-slate-400" x-text="'على ' + fmt(taxReport.inpBase)"></small></td><td class="n" x-text="fmt(taxReport.inp)"></td></tr>
+          <tr class="lg-tot"><td x-text="taxReport.net >= 0 ? 'المطلوب توريده عن الفترة' : 'رصيد دائن لصالح الشركة'"></td><td class="n" x-text="fmt(Math.abs(taxReport.net))"></td></tr>
+          <tr><td>اللي اتورد للمصلحة في الفترة</td><td class="n" x-text="fmt(taxReport.paidAuth)"></td></tr>
+          <tr><td><b>على الشركة للمصلحة دلوقتي (كل الفترات)</b></td><td class="n"><b x-text="fmt(taxReport.bal)"></b></td></tr>
+        </tbody>
+      </table>
+      <p class="lg-note">التوريد: سند صرف لـ «مصلحة الضرائب». الأرقام دي للمراجعة؛ الإقرار الرسمي بيتقدم على بوابة المصلحة.</p>
+      <h4 class="font-black text-sm mt-3 mb-1">الفواتير</h4>
+      <table class="lg-t">
+        <thead><tr><th>التاريخ</th><th>الطرف</th><th class="n">القيمة</th><th class="n">الضريبة</th></tr></thead>
+        <tbody><template x-for="t in taxReport.rows" :key="t.ID"><tr><td x-text="dateKey(t.Date)"></td><td><span x-text="t.Party"></span> <small class="text-slate-400" x-text="t.Kind"></small></td><td class="n" x-text="fmt(t.Base)"></td><td class="n" x-text="fmt(t.Amount)"></td></tr></template></tbody>
+      </table>
+    </div>
+  </div>
+</div>

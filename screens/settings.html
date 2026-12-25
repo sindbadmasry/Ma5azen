@@ -41,11 +41,26 @@
               <p class="font-black text-sm" x-text="u.Username"></p>
               <p class="text-[10px] font-bold text-slate-400" x-text="u.Role === 'admin' ? 'مدير - كل الصلاحيات' : (u.Role === 'viewer' ? 'مراقب - عرض فقط لكل البيانات' : 'موظف - ' + (u.Warehouse_ID ? whName(u.Warehouse_ID) : 'كل المخازن'))"></p>
               <p x-show="u.Active === 'لا'" class="text-[10px] font-black text-rose-600">موقوف</p>
+              <p x-show="u.Role !== 'admin' && u.Role !== 'viewer'" class="text-[10px] font-black text-violet-700" x-text="'الصلاحيات: ' + permSummary(u.Username)"></p>
             </div>
             <div class="flex gap-3">
+              <button x-show="u.Role !== 'admin' && u.Role !== 'viewer'" @click="editPerms(u.Username)" class="text-violet-500 perm-btn" title="الصلاحيات"><i class="fa-solid fa-user-shield"></i></button>
               <button @click="openUserModal(u)" class="text-slate-400"><i class="fa-solid fa-pen"></i></button>
               <button x-show="u.Username !== user.username" @click="confirmDelete('deleteUser', u.Username, 'حذف المستخدم ' + u.Username + '؟', 'username')" class="text-rose-500"><i class="fa-solid fa-trash"></i></button>
             </div>
+          </div>
+        </template>
+        <template x-if="permEd">
+          <div class="p-3 rounded-2xl border border-violet-200 bg-violet-50 space-y-2 perm-ed">
+            <p class="font-black text-sm" x-text="'صلاحيات ' + permEd.u"></p>
+            <p class="text-[10px] font-bold text-slate-500">علّم اللي <b>مش</b> مسموح له يعمله. الباقي مسموح حسب مخزنه.</p>
+            <div class="grid grid-cols-2 gap-1">
+              <template x-for="p in PERM_LIST" :key="p[0]">
+                <label class="flex items-center gap-2 text-xs font-black"><input type="checkbox" class="w-4 h-4 accent-rose-600" :value="p[0]" x-model="permEd.deny"> <span x-text="'ممنوع ' + p[1]"></span></label>
+              </template>
+            </div>
+            <label class="flex items-center gap-2 text-xs font-black"><input type="checkbox" class="w-4 h-4 accent-violet-600" x-model="permEd.noPrice"> من غير أسعار: فواتيره بتتسجل بسعر القائمة ومايقدرش يغيّره</label>
+            <div class="flex gap-2"><button @click="permEd = null" class="flex-1 py-2 bg-white rounded-xl font-black text-sm">رجوع</button><button @click="savePerms()" class="flex-1 py-2 bg-violet-700 text-white rounded-xl font-black text-sm perm-save">حفظ</button></div>
           </div>
         </template>
         <button @click="openUserModal()" class="w-full py-3 bg-slate-800 text-white rounded-2xl font-black text-sm"><i class="fa-solid fa-user-plus ml-1"></i> إضافة مستخدم</button>
@@ -66,6 +81,34 @@
         <input type="password" x-model="pwForm.newPassword" placeholder="كلمة المرور الجديدة" class="inp text-sm">
         <button @click="changePassword()" class="w-full py-3 bg-slate-800 text-white rounded-2xl font-black text-sm">تغيير</button>
         </div>
+      </div>
+
+      <template x-if="isAdmin"><p class="st-gh">الضرايب</p></template>
+      <div x-show="isAdmin" class="st-grp tax-grp">
+        <label class="st-row st-static">
+          <i class="ic fa-solid fa-percent text-violet-700"></i>
+          <span class="t"><b>ضريبة القيمة المضافة</b><small x-text="taxOn ? 'شغالة — تقدر تضيفها على أي فاتورة، وحساب «مصلحة الضرائب» بيتحسب لوحده' : 'مقفولة — الفواتير من غير ضريبة'"></small></span>
+          <input type="checkbox" class="w-5 h-5 accent-violet-600 st-tax" :checked="taxOn" @change="taxSave('Tax_On', $event.target.checked ? 'نعم' : '', $event.target.checked ? 'الضرايب اتفتحت' : 'الضرايب اتقفلت')">
+        </label>
+        <template x-if="taxOn">
+          <div>
+            <div class="st-row st-static"><i class="ic fa-solid fa-hashtag"></i><span class="t"><b>النسبة</b><small>الافتراضي 14%</small></span>
+              <input type="number" min="0" max="100" step="any" :value="taxRate" @change="taxSave('Tax_Rate', $event.target.value)" class="inp inp-sm w-20 text-center" aria-label="نسبة الضريبة"></div>
+            <label class="st-row st-static"><i class="ic fa-solid fa-check-double"></i><span class="t"><b>كل فاتورة جديدة بضريبة</b><small>تقدر تشيلها من الفاتورة نفسها</small></span>
+              <input type="checkbox" class="w-5 h-5 accent-violet-600" :checked="setting('Tax_Default', '') === 'نعم'" @change="taxSave('Tax_Default', $event.target.checked ? 'نعم' : '')"></label>
+            <div class="st-row st-static"><i class="ic fa-solid fa-id-card"></i><span class="t"><b>رقم التسجيل الضريبي للشركة</b></span>
+              <input type="text" :value="setting('Tax_No', '')" @change="taxSave('Tax_No', $event.target.value)" class="inp inp-sm w-36" aria-label="رقم التسجيل الضريبي"></div>
+            <label class="st-row st-static"><i class="ic fa-solid fa-file-code"></i><span class="t"><b>الفاتورة الإلكترونية</b><small>زرار في كل فاتورة بيطلّع ملفها بصيغة المنظومة. الإرسال محتاج بيانات التسجيل وشهادة التوقيع</small></span>
+              <input type="checkbox" class="w-5 h-5 accent-violet-600 st-einv" :checked="eInvOn" @change="taxSave('EInvoice_On', $event.target.checked ? 'نعم' : '')"></label>
+            <div x-show="eInvOn" class="st-fold grid grid-cols-2 gap-2">
+              <div><label class="lbl">كود النشاط</label><input :value="setting('ETA_Activity', '')" @change="taxSave('ETA_Activity', $event.target.value)" class="inp text-sm"></div>
+              <div><label class="lbl">المحافظة</label><input :value="setting('ETA_Gov', '')" @change="taxSave('ETA_Gov', $event.target.value)" class="inp text-sm"></div>
+              <div><label class="lbl">المدينة</label><input :value="setting('ETA_City', '')" @change="taxSave('ETA_City', $event.target.value)" class="inp text-sm"></div>
+              <div><label class="lbl">الشارع والمبنى</label><input :value="setting('ETA_Street', '')" @change="taxSave('ETA_Street', $event.target.value)" class="inp text-sm"></div>
+            </div>
+            <button @click="openTaxReport()" class="st-row"><i class="ic fa-solid fa-file-invoice-dollar"></i><span class="t"><b>إقرار القيمة المضافة</b><small x-text="'على الشركة للمصلحة دلوقتي: ' + fmt(-partyBalance(TAX_PARTY)) + ' ج'"></small></span><i class="fa-solid fa-chevron-left chev"></i></button>
+          </div>
+        </template>
       </div>
 
       <template x-if="isAdmin"><p class="st-gh">الأمان</p></template>

@@ -15,6 +15,7 @@
         </div>
         <p class="text-[10px] font-bold text-slate-400 mt-1">«عليه» = فلوس لينا عنده ، «له» = فلوس ليه عندنا. بيظهر أول سطر في كشف حسابه. لو اعتمدت بداية رأس المال قبل كده، اعتمدها تاني بعد ما تسجل الأرصدة.</p>
       </div>
+      <div x-show="taxOn"><label class="lbl">رقم التسجيل الضريبي</label><input type="text" x-model="partyForm.Tax_No" class="inp" id="party-taxno" placeholder="اختياري — بيظهر في الفاتورة الضريبية"></div>
       <div x-show="isAdmin && partyForm.Kind !== 'مورد'">
         <label class="lbl">حد الائتمان (أقصى مبلغ يبقى عليه)</label>
         <input type="number" step="any" min="0" x-model="partyForm.Credit_Limit" class="inp" id="party-limit" placeholder="من غير حد">
@@ -61,7 +62,7 @@
                 <template x-if="r.ref">
                   <span class="flex gap-2">
                     <button @click="openEdit(r.ref)" class="text-slate-400 hover:text-amber-600"><i class="fa-solid fa-pen"></i></button>
-                    <button @click="confirmDelete(deleteActionOf(r.ref.type), r.ref.rec.ID, 'حذف هذه الحركة؟')" class="text-slate-400 hover:text-rose-600"><i class="fa-solid fa-trash"></i></button>
+                    <button x-show="r.ref.type !== 'tax'" @click="confirmDelete(deleteActionOf(r.ref.type), r.ref.rec.ID, 'حذف هذه الحركة؟')" class="text-slate-400 hover:text-rose-600"><i class="fa-solid fa-trash"></i></button>
                   </span>
                 </template>
               </td>

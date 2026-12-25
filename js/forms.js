@@ -11,6 +11,7 @@ window.KhordaParts.push(() => ({
         const inv = this.invoices.find(i => i.ID === r.Ref_ID), mv = (this.data.StockMoves || []).find(m => m.ID === r.Ref_ID);
         if (inv) this.openInvoice(inv.Type, null, inv); else if (mv) this.openMoveModal(mv.Type, null, mv); else this.notify('الفاتورة / الحركة المرتبطة غير موجودة', 'error');
       }
+      else if (ref.type === 'tax') { const inv = this.invoices.find(i => i.ID === r.Ref_ID); if (inv) this.openInvoice(inv.Type, null, inv); }
       else if (ref.type === 'exp') this.openExpenseModal('', r);
       else if (ref.type === 'adv') this.openAdvanceModal(r.Type, '', '', r);
       else if (ref.type === 'ct') this.openCashTransferModal(r);
@@ -38,7 +39,7 @@ window.KhordaParts.push(() => ({
         this.invForm = {
           ID: inv.ID, orig: inv.Date, Type: inv.Type, Warehouse_ID: this.txWh(inv), Party: cash ? '' : inv.Party,
           Paid: Math.abs(inv.Paid - inv.Total) < 0.01 ? '' : inv.Paid, Source: this.srcOf(inv), Date: this.dateKey(inv.Date), Notes: inv.Notes || '',
-          Truck_No: inv.Truck_No || '', Driver: inv.Driver || '', Vehicle_ID: (inv.lines[0] || {}).Vehicle_ID || '', Photos: this.photoIds(inv.Photos), newPhotos: [],
+          Truck_No: inv.Truck_No || '', Driver: inv.Driver || '', Vehicle_ID: (inv.lines[0] || {}).Vehicle_ID || '', Tax_Rate: this.invTaxRec(inv.ID) ? this.num(this.invTaxRec(inv.ID).Rate) : '', Photos: this.photoIds(inv.Photos), newPhotos: [],
           lines: inv.lines.map(t => { const tk = !!this.priceTon && !t.Pack_Name && this.isKgMat(this.materialById(t.Material_ID)); return { key: ++this.lineKey, Material_ID: t.Material_ID, Pack_Name: t.Pack_Name || '', useScale: !!t.Gross, Gross: t.Gross === '' || t.Gross == null ? t.Gross : (tk ? this.rnd(this.num(t.Gross) / 1000, 6) : t.Gross), Tare: t.Gross === '' || t.Gross == null ? t.Tare : (tk ? this.rnd(this.num(t.Tare) / 1000, 6) : t.Tare),
             Qty: t.Pack_Name ? t.Pack_Qty : ((q => tk ? this.rnd(q / 1000, 6) : q)(inv.Type === 'شراء' && !t.Gross ? this.round(this.num(t.Qty) + this.num(t.Disc_Qty)) : this.num(t.Qty))), Unit_Price: tk ? this.rnd(this.num(t.Unit_Price) * 1000, 4) : t.Unit_Price, ton: tk,
             dOn: !!(this.num(t.Disc_Qty) || this.num(t.Disc_Amount)), Disc_Qty: this.num(t.Disc_Qty) ? (tk ? this.rnd(this.num(t.Disc_Qty) / 1000, 6) : this.num(t.Disc_Qty)) : '', dTon: tk, Disc_Amount: this.num(t.Disc_Amount) || '' }; }),
@@ -47,7 +48,7 @@ window.KhordaParts.push(() => ({
         };
       } else {
         const wh = this.myWarehouses.some(w => w.ID === this.workWh) ? this.workWh : (this.myWarehouses[0] || {}).ID;
-        this.invForm = { ID: '', Type: type, Warehouse_ID: wh, Party: '', Paid: '', Source: this.entrySrc(wh, type === 'شراء' ? 'pay' : 'get'), Date: this.entryDate, Notes: '', Truck_No: '', Driver: '', Vehicle_ID: '', Photos: [], newPhotos: [], lines: [], T: this.newTransport(null, wh, type === 'شراء'), part: false, ackSig: '', prevParty: '', savedMsg: '', more: false };
+        this.invForm = { ID: '', Type: type, Warehouse_ID: wh, Party: '', Paid: '', Source: this.entrySrc(wh, type === 'شراء' ? 'pay' : 'get'), Date: this.entryDate, Notes: '', Truck_No: '', Driver: '', Vehicle_ID: '', Tax_Rate: this.taxOn && this.setting('Tax_Default', '') === 'نعم' ? this.taxRate : '', Photos: [], newPhotos: [], lines: [], T: this.newTransport(null, wh, type === 'شراء'), part: false, ackSig: '', prevParty: '', savedMsg: '', more: false };
         this.invForm.lines.push(this.newLine(mat));
       }
       this.invModal.show = true;
@@ -195,6 +196,7 @@ window.KhordaParts.push(() => ({
         })
       };
       payload.Vehicle_ID = f.Vehicle_ID || '';
+      payload.Tax_Rate = this.taxOn && this.num(f.Tax_Rate) > 0 ? this.num(f.Tax_Rate) : '';
       if (payload.Transport && f.Vehicle_ID && f.Vehicle_ID !== 'SUP') payload.Transport.Vehicle_ID = f.Vehicle_ID;
       if (f.lines.some(l => this.num(l.Unit_Price) === 0)) payload.Zero_OK = true;
       const label = 'فاتورة ' + f.Type + (f.Party ? ' - ' + f.Party : '') + ' (' + this.fmt(this.invTotal) + ' ج)';
@@ -539,6 +541,7 @@ window.KhordaParts.push(() => ({
       this.partyForm = p ? { ID: p.ID, Name: p.Name, Phone: p.Phone, Kind: p.Kind || 'عميل', Notes: p.Notes, OB: ob ? Math.abs(ob) : '', OB_Side: ob < 0 ? 'له' : (ob > 0 ? 'عليه' : (String(p.Kind).includes('مورد') && !String(p.Kind).includes('عميل') ? 'له' : 'عليه')) }
         : { ID: '', Name: '', Phone: '', Kind: 'مورد', Notes: '', OB: '', OB_Side: 'له' };
       this.partyForm.Credit_Limit = p && this.num(p.Credit_Limit) ? this.num(p.Credit_Limit) : '';
+      this.partyForm.Tax_No = p ? p.Tax_No || '' : '';
       this.partyModal.show = true;
     },
     async saveParty() {
@@ -546,6 +549,7 @@ window.KhordaParts.push(() => ({
       if (!f.Name) return this.notify('أدخل الاسم', 'error');
       if (this.num(f.OB) < 0) return this.notify('اكتب الرصيد الافتتاحي بالموجب واختار عليه أو له', 'error');
       const data = { ID: f.ID, Name: f.Name, Phone: f.Phone, Kind: f.Kind, Notes: f.Notes };
+      if (this.taxOn) data.Tax_No = f.Tax_No || '';
       if (this.isAdmin) { data.Opening_Balance = this.round(this.num(f.OB) * (f.OB_Side === 'له' ? -1 : 1)); data.Credit_Limit = f.Credit_Limit === '' || f.Credit_Limit === null || f.Credit_Limit === undefined ? '' : this.num(f.Credit_Limit); }
       if (await this.run('saveParty', data, 'تم الحفظ')) this.partyModal.show = false;
     },

@@ -132,6 +132,13 @@ window.KhordaParts.push(() => ({
         if (w.Type === 'خصم مكتسب') add(w.Date, 'خصم مكتسب من ' + w.Party, null, [[party, v], ['woearned', -v]]);
         else add(w.Date, w.Type + ': ' + w.Party, null, [['wo', v], [party, -v]]);
       });
+      // الضريبة: بتتحمل على العميل/المورد وتتقيد لحساب مصلحة الضرائب، ولو اتدفعت مع الفاتورة بتعدّي على الخزنة
+      (D.Taxes || []).forEach(t => {
+        const party = 'party:' + String(t.Party).trim(), auth = 'party:' + this.TAX_PARTY, v = this.num(t.Amount), pd = this.num(t.Paid), cb = 'cash:' + (t.Cashbox_ID || this.generalCb), sale = t.Kind === 'مبيعات';
+        const tag = 'ضريبة ' + t.Kind + ' - ' + t.Party;
+        add(t.Date, tag, null, sale ? [[party, v], [auth, -v]] : [[auth, v], [party, -v]]);
+        if (pd) add(t.Date, 'دفع ' + tag, null, sale ? [[cb, pd], [party, -pd]] : [[party, pd], [cb, -pd]]);
+      });
       // الشيكات: الوارد بيبقى أصل تحت التحصيل لحد ما يتصرف، والصادر التزام لحد ما يتصرف
       (D.Cheques || []).forEach(c => {
         const inn = c.Direction !== 'صادر', v = this.num(c.Amount), party = 'party:' + String(c.Party).trim(), cb = 'cash:' + (c.Cashbox_ID || this.generalCb);

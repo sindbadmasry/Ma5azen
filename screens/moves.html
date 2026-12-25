@@ -79,6 +79,8 @@
                         <p x-show="inv.Truck_No" x-text="'العربية: ' + inv.Truck_No + (inv.Driver ? ' — السواق: ' + inv.Driver : '')"></p>
                         <p x-show="inv.Notes" class="text-slate-500" x-text="'ملاحظات: ' + inv.Notes"></p>
                         <button x-show="inv.Truck_No || inv.lines.some(l => l.Gross)" @click="printTicket(inv)" class="tbtn mt-1"><i class="fa-solid fa-ticket"></i> تذكرة ميزان</button>
+                        <button x-show="taxOn && invTaxRec(inv.ID)" @click="printTaxInvoice(inv)" class="tbtn mt-1"><i class="fa-solid fa-receipt"></i> فاتورة ضريبية</button>
+                        <button x-show="eInvOn" @click="exportEInvoice(inv)" class="tbtn mt-1 einv-btn"><i class="fa-solid fa-file-code"></i> إلكترونية</button>
                         <div x-show="photoIds(inv.Photos).length" class="flex gap-2 flex-wrap mt-1">
                           <template x-for="pid in photoIds(inv.Photos)" :key="pid"><a :href="photoUrl(pid)" target="_blank" rel="noopener"><img :src="photoThumb(pid)" alt="صورة" loading="lazy" class="w-14 h-14 object-cover rounded bg-slate-100"></a></template>
                         </div>
@@ -127,6 +129,8 @@
                 <button @click="printInvoice(inv)" class="mini bg-slate-100 text-slate-600"><i class="fa-solid fa-print ml-1"></i> طباعة</button>
                 <button @click="asPdf(() => printInvoice(inv))" class="mini bg-rose-50 text-rose-700"><i class="fa-solid fa-file-pdf ml-1"></i> PDF</button>
                 <button x-show="inv.Truck_No || inv.lines.some(l => l.Gross)" @click="printTicket(inv)" class="mini bg-slate-100 text-slate-600"><i class="fa-solid fa-ticket ml-1"></i> تذكرة ميزان</button>
+                <button x-show="taxOn && invTaxRec(inv.ID)" @click="printTaxInvoice(inv)" class="mini bg-violet-50 text-violet-700"><i class="fa-solid fa-receipt ml-1"></i> فاتورة ضريبية</button>
+                <button x-show="eInvOn" @click="exportEInvoice(inv)" class="mini bg-violet-50 text-violet-700"><i class="fa-solid fa-file-code ml-1"></i> إلكترونية</button>
                 <button @click="waInvoice(inv)" class="mini bg-emerald-50 text-emerald-700"><i class="fa-brands fa-whatsapp ml-1"></i> واتساب</button>
                 <button x-show="isAdmin" @click="openEdit({type:'inv', rec:inv})" class="mini bg-amber-50 text-amber-700"><i class="fa-solid fa-pen ml-1"></i> تعديل</button>
                 <button x-show="isAdmin" @click="confirmDelete('deleteInvoice', inv.ID, 'حذف الفاتورة بالكامل؟ سيتم تعديل المخزون تلقائياً.')" class="mini bg-rose-50 text-rose-600"><i class="fa-solid fa-trash ml-1"></i> حذف</button>

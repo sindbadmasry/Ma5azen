@@ -289,7 +289,7 @@ window.KhordaParts.push(() => ({
       if (!ls.length) return 'اختار الصنف واكتب الكمية والسعر';
       const buy = f.Type === 'شراء', party = String(f.Party || '').trim() || (buy ? 'مورد نقدي' : 'عميل نقدي');
       let s;
-      if (ls.length === 1) { const l = ls[0], m = this.lineMat(l); s = b(this.qtyNice(m, this.lineBase(l), l) + ' ' + m.Name); }
+      if (ls.length === 1) { const l = ls[0], m = this.lineMat(l); s = b(this.qtyNice(m, this.lineBase(l), l) + ' ' + (m ? m.Name : '')); }
       else s = b(ls.length + ' أصناف');
       s = (buy ? 'شراء ' : 'بيع ') + s + (buy ? ' من ' : ' لـ ') + b(party) + (buy ? ' ← ' : ' من ') + b(this.whName(f.Warehouse_ID));
       const total = this.invTotal;

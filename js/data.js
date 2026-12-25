@@ -197,6 +197,7 @@ window.KhordaParts.push(() => ({
         (this.data.Expenses || []).forEach(e => { if (e.Credit === 'نعم') names.add(String(e.Party || '').trim()); });
         (this.data.WriteOffs || []).forEach(w => names.add(String(w.Party).trim()));
         (this.data.Cheques || []).forEach(c => names.add(String(c.Party).trim()));
+        if ((this.data.Taxes || []).length) names.add(this.TAX_PARTY);
         (this.data.AssetTx || []).forEach(t => { if (t.Credit === 'نعم') names.add(String(t.Party || '').trim()); });
         names.forEach(n => { if (n) b.party[n] = last(this.partyRows(n)); });
         (this.data.Cashboxes || []).forEach(c => { b.cash[c.ID] = last(this.cashboxRows(c.ID)); });
@@ -500,6 +501,7 @@ window.KhordaParts.push(() => ({
         rows.push({ date: c.Date, desc: tag, a: inn ? 0 : v, b: inn ? v : 0, ref: { type: 'chq', rec: c } });
         if (c.Status === 'مرتجع') rows.push({ date: c.Settle_Date || c.Date, desc: 'رجوع ' + tag, a: inn ? v : 0, b: inn ? 0 : v, ref: { type: 'chq', rec: c } });
       });
+      this.taxPartyRows(name).forEach(r => rows.push(r));
       (this.data.WriteOffs || []).filter(w => String(w.Party).trim() === name).forEach(w => {
         const earned = w.Type === 'خصم مكتسب';
         rows.push({ date: w.Date, desc: w.Type + (w.Notes ? ' - ' + w.Notes : ''), a: earned ? this.num(w.Amount) : 0, b: earned ? 0 : this.num(w.Amount), ref: { type: 'wo', rec: w } });
@@ -531,6 +533,7 @@ window.KhordaParts.push(() => ({
         const inn = c.Direction !== 'صادر', v = this.num(c.Amount);
         rows.push({ date: c.Settle_Date || c.Date, desc: 'صرف شيك ' + (inn ? 'من ' : 'لـ ') + c.Party + (c.Number ? ' رقم ' + c.Number : ''), a: inn ? v : 0, b: inn ? 0 : v, ref: { type: 'chq', rec: c } });
       });
+      (this.data.Taxes || []).filter(t => this.num(t.Paid) && String(t.Cashbox_ID || this.generalCb) === String(id)).forEach(t => rows.push({ date: t.Date, desc: 'ضريبة فاتورة ' + (t.Kind === 'مبيعات' ? 'بيع' : 'شراء') + ' - ' + t.Party, a: t.Kind === 'مبيعات' ? this.num(t.Paid) : 0, b: t.Kind === 'مبيعات' ? 0 : this.num(t.Paid), ref: { type: 'tax', rec: t } }));
       (this.data.CashCounts || []).filter(c => String(c.Cashbox_ID) === String(id)).forEach(c => rows.push({ date: c.Date, desc: 'جرد خزنة: ' + c.Type + (c.Notes ? ' - ' + c.Notes : ''), a: c.Type === 'زيادة' ? this.num(c.Amount) : 0, b: c.Type === 'عجز' ? this.num(c.Amount) : 0, ref: { type: 'cc', rec: c } }));
       return this.finishRows(rows);
     },
