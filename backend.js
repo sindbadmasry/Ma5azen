@@ -7,7 +7,7 @@
  * الخدمات الخارجية (التخزين، التشفير، الملفات) يوفرها المحرك عبر الكائن HOST.
  */
 
-const SCHEMA_VERSION = '12';
+const SCHEMA_VERSION = '13';
 
 const SHEETS = {
   Warehouses:    ['ID', 'Name', 'Location', 'Cashbox_ID', 'Notes', 'Created_At'],
@@ -25,7 +25,9 @@ const SHEETS = {
   Workers:       ['ID', 'Name', 'Job', 'Warehouse_ID', 'Phone', 'Pay_Type', 'Rate', 'Active', 'Opening_Balance', 'Notes', 'Created_At'],
   WorkerTx:      ['ID', 'Date', 'Worker_ID', 'Type', 'Period', 'Days', 'Gross', 'Amount', 'Cashbox_ID', 'Advance_Holder', 'Warehouse_ID', 'Notes', 'User', 'Edited_By', 'Edited_At'],
   Attendance:    ['ID', 'Date', 'Worker_ID', 'Status', 'User'],
-  Parties:       ['ID', 'Name', 'Phone', 'Kind', 'Notes', 'Created_At', 'Opening_Balance'],
+  Parties:       ['ID', 'Name', 'Phone', 'Kind', 'Notes', 'Created_At', 'Opening_Balance', 'Credit_Limit'],
+  // شيكات: وارد من عميل / صادر لمورد — معلق ← اتصرف (دخل/خرج من الخزنة) أو مرتجع (رجع على الطرف)
+  Cheques:       ['ID', 'Date', 'Direction', 'Party', 'Amount', 'Number', 'Bank', 'Due_Date', 'Status', 'Settle_Date', 'Cashbox_ID', 'Notes', 'User', 'Edited_By', 'Edited_At'],
   // الفرز القديم بالدفعات (للقراءة فقط)
   Sorts:         ['ID', 'Batch_ID', 'Date', 'Role', 'Material_ID', 'Material_Name', 'Warehouse_ID', 'Qty', 'Value', 'Waste_Qty', 'Notes', 'User', 'Edited_By', 'Edited_At'],
   // الفرز المستمر: استخلاص نواتج من خلطة مخصصة للفرز (بسعر قائمة الاستخلاص)، ثم تصفية يدوية لكمية اتفرزت
@@ -188,6 +190,10 @@ function runAction_(action, data, user) {
     // العملاء والموردين
     saveParty:          () => saveParty_(data, user),
     deleteParty:        admin(() => deleteById_('Parties', data.id, user)),
+    // الشيكات
+    saveCheque:         addOrAdminEdit(() => saveCheque_(data, user)),
+    setChequeStatus:    admin(() => setChequeStatus_(data, user)),
+    deleteCheque:       admin(() => deleteById_('Cheques', data.id, user)),
     // النسخ الاحتياطي والإقفال والسجل
     exportAll:          admin(() => exportAll_()),
     requestCode:        admin(() => requestCode_(data, user)),
@@ -214,7 +220,7 @@ function runAction_(action, data, user) {
 const SEC_KEYS = ['Owner_User', 'Approval_On', 'Approval_Limit', 'Lock_Date'];
 const OWNER_ACTIONS = ['addUser', 'updateUser', 'deleteUser', 'closePeriod', 'restoreAll', 'requestCode'];
 // حاجات بتتنفذ على طول من غير موافقة حتى لو الموافقة شغالة
-const FREE_ACTIONS = ['saveAttendance', 'uploadPhoto', 'changePassword', 'decideApproval', 'cancelApproval', 'saveParty', 'saveSetting'];
+const FREE_ACTIONS = ['saveAttendance', 'uploadPhoto', 'changePassword', 'decideApproval', 'cancelApproval', 'saveSetting'];
 // تعديل/حذف حاجات مهمة حتى من غير ID
 const RISKY_ACTIONS = ['rebuildCosts', 'distributeProfit', 'saveOpenings', 'saveOpeningStock', 'saveOpeningCash', 'setEquityBase', 'unsellAsset', 'savePrices'];
 function ownerUser_() { return clean_(settingValue_('Owner_User')); }
@@ -231,18 +237,23 @@ function approvalAmount_(action, data) {
 function needsApproval_(action, data, user) {
   if (clean_(settingValue_('Approval_On')) !== 'نعم' || !ownerUser_() || isOwner_(user)) return false;
   if (FREE_ACTIONS.indexOf(action) >= 0 || READ_ACTIONS.indexOf(action) >= 0) return false;
-  if (/^delete/.test(action) || RISKY_ACTIONS.indexOf(action) >= 0) return true;
+  if (/^delete/.test(action) || RISKY_ACTIONS.indexOf(action) >= 0 || action === 'setChequeStatus') return true;
+  // تعديل بيانات عميل/مورد عادي، إلا لو بيغيّر الرصيد الافتتاحي أو حد الائتمان
+  if (action === 'saveParty') {
+    const old = clean_(data.ID) && findById_('Parties', data.ID);
+    return !!old && ((data.Opening_Balance !== undefined && round_(num_(data.Opening_Balance), 2) !== round_(num_(old.Opening_Balance), 2)) || (data.Credit_Limit !== undefined && num_(data.Credit_Limit) !== num_(old.Credit_Limit)));
+  }
   if (/^save/.test(action) && clean_(data.ID)) return true;
   const limit = num_(settingValue_('Approval_Limit'));
   return limit > 0 && approvalAmount_(action, data) >= limit;
 }
 const APPROVAL_NAMES = { Invoice: 'فاتورة', Transaction: 'فاتورة', StockMove: 'حركة مخزن', Sort: 'فرز', Extract: 'استخلاص', Settlement: 'تصفية', Partner: 'شريك', PartnerTx: 'حركة شريك',
   Payment: 'سند', CashCount: 'جرد خزنة', WriteOff: 'شطب', Expense: 'مصروف', CashTransfer: 'تحويل خزنة', PartyTransfer: 'تحويل بين حسابين', Advance: 'سلفة/عهدة',
-  Worker: 'عامل', WorkerTx: 'حركة عامل', Material: 'صنف', Warehouse: 'مخزن', Cashbox: 'خزنة', Asset: 'أصل', AssetTx: 'حركة أصل', Party: 'عميل/مورد', OpeningStock: 'بضاعة أول المدة' };
+  Worker: 'عامل', WorkerTx: 'حركة عامل', Material: 'صنف', Cheque: 'شيك', Warehouse: 'مخزن', Cashbox: 'خزنة', Asset: 'أصل', AssetTx: 'حركة أصل', Party: 'عميل/مورد', OpeningStock: 'بضاعة أول المدة' };
 function approvalSummary_(action, data) {
   const m = /^(save|delete)(\w+)$/.exec(action);
   const verb = !m ? '' : m[1] === 'delete' ? 'حذف' : clean_(data.ID) ? 'تعديل' : 'إضافة';
-  const what = m ? (APPROVAL_NAMES[m[2]] || m[2]) : ({ rebuildCosts: 'إعادة حساب التكلفة', distributeProfit: 'توزيع أرباح', unsellAsset: 'إلغاء بيع أصل', savePrices: 'تعديل أسعار', setEquityBase: 'اعتماد رأس المال' }[action] || action);
+  const what = m ? (APPROVAL_NAMES[m[2]] || m[2]) : ({ rebuildCosts: 'إعادة حساب التكلفة', distributeProfit: 'توزيع أرباح', unsellAsset: 'إلغاء بيع أصل', setChequeStatus: 'تغيير حالة شيك', savePrices: 'تعديل أسعار', setEquityBase: 'اعتماد رأس المال' }[action] || action);
   const who = clean_(data.Party || data.Description || data.Holder || data.Name || data.Material_Name || '');
   const amt = approvalAmount_(action, data);
   return [verb, what, who, amt ? '(' + round_(amt, 2) + ')' : ''].filter(Boolean).join(' ');
@@ -285,13 +296,14 @@ function cancelApproval_(data, user) {
 /* قفل الفترة: محدش يضيف أو يعدّل أو يحذف عملية بتاريخ لحد يوم القفل */
 const LOCK_SHEETS = { Invoice: ['Transactions', 'Invoice_ID'], Transaction: ['Transactions', 'ID'], StockMove: ['StockMoves'], Sort: ['Sorts', 'Batch_ID'], Extract: ['Extracts', 'Batch_ID'],
   Settlement: ['Settlements'], PartnerTx: ['PartnerTx', 'Batch_ID'], Payment: ['Payments'], CashCount: ['CashCounts'], WriteOff: ['WriteOffs'], Expense: ['Expenses'], CashTransfer: ['CashTransfers'],
-  PartyTransfer: ['PartyTransfers'], Advance: ['Advances'], WorkerTx: ['WorkerTx'], AssetTx: ['AssetTx'], Attendance: ['Attendance'] };
+  PartyTransfer: ['PartyTransfers'], Advance: ['Advances'], WorkerTx: ['WorkerTx'], AssetTx: ['AssetTx'], Attendance: ['Attendance'], Cheque: ['Cheques'] };
 const LOCK_OPENINGS = ['saveOpenings', 'saveOpeningStock', 'deleteOpeningStock', 'saveOpeningCash', 'setEquityBase'];
 function lockGuard_(action, data) {
   const lock = dayKey_(settingValue_('Lock_Date'));
   if (!lock) return;
   const err = () => { throw new Error('الفترة لحد ' + lock + ' مقفولة، ومفيش إضافة أو تعديل أو حذف فيها. صاحب الشركة يقدر يفتحها من الإعدادات ← الأمان'); };
   if (LOCK_OPENINGS.indexOf(action) >= 0) err();
+  if (action === 'setChequeStatus') { if (data.Settle_Date && dayKey_(data.Settle_Date) <= lock) err(); const c = findById_('Cheques', data.id); if (c && c.Settle_Date && dayKey_(c.Settle_Date) <= lock) err(); return; }
   const m = /^(save|delete)(\w+)$/.exec(action);
   if (!m || !LOCK_SHEETS[m[2]]) return;
   if (data.Date && dayKey_(data.Date) <= lock) err();
@@ -704,6 +716,7 @@ function getAllData_(user) {
   result.Settings = strip_(readSheet_('Settings').filter(s => ['Shop_Name', 'Shop_Phone'].indexOf(s.Key) >= 0));
   result.Users = readSheet_('Users').map(u => ({ Username: String(u.Username) }));
   result.Approvals = strip_(readSheet_('Approvals').filter(a => String(a.User) === user.username), ['Data']);
+  result.Cheques = strip_(readSheet_('Cheques').filter(c => String(c.User) === user.username));
   result.limited = true;
   return result;
 }
@@ -2064,9 +2077,10 @@ function saveParty_(data, user) {
     obj.Opening_Balance = round_(num_(data.Opening_Balance), 2);
     if (existing && num_(existing.Opening_Balance) !== obj.Opening_Balance) audit_(user, 'تعديل رصيد افتتاحي', 'Parties', existing.ID, { Opening_Balance: existing.Opening_Balance }, { Opening_Balance: obj.Opening_Balance });
   }
+  if (user && user.role === 'admin' && data.Credit_Limit !== undefined) obj.Credit_Limit = data.Credit_Limit === '' || data.Credit_Limit === null ? '' : round_(Math.max(num_(data.Credit_Limit), 0), 2);
   if (existing) {
     if (clean_(existing.Name) !== name) {
-      renameColumnValue_(['Transactions', 'Payments', 'Expenses', 'WriteOffs', 'AssetTx'], 'Party', clean_(existing.Name), name);
+      renameColumnValue_(['Transactions', 'Payments', 'Expenses', 'WriteOffs', 'AssetTx', 'Cheques'], 'Party', clean_(existing.Name), name);
       renameColumnValue_(['PartyTransfers'], 'From_Party', clean_(existing.Name), name);
       renameColumnValue_(['PartyTransfers'], 'To_Party', clean_(existing.Name), name);
     }
@@ -2077,6 +2091,43 @@ function saveParty_(data, user) {
   obj.Created_At = new Date();
   appendObj_('Parties', obj);
   return { success: true, id: obj.ID };
+}
+
+/* ====================== الشيكات ====================== */
+function saveCheque_(data, user) {
+  const party = clean_(data.Party), amount = round_(num_(data.Amount), 2);
+  const dir = data.Direction === 'صادر' ? 'صادر' : 'وارد';
+  if (!party) throw new Error(dir === 'وارد' ? 'اكتب اسم العميل اللي أدى الشيك' : 'اكتب اسم المورد اللي هياخد الشيك');
+  if (!(amount > 0)) throw new Error('اكتب مبلغ الشيك');
+  if (!clean_(data.Due_Date)) throw new Error('اكتب تاريخ استحقاق الشيك');
+  const existing = data.ID ? findById_('Cheques', data.ID) : null;
+  if (data.ID && !existing) throw new Error('الشيك غير موجود');
+  if (existing && existing.Status !== 'معلق') throw new Error('الشيك ده اتصرف أو اترجع — رجّعه معلق الأول عشان تعدله');
+  const obj = { Date: dateOf_(data.Date), Direction: dir, Party: party, Amount: amount, Number: clean_(data.Number), Bank: clean_(data.Bank), Due_Date: dayKey_(data.Due_Date),
+    Status: 'معلق', Settle_Date: '', Cashbox_ID: clean_(data.Cashbox_ID), Notes: clean_(data.Notes) };
+  if (!findById_('Parties', party, 'Name')) appendObj_('Parties', { ID: newId_('C'), Name: party, Kind: dir === 'وارد' ? 'عميل' : 'مورد', Created_At: new Date() });
+  if (existing) {
+    audit_(user, 'تعديل', 'Cheques', existing.ID, existing, obj);
+    obj.Edited_By = user.username; obj.Edited_At = new Date();
+    updateRow_('Cheques', existing._row, obj);
+    return { success: true, id: existing.ID };
+  }
+  stamp_(obj, {}, 'CHQ', user);
+  appendObj_('Cheques', obj);
+  return { success: true, id: obj.ID };
+}
+/** اتصرف: الفلوس دخلت/خرجت من الخزنة ، مرتجع: رجع على الطرف ، معلق: رجوع للحالة الأولى */
+function setChequeStatus_(data, user) {
+  const c = findById_('Cheques', data.id);
+  if (!c) throw new Error('الشيك غير موجود');
+  const st = clean_(data.Status);
+  if (['معلق', 'اتصرف', 'مرتجع'].indexOf(st) < 0) throw new Error('حالة غير صالحة');
+  const obj = { Status: st, Settle_Date: st === 'معلق' ? '' : dateOf_(data.Settle_Date), Cashbox_ID: st === 'اتصرف' ? (clean_(data.Cashbox_ID) || clean_(c.Cashbox_ID) || generalCashboxId_()) : clean_(c.Cashbox_ID) };
+  if (st === 'اتصرف' && !findById_('Cashboxes', obj.Cashbox_ID)) throw new Error('اختار الخزنة');
+  if (obj.Settle_Date && dayKey_(obj.Settle_Date) < dayKey_(c.Date)) throw new Error('تاريخ الصرف قبل تاريخ استلام الشيك');
+  audit_(user, 'تعديل', 'Cheques', c.ID, { Status: c.Status }, { Status: st });
+  updateRow_('Cheques', c._row, obj);
+  return { success: true };
 }
 
 function renameColumnValue_(sheetNames, column, oldVal, newVal) {

@@ -260,6 +260,7 @@ window.KhordaParts.push(() => ({
           && lines.every(l => i.lines.some(x => String(x.Material_ID) === String(l.Material_ID) && Math.abs(this.num(x.Qty) - this.lineBase(l)) < 0.001)));
         if (dup) out.push({ lvl: 'err', ack: true, t: 'فيه فاتورة بنفس البيانات متسجلة قبل كده (' + dup.ID + ') — اتأكد إنك مش بتسجلها مرتين' });
       }
+      const lim = this.invLimitIssue; if (lim) out.push(lim);
       return out;
     },
     get invAckItems() { return this.invForm.lines.reduce((a, l) => a.concat(this.lineIssues(l)), []).concat(this.invIssues).filter(w => w.ack); },

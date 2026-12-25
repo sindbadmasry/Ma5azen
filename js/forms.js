@@ -536,6 +536,7 @@ window.KhordaParts.push(() => ({
       const ob = p ? this.num(p.Opening_Balance) : 0;
       this.partyForm = p ? { ID: p.ID, Name: p.Name, Phone: p.Phone, Kind: p.Kind || 'عميل', Notes: p.Notes, OB: ob ? Math.abs(ob) : '', OB_Side: ob < 0 ? 'له' : (ob > 0 ? 'عليه' : (String(p.Kind).includes('مورد') && !String(p.Kind).includes('عميل') ? 'له' : 'عليه')) }
         : { ID: '', Name: '', Phone: '', Kind: 'مورد', Notes: '', OB: '', OB_Side: 'له' };
+      this.partyForm.Credit_Limit = p && this.num(p.Credit_Limit) ? this.num(p.Credit_Limit) : '';
       this.partyModal.show = true;
     },
     async saveParty() {
@@ -543,7 +544,7 @@ window.KhordaParts.push(() => ({
       if (!f.Name) return this.notify('أدخل الاسم', 'error');
       if (this.num(f.OB) < 0) return this.notify('اكتب الرصيد الافتتاحي بالموجب واختار عليه أو له', 'error');
       const data = { ID: f.ID, Name: f.Name, Phone: f.Phone, Kind: f.Kind, Notes: f.Notes };
-      if (this.isAdmin) data.Opening_Balance = this.round(this.num(f.OB) * (f.OB_Side === 'له' ? -1 : 1));
+      if (this.isAdmin) { data.Opening_Balance = this.round(this.num(f.OB) * (f.OB_Side === 'له' ? -1 : 1)); data.Credit_Limit = f.Credit_Limit === '' || f.Credit_Limit === null || f.Credit_Limit === undefined ? '' : this.num(f.Credit_Limit); }
       if (await this.run('saveParty', data, 'تم الحفظ')) this.partyModal.show = false;
     },
 

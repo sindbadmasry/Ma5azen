@@ -196,6 +196,7 @@ window.KhordaParts.push(() => ({
         (this.data.PartyTransfers || []).forEach(t => { names.add(String(t.From_Party).trim()); names.add(String(t.To_Party).trim()); });
         (this.data.Expenses || []).forEach(e => { if (e.Credit === 'نعم') names.add(String(e.Party || '').trim()); });
         (this.data.WriteOffs || []).forEach(w => names.add(String(w.Party).trim()));
+        (this.data.Cheques || []).forEach(c => names.add(String(c.Party).trim()));
         (this.data.AssetTx || []).forEach(t => { if (t.Credit === 'نعم') names.add(String(t.Party || '').trim()); });
         names.forEach(n => { if (n) b.party[n] = last(this.partyRows(n)); });
         (this.data.Cashboxes || []).forEach(c => { b.cash[c.ID] = last(this.cashboxRows(c.ID)); });
@@ -493,6 +494,12 @@ window.KhordaParts.push(() => ({
         rows.push({ date: e.Date, desc: 'مصاريف ' + (e.Description || e.Category), a: 0, b: this.num(e.Amount), ref: { type: 'exp', rec: e } });
       });
       (this.data.AssetTx || []).filter(t => t.Credit === 'نعم' && String(t.Party || '').trim() === name).forEach(t => rows.push(this.assetTxRow(t, t.Type === 'شراء' ? 'b' : 'a')));
+      // الشيكات: الوارد بيخصم من اللي على العميل يوم ما استلمناه، والمرتجع بيرجع عليه تاني
+      (this.data.Cheques || []).filter(c => String(c.Party).trim() === name).forEach(c => {
+        const inn = c.Direction !== 'صادر', v = this.num(c.Amount), tag = 'شيك ' + (inn ? 'وارد' : 'صادر') + (c.Number ? ' رقم ' + c.Number : '') + ' مستحق ' + this.dateKey(c.Due_Date);
+        rows.push({ date: c.Date, desc: tag, a: inn ? 0 : v, b: inn ? v : 0, ref: { type: 'chq', rec: c } });
+        if (c.Status === 'مرتجع') rows.push({ date: c.Settle_Date || c.Date, desc: 'رجوع ' + tag, a: inn ? v : 0, b: inn ? 0 : v, ref: { type: 'chq', rec: c } });
+      });
       (this.data.WriteOffs || []).filter(w => String(w.Party).trim() === name).forEach(w => {
         const earned = w.Type === 'خصم مكتسب';
         rows.push({ date: w.Date, desc: w.Type + (w.Notes ? ' - ' + w.Notes : ''), a: earned ? this.num(w.Amount) : 0, b: earned ? 0 : this.num(w.Amount), ref: { type: 'wo', rec: w } });
@@ -520,6 +527,10 @@ window.KhordaParts.push(() => ({
       });
       (this.data.WorkerTx || []).filter(t => (t.Type === 'سلفة' || t.Type === 'راتب') && this.moneyCb(t) === id && this.num(t.Amount)).forEach(t => rows.push({ date: t.Date, desc: (t.Type === 'راتب' ? 'راتب ' + t.Period + ': ' : 'سلفة عامل: ') + this.workerName(t.Worker_ID), a: 0, b: this.num(t.Amount), ref: { type: 'wtx', rec: t } }));
       (this.data.AssetTx || []).filter(t => this.moneyCb(t) === id).forEach(t => rows.push(this.assetTxRow(t, t.Type === 'بيع' ? 'a' : 'b')));
+      (this.data.Cheques || []).filter(c => c.Status === 'اتصرف' && String(c.Cashbox_ID || this.generalCb) === id).forEach(c => {
+        const inn = c.Direction !== 'صادر', v = this.num(c.Amount);
+        rows.push({ date: c.Settle_Date || c.Date, desc: 'صرف شيك ' + (inn ? 'من ' : 'لـ ') + c.Party + (c.Number ? ' رقم ' + c.Number : ''), a: inn ? v : 0, b: inn ? 0 : v, ref: { type: 'chq', rec: c } });
+      });
       (this.data.CashCounts || []).filter(c => String(c.Cashbox_ID) === String(id)).forEach(c => rows.push({ date: c.Date, desc: 'جرد خزنة: ' + c.Type + (c.Notes ? ' - ' + c.Notes : ''), a: c.Type === 'زيادة' ? this.num(c.Amount) : 0, b: c.Type === 'عجز' ? this.num(c.Amount) : 0, ref: { type: 'cc', rec: c } }));
       return this.finishRows(rows);
     },

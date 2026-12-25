@@ -22,7 +22,8 @@ window.KhordaParts.push(() => ({
           { label: 'صرف لمورد', icon: 'fa-solid fa-arrow-up', cls: 'k-r', run: () => this.openPaymentModal('صرف') },
           { label: 'مصروف', icon: 'fa-solid fa-receipt', cls: 'k-a', run: () => this.openExpenseModal() },
           { label: 'تحويل بين خزنتين', icon: 'fa-solid fa-money-bill-transfer', cls: 'k-s', run: () => this.openCashTransferModal() },
-          { label: 'تحويل بين حسابين', icon: 'fa-solid fa-right-left', cls: 'k-i', run: () => this.openPartyTransfer() }
+          { label: 'تحويل بين حسابين', icon: 'fa-solid fa-right-left', cls: 'k-i', run: () => this.openPartyTransfer() },
+          { label: 'شيك', icon: 'fa-solid fa-money-check', cls: 'k-n', run: () => { this.openCheques(); this.newCheque('وارد'); } }
         ] },
         { name: 'مخزون', items: [
           { label: 'نقل بين مخزنين', icon: 'fa-solid fa-dolly', cls: 'k-v', run: () => this.openMoveModal('نقل') },

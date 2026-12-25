@@ -111,10 +111,9 @@ window.KhordaParts.push(() => ({
     const nc = this.newChanges;
     if (nc.length) A.push({ k: 'chg', lvl: 'warn', icon: 'fa-pen-to-square', t: nc.length + ' تعديل/حذف من غيرك في آخر أسبوع', s: this.uniq(nc.map(r => r.User)).join('، '), go: () => { this.sec.tab = 'chg'; } });
     if (this.backupReminder) A.push({ k: 'bk', lvl: 'info', icon: 'fa-shield-halved', t: 'النسخ الاحتياطي', s: this.backupReminder, go: () => { this.sec.show = false; this.go('settings'); } });
-    (this.extraAlerts || []).forEach(x => A.push(x));
+    ['moneyAlerts', 'opsAlerts'].forEach(k => { try { (this[k] || []).forEach(x => A.push(x)); } catch (e) { /* */ } });
     return A;
   },
-  get extraAlerts() { return []; },
   get alertCount() { return this.alerts.filter(a => a.lvl !== 'info').length; },
   openAlerts(tab) { this.sec.show = true; this.sec.tab = tab || 'alerts'; this.loadAlertAudit(); },
   async securityAfterLogin() {

@@ -10,7 +10,7 @@ window.KhordaParts.push(() => ({
   ledAccInfo(key) {
     const [k, ...rest] = String(key).split(':'), id = rest.join(':');
     const fixed = {
-      inv: ['المخزون', 'A', 'المخزون'], pend: ['مستخلص من خلطات لسه ما اتصفتش', 'A', 'المخزون'],
+      inv: ['المخزون', 'A', 'المخزون'], chqin: ['شيكات تحت التحصيل', 'A', 'الشيكات'], chqout: ['شيكات صادرة لسه ما اتصرفتش', 'L', 'الشيكات'], pend: ['مستخلص من خلطات لسه ما اتصفتش', 'A', 'المخزون'],
       fa: ['الأصول الثابتة (بالتكلفة)', 'A', 'الأصول الثابتة'], accdep: ['مجمع الإهلاك', 'A', 'الأصول الثابتة'],
       opening: ['أرصدة افتتاحية (رأس مال البداية)', 'Q', 'حقوق الملكية'], dist: ['أرباح وخسائر موزعة على الشركاء', 'Q', 'حقوق الملكية'],
       sales: ['المبيعات', 'R', 'الإيرادات'], sortgain: ['مكسب / خسارة الفرز', 'R', 'الإيرادات'], pgoods: ['مكسب بضاعة سحبها الشركاء', 'R', 'الإيرادات'],
@@ -132,6 +132,14 @@ window.KhordaParts.push(() => ({
         if (w.Type === 'خصم مكتسب') add(w.Date, 'خصم مكتسب من ' + w.Party, null, [[party, v], ['woearned', -v]]);
         else add(w.Date, w.Type + ': ' + w.Party, null, [['wo', v], [party, -v]]);
       });
+      // الشيكات: الوارد بيبقى أصل تحت التحصيل لحد ما يتصرف، والصادر التزام لحد ما يتصرف
+      (D.Cheques || []).forEach(c => {
+        const inn = c.Direction !== 'صادر', v = this.num(c.Amount), party = 'party:' + String(c.Party).trim(), cb = 'cash:' + (c.Cashbox_ID || this.generalCb);
+        const tag = 'شيك ' + (inn ? 'وارد من ' : 'صادر لـ ') + c.Party + (c.Number ? ' رقم ' + c.Number : '');
+        if (inn) add(c.Date, tag, null, [['chqin', v], [party, -v]]); else add(c.Date, tag, null, [[party, v], ['chqout', -v]]);
+        if (c.Status === 'اتصرف') add(c.Settle_Date || c.Date, 'صرف ' + tag, null, inn ? [[cb, v], ['chqin', -v]] : [['chqout', v], [cb, -v]]);
+        if (c.Status === 'مرتجع') add(c.Settle_Date || c.Date, 'رجوع ' + tag, null, inn ? [[party, v], ['chqin', -v]] : [['chqout', v], [party, -v]]);
+      });
       // الأصول الثابتة
       this.assets.forEach(a => {
         const buy = (D.AssetTx || []).find(t => String(t.Asset_ID) === String(a.ID) && t.Type === 'شراء');
@@ -179,7 +187,7 @@ window.KhordaParts.push(() => ({
     });
   },
   get ledGroups() {
-    const order = ['الخزائن', 'العُهد والسلف', 'العملاء والموردين', 'المخزون', 'الأصول الثابتة', 'حسابات العمال', 'القروض', 'حسابات الشركاء الجارية', 'حقوق الملكية', 'الإيرادات', 'التكاليف', 'المصروفات', 'أخرى'];
+    const order = ['الخزائن', 'العُهد والسلف', 'العملاء والموردين', 'الشيكات', 'المخزون', 'الأصول الثابتة', 'حسابات العمال', 'القروض', 'حسابات الشركاء الجارية', 'حقوق الملكية', 'الإيرادات', 'التكاليف', 'المصروفات', 'أخرى'];
     const g = {};
     this.ledTB.rows.forEach(r => {
       const x = g[r.group] || (g[r.group] = { name: r.group, type: r.type, dr: 0, cr: 0, bal: 0, rows: [] });
@@ -225,6 +233,43 @@ window.KhordaParts.push(() => ({
     return { app: this.round(s.netProfit), diff: this.round(this.ledPL.net - s.netProfit) };
   },
 
+  /* ---------- قائمة التدفقات النقدية: الفلوس جت منين وراحت فين ---------- */
+  ledCFLabel(acc, v) {
+    const k = acc.split(':')[0];
+    if (k === 'party') return ['التشغيل', v > 0 ? 'تحصيل من العملاء' : 'دفع للموردين'];
+    if (k === 'chqin' || k === 'chqout') return ['التشغيل', v > 0 ? 'شيكات اتصرفت لنا' : 'شيكات اتصرفت علينا'];
+    if (k === 'exp' || k === 'inv') return ['التشغيل', 'مصروفات ونقل'];
+    if (k === 'worker' || k === 'wages') return ['التشغيل', 'رواتب وسلف العمال'];
+    if (k === 'holder') return ['التشغيل', 'عُهد وسلف الموظفين'];
+    if (k === 'cashover' || k === 'cashshort') return ['التشغيل', 'فروق جرد الخزنة'];
+    if (k === 'sales') return ['التشغيل', 'مبيعات كاش'];
+    if (k === 'fa' || k === 'accdep' || k === 'assetgain') return ['الاستثمار', v > 0 ? 'بيع أصول' : 'شراء أصول'];
+    if (k === 'loan') return ['التمويل', v > 0 ? 'قروض استلمناها' : 'سداد قروض'];
+    if (k === 'partner' || k === 'dist') return ['التمويل', v > 0 ? 'إيداعات الشركاء' : 'سحوبات الشركاء'];
+    if (k === 'opening') return ['التمويل', 'أرصدة افتتاحية'];
+    return ['التشغيل', 'أخرى'];
+  },
+  get ledCF() {
+    const { from, to } = this.led, end = to || this.today();
+    let open = 0;
+    const G = { 'التشغيل': {}, 'الاستثمار': {}, 'التمويل': {} };
+    this.ledEntries.forEach(j => {
+      if (j.day > end) return;
+      const cash = j.lines.filter(l => l[0].startsWith('cash:')).reduce((a, l) => a + l[1], 0);
+      if (Math.abs(cash) < 0.005) return;
+      if (from && j.day < from) { open += cash; return; }
+      const other = j.lines.filter(l => !l[0].startsWith('cash:')).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0];
+      if (!other) return;
+      const [g, lbl] = this.ledCFLabel(other[0], cash);
+      G[g][lbl] = (G[g][lbl] || 0) + cash;
+    });
+    const groups = Object.keys(G).map(name => { const rows = Object.entries(G[name]).map(([k, v]) => [k, this.round(v)]).filter(r => Math.abs(r[1]) > 0.005).sort((a, b) => b[1] - a[1]); return { name, rows, total: this.round(rows.reduce((a, r) => a + r[1], 0)) }; }).filter(g => g.rows.length);
+    const net = this.round(groups.reduce((a, g) => a + g.total, 0));
+    const close = this.round(open + net);
+    const tbCash = this.round(this.ledTB.rows.filter(r => r.key.startsWith('cash:')).reduce((a, r) => a + r.bal, 0));
+    return { open: this.round(open), groups, net, close, ok: Math.abs(close - tbCash) < 1 };
+  },
+
   /* ---------- الميزانية (المركز المالي في آخر يوم) ---------- */
   get ledBS() {
     const R = this.ledTB.rows, b = k => R.filter(r => r.key === k).reduce((a, r) => a + r.bal, 0);
@@ -236,12 +281,14 @@ window.KhordaParts.push(() => ({
       ['العُهد مع الموظفين', pos(holders)],
       ['العملاء (عليهم)', pos(parties)],
       ['سلف العمال (عليهم)', pos(workers)],
+      ['شيكات تحت التحصيل', this.round(b('chqin'))],
       ['المخزون', this.round(b('inv') + b('pend'))],
       ['الأصول الثابتة (بعد الإهلاك)', this.round(b('fa') + b('accdep'))]
     ];
     const liab = [
       ['الموردين (لهم)', neg(parties)],
       ['مستحقات العمال', neg(workers)],
+      ['شيكات صادرة لسه ما اتصرفتش', this.round(-b('chqout'))],
       ['القروض', this.round(-pre('loan:').reduce((a, r) => a + r.bal, 0))],
       ['صرف من جيبه (لموظفين)', neg(holders)]
     ];
@@ -270,6 +317,7 @@ window.KhordaParts.push(() => ({
     this.workers.forEach(w => chk('عامل: ' + w.Name, -g('worker:' + w.ID), this.workerBalance(w.ID), 'worker:' + w.ID));
     this.partners.forEach(p => chk((p.Kind === 'مُقرض' ? 'قرض: ' : 'شريك: ') + p.Name, -g(this.ledPartnerAcc(p.ID)), this.partnerBalance(p.ID), this.ledPartnerAcc(p.ID)));
     chk('المخزون (الكمية × متوسط التكلفة)', g('inv'), this.stockValue(''), 'inv');
+    if ((this.data.Cheques || []).length) { chk('شيكات وارد معلقة', g('chqin'), this.chequesPending('وارد'), 'chqin'); chk('شيكات صادر معلقة', -g('chqout'), this.chequesPending('صادر'), 'chqout'); }
     chk('مستخلص لسه ما اتصفاش', -g('pend'), this.deferredSortGain, 'pend');
     if (this.assets.length) chk('الأصول الثابتة بعد الإهلاك', g('fa') + g('accdep'), this.assets.filter(a => this.dateKey(a.Purchase_Date) <= this.today()).reduce((s, a) => s + this.assetBook(a), 0), 'fa');
     return out.sort((a, b) => (a.ok - b.ok) || Math.abs(b.diff) - Math.abs(a.diff));

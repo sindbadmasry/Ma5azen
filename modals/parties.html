@@ -15,6 +15,11 @@
         </div>
         <p class="text-[10px] font-bold text-slate-400 mt-1">«عليه» = فلوس لينا عنده ، «له» = فلوس ليه عندنا. بيظهر أول سطر في كشف حسابه. لو اعتمدت بداية رأس المال قبل كده، اعتمدها تاني بعد ما تسجل الأرصدة.</p>
       </div>
+      <div x-show="isAdmin && partyForm.Kind !== 'مورد'">
+        <label class="lbl">حد الائتمان (أقصى مبلغ يبقى عليه)</label>
+        <input type="number" step="any" min="0" x-model="partyForm.Credit_Limit" class="inp" id="party-limit" placeholder="من غير حد">
+        <p class="text-[10px] font-bold text-slate-400 mt-1">لو فاتورة بيع هتخلّي اللي عليه أكتر من كده، البرنامج بينبّه قبل الحفظ، وبيظهر في التنبيهات.</p>
+      </div>
       <div><label class="lbl">ملاحظات</label><input type="text" x-model="partyForm.Notes" class="inp"></div>
       <div class="flex gap-2">
         <button @click="partyModal.show = false" class="flex-1 py-3 bg-slate-100 rounded-2xl font-black">إلغاء</button>

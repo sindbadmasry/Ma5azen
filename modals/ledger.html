@@ -14,6 +14,7 @@
       <div class="tseg tseg-sm lg-tabs">
         <button type="button" @click="led.tab = 'tb'; led.acc = ''" :class="led.tab === 'tb' ? 'on' : ''">ميزان المراجعة</button>
         <button type="button" @click="led.tab = 'pl'; led.acc = ''" :class="led.tab === 'pl' ? 'on' : ''">قائمة الدخل</button>
+        <button type="button" @click="led.tab = 'cf'; led.acc = ''" :class="led.tab === 'cf' ? 'on' : ''">التدفقات النقدية</button>
         <button type="button" @click="led.tab = 'bs'; led.acc = ''" :class="led.tab === 'bs' ? 'on' : ''">الميزانية</button>
         <button type="button" @click="led.tab = 'rc'; led.acc = ''" :class="led.tab === 'rc' ? 'on' : ''">المطابقة <b x-show="ledReconBad.length" class="lg-badge" x-text="ledReconBad.length"></b></button>
       </div>
@@ -82,6 +83,23 @@
           <p class="lg-line"><span>مجمل الربح (المبيعات − تكلفتها)</span><b x-text="fmt(ledPL.gross)"></b></p>
           <p class="lg-net" :class="ledPL.net >= 0 ? 'ok' : 'bad'"><span x-text="ledPL.net >= 0 ? 'صافي الربح' : 'صافي الخسارة'"></span><b x-text="fmt(Math.abs(ledPL.net)) + ' ج'"></b></p>
           <p class="lg-chk" :class="Math.abs(ledPLCheck.diff) < 1 ? 'ok' : 'bad'" x-text="Math.abs(ledPLCheck.diff) < 1 ? '✓ نفس صافي الربح في تقرير الأرباح' : 'فرق ' + fmt(ledPLCheck.diff) + ' عن تقرير الأرباح (' + fmt(ledPLCheck.app) + ')'"></p>
+        </div>
+      </template>
+
+      <!-- التدفقات النقدية -->
+      <template x-if="!led.acc && led.tab === 'cf'">
+        <div class="lg-pl lg-cf">
+          <p class="lg-line lg-sum"><span>النقدية أول الفترة</span><b x-text="fmt(ledCF.open)"></b></p>
+          <template x-for="g in ledCF.groups" :key="g.name">
+            <div>
+              <h4 x-text="'من ' + g.name"></h4>
+              <template x-for="r in g.rows" :key="r[0]"><p class="lg-line"><span x-text="r[0]"></span><b :class="r[1] < 0 ? 'text-rose-700' : 'text-emerald-700'" x-text="fmt(r[1])"></b></p></template>
+              <p class="lg-line lg-sum"><span x-text="'صافي ' + g.name"></span><b x-text="fmt(g.total)"></b></p>
+            </div>
+          </template>
+          <p class="lg-line"><span>صافي التغير في النقدية</span><b x-text="fmt(ledCF.net)"></b></p>
+          <p class="lg-net" :class="ledCF.close >= 0 ? 'ok' : 'bad'"><span>النقدية آخر الفترة (كل الخزن)</span><b x-text="fmt(ledCF.close) + ' ج'"></b></p>
+          <p class="lg-chk" :class="ledCF.ok ? 'ok' : 'bad'" x-text="ledCF.ok ? '✓ نفس رصيد الخزن في الميزان' : 'فيه فرق عن رصيد الخزن'"></p>
         </div>
       </template>
 

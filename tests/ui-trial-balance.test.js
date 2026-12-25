@@ -42,6 +42,13 @@ const seed=await app(async x=>{const c=(a,d)=>x.callApi(a,d),R=[],ok=r=>{R.push(
  const a2=ok(await c('saveAsset',{Name:'مكبس',Purchase_Date:d(200),Cost:24000,Salvage:0,Life_Months:24,Credit:true,Party:'ورشة'})).id;
  ok(await c('saveAsset',{Name:'لاب توب',Purchase_Date:d(100),Cost:12000,Salvage:0,Life_Months:24,Partner_ID:pa}));
  await x.fetchData();ok(await c('sellAsset',{Asset_ID:a2,Date:d(2),Amount:15000}));
+ const ch1=ok(await c('saveCheque',{Direction:'وارد',Party:'مصنع',Amount:3000,Number:'111',Due_Date:d(1),Date:d(6)})).id;
+ const ch2=ok(await c('saveCheque',{Direction:'وارد',Party:'مصنع',Amount:1500,Number:'112',Due_Date:d(0),Date:d(6)})).id;
+ const ch3=ok(await c('saveCheque',{Direction:'صادر',Party:'سيد',Amount:2500,Number:'900',Due_Date:d(-10),Date:d(5)})).id;
+ const ch4=ok(await c('saveCheque',{Direction:'صادر',Party:'سيد',Amount:700,Number:'901',Due_Date:d(1),Date:d(5)})).id;
+ ok(await c('setChequeStatus',{id:ch1,Status:'اتصرف',Settle_Date:d(1),Cashbox_ID:cb2}));
+ ok(await c('setChequeStatus',{id:ch2,Status:'مرتجع',Settle_Date:d(0)}));
+ ok(await c('setChequeStatus',{id:ch4,Status:'اتصرف',Settle_Date:d(1)}));
  await x.fetchData();return R;});
 eq('all operations saved',seed.filter(v=>v!==1),[]);
 const tb=await app(x=>{x.led.from='';x.led.to='';return {ok:x.ledOk,unb:x.ledTB.unbalanced,eq:Math.abs(x.ledTB.dr-x.ledTB.cr)<0.01,bal:x.ledTB.bal};});
@@ -50,6 +57,10 @@ eq('reconciliation: every account matches the app',await app(x=>x.ledReconBad.ma
 eq('reconciliation covers cash, parties, workers, partners, stock, assets',await app(x=>{const n=x.ledRecon.map(r=>r.name);return ['خزنة: ','مصنع','سيد','ناقل','ورشة','عامل: رضا','شريك: أحمد','قرض: بنك','عهدة: سعيد','المخزون (الكمية × متوسط التكلفة)','مستخلص لسه ما اتصفاش','الأصول الثابتة بعد الإهلاك'].filter(k=>!n.some(v=>v.startsWith(k)));}),[]);
 eq('P&L = profit report',await app(x=>[Math.abs(x.ledPLCheck.diff)<0.01,x.ledPL.net!==0]),[true,true]);
 eq('balance sheet balances',await app(x=>Math.abs(x.ledBS.diff)<0.01),true);
+eq('cheques reconciled and in BS',await app(x=>[x.ledRecon.filter(r=>/شيكات/.test(r.name)).map(r=>[r.book,r.ok]),x.ledBS.assets.some(a=>a[0]==='شيكات تحت التحصيل'),x.ledBS.liab.find(a=>a[0]==='شيكات صادرة لسه ما اتصرفتش')]),[[[0,true],[2500,true]],false,['شيكات صادرة لسه ما اتصرفتش',2500]]);
+eq('capital still balanced with cheques',await app(x=>Math.abs(x.capital.diff)<1),true);
+eq('cash flow ends at cash balance',await app(x=>{const cf=x.ledCF;return [cf.ok,cf.groups.map(g=>g.name)];}),[true,['التشغيل','الاستثمار','التمويل']]);
+eq('cheque rows in party statement',await app(x=>x.partyRows('مصنع').filter(r=>r.ref&&r.ref.type==='chq').map(r=>[r.a,r.b])),[[0,3000],[0,1500],[1500,0]]);
 eq('accounts present',await app(x=>['sales','cogs','inv','pend','sortgain','pgoods','waste','wages','exp:كهربا','cashshort','wo','woearned','dep','assetgain','fa','accdep','opening','dist'].filter(k=>k!=='dist'&&!x.ledTB.rows.some(r=>r.key===k))),[]);
 // فترة: الرصيد أول الفترة + الحركة
 const per=await app(x=>{const d=n=>{const t=new Date();t.setDate(t.getDate()-n);return x.dateKey(t);};x.led.from=d(15);x.led.to='';const t=x.ledTB;const r={ok:x.ledOk,pl:Math.abs(x.ledPLCheck.diff)<0.01,bs:Math.abs(x.ledBS.diff)<0.01,rc:x.ledReconBad.length};x.led.from='';return r;});
@@ -65,7 +76,7 @@ eq('group expands to parties',await p.locator('.lg-r:visible').count()>=4,true);
 await p.click('.lg-r:has-text("مصنع")');await p.waitForTimeout(150);
 eq('account ledger rows',await app(x=>[x.led.acc,x.ledAccRows.length>=5,x.ledAccRows[x.ledAccRows.length-1].bal===x.round(x.partyBalance('مصنع'))]),['party:مصنع',true,true]);
 await p.click('.lg-acc button:has-text("رجوع")');
-for(const [t,s] of [['قائمة الدخل','.lg-net'],['الميزانية','.lg-bs .lg-chk.ok'],['المطابقة','.lg-status.ok']]){await p.click('.lg-tabs button:has-text("'+t+'")');await p.waitForTimeout(150);eq('tab '+t,await p.locator(s+':visible').count(),1);}
+for(const [t,s] of [['التدفقات النقدية','.lg-cf .lg-chk.ok'],['قائمة الدخل','.lg-net'],['الميزانية','.lg-bs .lg-chk.ok'],['المطابقة','.lg-status.ok']]){await p.click('.lg-tabs button:has-text("'+t+'")');await p.waitForTimeout(150);eq('tab '+t,await p.locator(s+':visible').count(),1);}
 await p.screenshot({path:require('os').tmpdir()+'/ledger.png'});
 await app(x=>{x.led.show=false;x.user.role='worker';x.data.limited=true;x.go('reports');});await p.waitForTimeout(150);
 eq('worker: no ledger card',await p.locator('.rp-led:visible').count(),0);

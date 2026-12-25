@@ -1,0 +1,88 @@
+<!-- ===================== الشيكات ===================== -->
+<div x-show="chq.show" x-cloak class="fixed inset-0 z-[500] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4" @keydown.escape.window="chq.settle ? chq.settle = null : chq.form ? chq.form = null : chq.show = false">
+  <div class="lg-box bg-white w-full max-w-2xl rounded-t-lg sm:rounded-lg max-h-[96vh] flex flex-col">
+    <div class="lg-top">
+      <div class="flex justify-between items-center">
+        <h3 class="font-black text-lg"><i class="fa-solid fa-money-check ml-1 text-indigo-700"></i> الشيكات</h3>
+        <button @click="chq.show = false" class="text-slate-400 text-xl" title="إغلاق"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div x-show="!chq.form" class="rd-sum mt-2">
+        <span>وارد معلق: <b class="text-emerald-700" x-text="fmt(chequeTotals.in)"></b></span>
+        <span>صادر معلق: <b class="text-rose-700" x-text="fmt(chequeTotals.out)"></b></span>
+      </div>
+      <div x-show="!chq.form" class="flex gap-2 items-center flex-wrap">
+        <div class="tseg tseg-sm chq-tabs">
+          <button type="button" @click="chq.filter = 'pending'" :class="chq.filter === 'pending' ? 'on' : ''">معلق</button>
+          <button type="button" @click="chq.filter = 'in'" :class="chq.filter === 'in' ? 'on' : ''">وارد</button>
+          <button type="button" @click="chq.filter = 'out'" :class="chq.filter === 'out' ? 'on' : ''">صادر</button>
+          <button type="button" @click="chq.filter = 'done'" :class="chq.filter === 'done' ? 'on' : ''">اتقفل</button>
+        </div>
+        <button x-show="canWrite" @click="newCheque('وارد')" class="mini bg-emerald-600 text-white"><i class="fa-solid fa-plus ml-1"></i> شيك وارد</button>
+        <button x-show="isAdmin" @click="newCheque('صادر')" class="mini bg-rose-600 text-white"><i class="fa-solid fa-plus ml-1"></i> شيك صادر</button>
+      </div>
+    </div>
+    <div class="lg-body overflow-y-auto custom-scrollbar">
+      <!-- تسجيل / تعديل -->
+      <template x-if="chq.form">
+        <div class="space-y-2 chq-form">
+          <div class="tseg">
+            <button type="button" @click="chq.form.Direction = 'وارد'" :class="chq.form.Direction === 'وارد' ? 'on' : ''">وارد (من عميل)</button>
+            <button type="button" x-show="isAdmin" @click="chq.form.Direction = 'صادر'" :class="chq.form.Direction === 'صادر' ? 'on' : ''">صادر (لمورد)</button>
+          </div>
+          <label class="lbl" x-text="chq.form.Direction === 'وارد' ? 'العميل' : 'المورد'"></label>
+          <input x-model="chq.form.Party" list="chq-parties" class="inp" placeholder="الاسم">
+          <datalist id="chq-parties"><template x-for="p in allParties" :key="p.Name"><option :value="p.Name"></option></template></datalist>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="lbl">المبلغ</label><input type="number" min="0" step="any" x-model="chq.form.Amount" class="inp" placeholder="0"></div>
+            <div><label class="lbl">تاريخ الاستحقاق</label><input type="date" x-model="chq.form.Due_Date" class="inp"></div>
+            <div><label class="lbl">رقم الشيك</label><input x-model="chq.form.Number" class="inp"></div>
+            <div><label class="lbl">البنك</label><input x-model="chq.form.Bank" class="inp"></div>
+            <div><label class="lbl" x-text="chq.form.Direction === 'وارد' ? 'استلمناه يوم' : 'اديناه يوم'"></label><input type="date" x-model="chq.form.Date" :max="today()" class="inp"></div>
+            <div><label class="lbl">هيتصرف في خزنة</label><select x-model="chq.form.Cashbox_ID" class="inp"><template x-for="c in cashboxes" :key="c.ID"><option :value="c.ID" x-text="c.Name"></option></template></select></div>
+          </div>
+          <input x-model="chq.form.Notes" class="inp" placeholder="ملاحظات">
+          <p class="lg-note" x-text="chq.form.Direction === 'وارد' ? 'المبلغ بيتخصم من اللي على العميل من دلوقتي، والفلوس بتدخل الخزنة لما تعلّم إنه «اتصرف». لو رجع، المبلغ بيرجع عليه.' : 'المبلغ بيتخصم من اللي للمورد من دلوقتي، والفلوس بتخرج من الخزنة لما تعلّم إنه «اتصرف».'"></p>
+          <div class="flex gap-2">
+            <button @click="chq.form = null" class="flex-1 py-3 bg-slate-100 rounded-2xl font-black">رجوع</button>
+            <button @click="saveCheque()" class="flex-1 py-3 bg-slate-800 text-white rounded-2xl font-black chq-save">حفظ</button>
+          </div>
+        </div>
+      </template>
+      <!-- صرف شيك -->
+      <template x-if="!chq.form && chq.settle">
+        <div class="apr-card pend space-y-2 mb-2">
+          <b x-text="'صرف شيك ' + chq.settle.c.Party + ' — ' + fmt(chq.settle.c.Amount) + ' ج'"></b>
+          <div class="grid grid-cols-2 gap-2">
+            <input type="date" x-model="chq.settle.Date" :max="today()" class="inp inp-sm">
+            <select x-model="chq.settle.Cashbox_ID" class="inp inp-sm"><template x-for="c in cashboxes" :key="c.ID"><option :value="c.ID" x-text="c.Name"></option></template></select>
+          </div>
+          <div class="flex gap-2"><button @click="chq.settle = null" class="apr-no">إلغاء</button><button @click="confirmSettle()" class="apr-ok chq-ok">اتصرف</button></div>
+        </div>
+      </template>
+      <!-- القائمة -->
+      <template x-if="!chq.form">
+        <div class="space-y-2">
+          <template x-for="c in chequeList" :key="c.ID">
+            <div class="apr-card" :class="chequeCls(c)">
+              <div class="flex justify-between gap-2 items-start">
+                <div class="min-w-0">
+                  <b><i class="fa-solid ml-1" :class="c.Direction === 'صادر' ? 'fa-arrow-up text-rose-600' : 'fa-arrow-down text-emerald-600'"></i><span x-text="c.Party"></span></b>
+                  <small x-text="[c.Number ? 'رقم ' + c.Number : '', c.Bank, 'مستحق ' + dateKey(c.Due_Date)].filter(Boolean).join(' · ')"></small>
+                </div>
+                <div class="text-left"><b class="tabular-nums" x-text="fmt(c.Amount)"></b><small x-text="chequeDueText(c)"></small></div>
+              </div>
+              <div x-show="isAdmin" class="flex gap-2 mt-2 flex-wrap">
+                <template x-if="c.Status === 'معلق'"><button @click="settleCheque(c, 'اتصرف')" class="mini bg-emerald-600 text-white">اتصرف</button></template>
+                <template x-if="c.Status === 'معلق'"><button @click="settleCheque(c, 'مرتجع')" class="mini bg-white text-rose-700">مرتجع</button></template>
+                <template x-if="c.Status === 'معلق'"><button @click="editCheque(c)" class="mini bg-white">تعديل</button></template>
+                <template x-if="c.Status !== 'معلق'"><button @click="settleCheque(c, 'معلق')" class="mini bg-white">رجّعه معلق</button></template>
+                <button @click="confirmDelete('deleteCheque', c.ID, 'حذف شيك ' + c.Party + ' بـ ' + fmt(c.Amount) + '؟')" class="mini bg-white text-rose-700">حذف</button>
+              </div>
+            </div>
+          </template>
+          <p x-show="!chequeList.length" class="text-center text-slate-400 text-sm py-6">مفيش شيكات هنا</p>
+        </div>
+      </template>
+    </div>
+  </div>
+</div>
