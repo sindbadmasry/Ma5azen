@@ -7,17 +7,17 @@
  * الخدمات الخارجية (التخزين، التشفير، الملفات) يوفرها المحرك عبر الكائن HOST.
  */
 
-const SCHEMA_VERSION = '13';
+const SCHEMA_VERSION = '14';
 
 const SHEETS = {
   Warehouses:    ['ID', 'Name', 'Location', 'Cashbox_ID', 'Notes', 'Created_At'],
   Cashboxes:     ['ID', 'Name', 'Warehouse_ID', 'Is_General', 'Opening_Balance', 'Notes', 'Created_At'],
   Materials:     ['ID', 'Name', 'Unit', 'Buy_Price', 'Sell_Price', 'Stock', 'Avg_Cost', 'Min_Stock', 'Notes', 'Created_At', 'Category', 'Packages', 'For_Sorting', 'Extract_Price'],
   Stock:         ['Material_ID', 'Warehouse_ID', 'Qty'],
-  Transactions:  ['ID', 'Date', 'Type', 'Party', 'Material_ID', 'Material_Name', 'Gross', 'Tare', 'Qty', 'Unit_Price', 'Total', 'Paid', 'Cost_Total', 'Notes', 'User', 'Warehouse_ID', 'Cashbox_ID', 'Advance_Holder', 'Pack_Name', 'Pack_Factor', 'Pack_Qty', 'Edited_By', 'Edited_At', 'Invoice_ID', 'Truck_No', 'Driver', 'Photos', 'Partner_ID', 'Disc_Qty', 'Disc_Amount'],
+  Transactions:  ['ID', 'Date', 'Type', 'Party', 'Material_ID', 'Material_Name', 'Gross', 'Tare', 'Qty', 'Unit_Price', 'Total', 'Paid', 'Cost_Total', 'Notes', 'User', 'Warehouse_ID', 'Cashbox_ID', 'Advance_Holder', 'Pack_Name', 'Pack_Factor', 'Pack_Qty', 'Edited_By', 'Edited_At', 'Invoice_ID', 'Truck_No', 'Driver', 'Photos', 'Partner_ID', 'Disc_Qty', 'Disc_Amount', 'Vehicle_ID'],
   StockMoves:    ['ID', 'Date', 'Type', 'Material_ID', 'Material_Name', 'From_Warehouse', 'To_Warehouse', 'Qty_Sent', 'Qty_Received', 'Waste_Qty', 'Cost_Value', 'Notes', 'User', 'Pack_Name', 'Pack_Factor', 'Edited_By', 'Edited_At'],
   Payments:      ['ID', 'Date', 'Party', 'Type', 'Amount', 'Notes', 'User', 'Cashbox_ID', 'Advance_Holder', 'Edited_By', 'Edited_At', 'Partner_ID'],
-  Expenses:      ['ID', 'Date', 'Description', 'Amount', 'Notes', 'User', 'Cashbox_ID', 'Advance_Holder', 'Warehouse_ID', 'Category', 'Edited_By', 'Edited_At', 'Partner_ID', 'Ref_ID', 'Party', 'Credit', 'In_Cost', 'Rate_Mode', 'Rate'],
+  Expenses:      ['ID', 'Date', 'Description', 'Amount', 'Notes', 'User', 'Cashbox_ID', 'Advance_Holder', 'Warehouse_ID', 'Category', 'Edited_By', 'Edited_At', 'Partner_ID', 'Ref_ID', 'Party', 'Credit', 'In_Cost', 'Rate_Mode', 'Rate', 'Vehicle_ID'],
   Advances:      ['ID', 'Date', 'Holder', 'Type', 'Cashbox_ID', 'Amount', 'Notes', 'User', 'Edited_By', 'Edited_At'],
   CashTransfers: ['ID', 'Date', 'From_Cashbox', 'To_Cashbox', 'Amount', 'Notes', 'User', 'Edited_By', 'Edited_At'],
   // تحويل بين حسابين (مثلاً عميل يدفع لمورد عنا): المحوِّل له، والمحوَّل إليه عليه، بدون أثر على الخزائن
@@ -27,6 +27,8 @@ const SHEETS = {
   Attendance:    ['ID', 'Date', 'Worker_ID', 'Status', 'User'],
   Parties:       ['ID', 'Name', 'Phone', 'Kind', 'Notes', 'Created_At', 'Opening_Balance', 'Credit_Limit'],
   // شيكات: وارد من عميل / صادر لمورد — معلق ← اتصرف (دخل/خرج من الخزنة) أو مرتجع (رجع على الطرف)
+  // العربيات (اختياري من الإعدادات): Owner = شركة / خارجي ، Owner_Party = الناقل صاحب العربية الخارجية
+  Vehicles:      ['ID', 'Name', 'Plate', 'Owner', 'Owner_Party', 'Driver', 'Active', 'Notes', 'Created_At'],
   Cheques:       ['ID', 'Date', 'Direction', 'Party', 'Amount', 'Number', 'Bank', 'Due_Date', 'Status', 'Settle_Date', 'Cashbox_ID', 'Notes', 'User', 'Edited_By', 'Edited_At'],
   // الفرز القديم بالدفعات (للقراءة فقط)
   Sorts:         ['ID', 'Batch_ID', 'Date', 'Role', 'Material_ID', 'Material_Name', 'Warehouse_ID', 'Qty', 'Value', 'Waste_Qty', 'Notes', 'User', 'Edited_By', 'Edited_At'],
@@ -194,6 +196,9 @@ function runAction_(action, data, user) {
     saveCheque:         addOrAdminEdit(() => saveCheque_(data, user)),
     setChequeStatus:    admin(() => setChequeStatus_(data, user)),
     deleteCheque:       admin(() => deleteById_('Cheques', data.id, user)),
+    // العربيات
+    saveVehicle:        admin(() => saveVehicle_(data, user)),
+    deleteVehicle:      admin(() => deleteVehicle_(data.id, user)),
     // النسخ الاحتياطي والإقفال والسجل
     exportAll:          admin(() => exportAll_()),
     requestCode:        admin(() => requestCode_(data, user)),
@@ -249,7 +254,7 @@ function needsApproval_(action, data, user) {
 }
 const APPROVAL_NAMES = { Invoice: 'فاتورة', Transaction: 'فاتورة', StockMove: 'حركة مخزن', Sort: 'فرز', Extract: 'استخلاص', Settlement: 'تصفية', Partner: 'شريك', PartnerTx: 'حركة شريك',
   Payment: 'سند', CashCount: 'جرد خزنة', WriteOff: 'شطب', Expense: 'مصروف', CashTransfer: 'تحويل خزنة', PartyTransfer: 'تحويل بين حسابين', Advance: 'سلفة/عهدة',
-  Worker: 'عامل', WorkerTx: 'حركة عامل', Material: 'صنف', Cheque: 'شيك', Warehouse: 'مخزن', Cashbox: 'خزنة', Asset: 'أصل', AssetTx: 'حركة أصل', Party: 'عميل/مورد', OpeningStock: 'بضاعة أول المدة' };
+  Worker: 'عامل', WorkerTx: 'حركة عامل', Material: 'صنف', Cheque: 'شيك', Vehicle: 'عربية', Warehouse: 'مخزن', Cashbox: 'خزنة', Asset: 'أصل', AssetTx: 'حركة أصل', Party: 'عميل/مورد', OpeningStock: 'بضاعة أول المدة' };
 function approvalSummary_(action, data) {
   const m = /^(save|delete)(\w+)$/.exec(action);
   const verb = !m ? '' : m[1] === 'delete' ? 'حذف' : clean_(data.ID) ? 'تعديل' : 'إضافة';
@@ -713,7 +718,8 @@ function getAllData_(user) {
   result.AssetTx = [];
   result.Partners = [];
   result.PartnerTx = [];
-  result.Settings = strip_(readSheet_('Settings').filter(s => ['Shop_Name', 'Shop_Phone'].indexOf(s.Key) >= 0));
+  result.Settings = strip_(readSheet_('Settings').filter(s => ['Shop_Name', 'Shop_Phone', 'Feature_Vehicles'].indexOf(s.Key) >= 0));
+  result.Vehicles = strip_(readSheet_('Vehicles').filter(v => v.Active !== 'لا'));
   result.Users = readSheet_('Users').map(u => ({ Username: String(u.Username) }));
   result.Approvals = strip_(readSheet_('Approvals').filter(a => String(a.User) === user.username), ['Data']);
   result.Cheques = strip_(readSheet_('Cheques').filter(c => String(c.User) === user.username));
@@ -988,7 +994,7 @@ function invoiceInput_(lines) {
   return {
     Type: h.Type, Party: h.Party, Warehouse_ID: h.Warehouse_ID, Date: h.Date, Notes: h.Notes,
     Paid: round_(lines.reduce((s, l) => s + num_(l.Paid), 0), 2),
-    Cashbox_ID: h.Cashbox_ID, Advance_Holder: h.Advance_Holder, Partner_ID: h.Partner_ID, Truck_No: h.Truck_No, Driver: h.Driver, Photos: h.Photos,
+    Cashbox_ID: h.Cashbox_ID, Advance_Holder: h.Advance_Holder, Partner_ID: h.Partner_ID, Truck_No: h.Truck_No, Driver: h.Driver, Photos: h.Photos, Vehicle_ID: h.Vehicle_ID,
     Transport: transportOf_(h.Invoice_ID || h.ID),
     // الشراء: الكمية المتسجلة صافية بعد خصم الوزن، فالمدخل الأصلي = الكمية + الخصم
     lines: lines.map(l => ({ Material_ID: l.Material_ID, Gross: l.Gross, Tare: l.Tare, Qty: l.Type === 'شراء' && !num_(l.Gross) && !clean_(l.Pack_Name) ? round_(num_(l.Qty) + num_(l.Disc_Qty)) : l.Qty, Pack_Name: l.Pack_Name, Pack_Factor: l.Pack_Factor, Pack_Qty: l.Pack_Qty, Unit_Price: l.Unit_Price, Disc_Qty: l.Disc_Qty, Disc_Amount: l.Disc_Amount }))
@@ -1103,7 +1109,7 @@ function createInvoice_(data, user, opts) {
         User: opts.user || user.username, Warehouse_ID: wh.ID, Cashbox_ID: money.Cashbox_ID, Advance_Holder: money.Advance_Holder, Partner_ID: money.Partner_ID,
         Pack_Name: l.packName, Pack_Factor: l.packName ? l.factor : '', Pack_Qty: l.packName ? l.units : '',
         Truck_No: clean_(data.Truck_No), Driver: clean_(data.Driver), Photos: clean_(data.Photos),
-        Disc_Qty: l.dq || '', Disc_Amount: l.da || ''
+        Disc_Qty: l.dq || '', Disc_Amount: l.da || '', Vehicle_ID: clean_(data.Vehicle_ID)
       };
       if (opts.editedBy) { obj.Edited_By = opts.editedBy; obj.Edited_At = opts.editedAt || new Date(); }
       appendObj_('Transactions', obj);
@@ -1583,7 +1589,7 @@ function transportInput_(t, qty, wh, user, allowInCost) {
   if (credit && !party) throw new Error('اكتب اسم الناقل لتسجيل مصاريف النقل آجلاً على حسابه');
   let money = { Cashbox_ID: '', Advance_Holder: '', Partner_ID: '' };
   if (!credit) { money = resolveMoney_(t, wh, true, true); checkMoney_(user, money); }
-  return { amount: amount, mode: mode, rate: mode === 'fixed' ? '' : rate, credit: credit, party: party, inCost: !!(allowInCost && (t.In_Cost === true || t.In_Cost === 'نعم')), money: money, wh: wh.ID };
+  return { amount: amount, mode: mode, rate: mode === 'fixed' ? '' : rate, credit: credit, party: party, inCost: !!(allowInCost && (t.In_Cost === true || t.In_Cost === 'نعم')), money: money, wh: wh.ID, vehicle: clean_(t.Vehicle_ID) };
 }
 
 function addTransport_(tr, refId, date, desc, opts, user) {
@@ -1591,14 +1597,14 @@ function addTransport_(tr, refId, date, desc, opts, user) {
   appendObj_('Expenses', {
     ID: newId_('EXP'), Date: date, Category: 'نقل', Description: desc, Amount: tr.amount, Notes: '', User: opts.user || user.username,
     Cashbox_ID: tr.money.Cashbox_ID, Advance_Holder: tr.money.Advance_Holder, Partner_ID: tr.money.Partner_ID, Warehouse_ID: tr.wh,
-    Ref_ID: refId, Party: tr.party, Credit: tr.credit ? 'نعم' : '', In_Cost: tr.inCost ? 'نعم' : '', Rate_Mode: tr.mode, Rate: tr.rate
+    Ref_ID: refId, Party: tr.party, Credit: tr.credit ? 'نعم' : '', In_Cost: tr.inCost ? 'نعم' : '', Rate_Mode: tr.mode, Rate: tr.rate, Vehicle_ID: tr.vehicle || ''
   });
 }
 
 function transportOf_(refId) {
   const e = readSheet_('Expenses').find(x => String(x.Ref_ID || '') === String(refId));
   if (!e) return null;
-  return { Mode: e.Rate_Mode || 'fixed', Rate: e.Rate, Amount: e.Amount, Party: e.Party, Credit: e.Credit === 'نعم', In_Cost: e.In_Cost === 'نعم',
+  return { Mode: e.Rate_Mode || 'fixed', Rate: e.Rate, Amount: e.Amount, Party: e.Party, Credit: e.Credit === 'نعم', In_Cost: e.In_Cost === 'نعم', Vehicle_ID: e.Vehicle_ID,
     Cashbox_ID: e.Cashbox_ID, Advance_Holder: e.Advance_Holder, Partner_ID: e.Partner_ID };
 }
 
@@ -1655,7 +1661,7 @@ function saveExpense_(data, user) {
     const cb = findById_('Cashboxes', money.Cashbox_ID);
     whId = cb ? clean_(cb.Warehouse_ID) : '';
   }
-  return upsert_('Expenses', data, { Date: dateOf_(data.Date), Category: category, Description: desc || category, Amount: amount, Notes: clean_(data.Notes), Cashbox_ID: money.Cashbox_ID, Advance_Holder: money.Advance_Holder, Partner_ID: money.Partner_ID, Warehouse_ID: whId }, 'EXP', user);
+  return upsert_('Expenses', data, { Date: dateOf_(data.Date), Category: category, Description: desc || category, Amount: amount, Notes: clean_(data.Notes), Cashbox_ID: money.Cashbox_ID, Advance_Holder: money.Advance_Holder, Partner_ID: money.Partner_ID, Warehouse_ID: whId, Vehicle_ID: clean_(data.Vehicle_ID) }, 'EXP', user);
 }
 
 /** جرد الخزنة: الفرق بين الموجود فعلاً والرصيد الدفتري يدخل الخزنة والربح */
@@ -2091,6 +2097,30 @@ function saveParty_(data, user) {
   obj.Created_At = new Date();
   appendObj_('Parties', obj);
   return { success: true, id: obj.ID };
+}
+
+/* ====================== العربيات ====================== */
+function saveVehicle_(data, user) {
+  const name = clean_(data.Name);
+  if (!name) throw new Error('اكتب اسم العربية (مثلاً: النقل الكبير أو عربية الحاج محمود)');
+  const owner = data.Owner === 'خارجي' ? 'خارجي' : 'شركة';
+  const all = readSheet_('Vehicles');
+  const existing = data.ID ? all.find(v => v.ID === data.ID) : null;
+  if (all.some(v => clean_(v.Name) === name && (!existing || v.ID !== existing.ID))) throw new Error('فيه عربية بنفس الاسم');
+  const obj = { Name: name, Plate: clean_(data.Plate), Owner: owner, Owner_Party: owner === 'خارجي' ? clean_(data.Owner_Party) : '', Driver: clean_(data.Driver), Active: data.Active === false || data.Active === 'لا' ? 'لا' : 'نعم', Notes: clean_(data.Notes) };
+  if (obj.Owner_Party) ensureParty_(obj.Owner_Party, 'مورد');
+  if (existing) { updateRow_('Vehicles', existing._row, obj); return { success: true, id: existing.ID }; }
+  obj.ID = newId_('VH'); obj.Created_At = new Date();
+  appendObj_('Vehicles', obj);
+  return { success: true, id: obj.ID };
+}
+function deleteVehicle_(id, user) {
+  const v = findById_('Vehicles', id);
+  if (!v) throw new Error('العربية غير موجودة');
+  if (readSheet_('Transactions').some(t => String(t.Vehicle_ID) === String(id)) || readSheet_('Expenses').some(e => String(e.Vehicle_ID) === String(id))) throw new Error('العربية دي عليها نقلات أو مصاريف — وقّفها بدل ما تحذفها');
+  audit_(user, 'حذف', 'Vehicles', id, v, null);
+  deleteRow_('Vehicles', v._row);
+  return { success: true };
 }
 
 /* ====================== الشيكات ====================== */

@@ -83,7 +83,7 @@ eq('today buy -> moves filtered',await app(x=>[x.currentTab,x.txFilter,x.filter.
 // مركز التقارير
 await app(x=>x.go('reports'));await W(250);
 eq('reports: period stats here',await p.locator('main .kpi-net:visible').count(),1);
-eq('reports: ready list',await p.locator('.rp-grid button:visible b').allTextContents(),['المراجع الذكي','كشف حساب','الشيكات','الميزان','رأس المال','توزيع الأرباح','الفرز','الخصومات','التسعير الذكي','أسعار اليوم','سجل التعديلات','Excel']);
+eq('reports: ready list',await p.locator('.rp-grid button:visible b').allTextContents(),['المراجع الذكي','كشف حساب','مين بيكسّبك','ميزانية المصروفات','الشيكات','الميزان','رأس المال','توزيع الأرباح','الفرز','الخصومات','التسعير الذكي','أسعار اليوم','سجل التعديلات','Excel']);
 await p.click('.rp-grid button:has-text("رأس المال")');await W(300);
 eq('capital report opens',await app(x=>x.capReport),true);
 await app(x=>{x.capReport=false;});

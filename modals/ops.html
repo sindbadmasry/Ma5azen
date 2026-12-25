@@ -1,0 +1,173 @@
+<!-- ===================== العربيات والنقل ===================== -->
+<div x-show="veh.show" x-cloak class="fixed inset-0 z-[500] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4" @keydown.escape.window="veh.form ? veh.form = null : veh.show = false">
+  <div class="lg-box bg-white w-full max-w-3xl rounded-t-lg sm:rounded-lg max-h-[96vh] flex flex-col">
+    <div class="lg-top">
+      <div class="flex justify-between items-center">
+        <h3 class="font-black text-lg"><i class="fa-solid fa-truck ml-1 text-sky-700"></i> العربيات والنقل</h3>
+        <button @click="veh.show = false" class="text-slate-400 text-xl" title="إغلاق"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="tseg tseg-sm lg-tabs veh-tabs">
+        <button type="button" @click="veh.tab = 'report'; veh.form = null" :class="veh.tab === 'report' ? 'on' : ''">تقرير النقل</button>
+        <button type="button" @click="veh.tab = 'list'" :class="veh.tab === 'list' ? 'on' : ''">العربيات <b class="lg-badge" x-text="vehicles.length"></b></button>
+      </div>
+    </div>
+    <div class="lg-body overflow-y-auto custom-scrollbar">
+      <template x-if="veh.tab === 'report'">
+        <div>
+          <div class="lg-range mt-0 mb-2">
+            <label>من <input type="date" x-model="veh.from" class="inp inp-sm"></label>
+            <label>إلى <input type="date" x-model="veh.to" class="inp inp-sm"></label>
+          </div>
+          <table class="lg-t veh-t">
+            <thead><tr><th>العربية</th><th class="n">نقلات</th><th class="n">طن</th><th class="n">التكلفة</th><th class="n">الطن بكام</th></tr></thead>
+            <tbody>
+              <template x-for="r in vehicleReport.rows" :key="r.id">
+                <tr>
+                  <td><b x-text="r.name"></b><br><small class="text-slate-400" x-text="r.owner === 'شركة' ? 'ملك الشركة' + (r.fuel ? ' · سولار وصيانة ' + fmt(r.fuel) : '') : r.owner === 'خارجي' ? 'خارجية' : ''"></small></td>
+                  <td class="n" x-text="r.trips"></td><td class="n" x-text="fmt(r.tons)"></td><td class="n" x-text="fmt(r.cost)"></td>
+                  <td class="n"><span x-text="r.perTon ? fmt(r.perTon) : '—'"></span>
+                    <small x-show="r.vsExt !== null" class="block" :class="r.vsExt > 0 ? 'text-rose-600' : 'text-emerald-700'" x-text="r.vsExt > 0 ? 'أغلى من الخارجي بـ ' + fmt(r.vsExt) : 'أوفر من الخارجي بـ ' + fmt(-r.vsExt)"></small></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+          <p x-show="!vehicleReport.rows.length" class="text-center text-slate-400 text-sm py-6">مفيش نقلات في الفترة دي</p>
+          <p class="lg-note" x-show="vehicleReport.extAvg" x-text="'متوسط نقل الطن بالعربيات الخارجية: ' + fmt(vehicleReport.extAvg) + ' ج'"></p>
+          <p class="lg-note">التكلفة = أجرة النقل في الفواتير + مصاريف العربية (سولار، سواق، صيانة) اللي اتسجلت عليها. اختار العربية في الفاتورة وفي المصروف عشان تتحسب.</p>
+        </div>
+      </template>
+      <template x-if="veh.tab === 'list' && !veh.form">
+        <div class="space-y-2">
+          <button x-show="isAdmin" @click="newVehicle()" class="mini bg-sky-700 text-white"><i class="fa-solid fa-plus ml-1"></i> عربية</button>
+          <template x-for="v in vehicles" :key="v.ID">
+            <div class="apr-card" :class="v.Active === 'لا' ? 'opacity-50' : ''">
+              <div class="flex justify-between gap-2">
+                <div><b x-text="v.Name"></b><small x-text="[v.Owner === 'خارجي' ? 'خارجية' + (v.Owner_Party ? ' — ' + v.Owner_Party : '') : 'ملك الشركة', v.Plate, v.Driver].filter(Boolean).join(' · ')"></small></div>
+                <span x-show="isAdmin" class="flex gap-1"><button @click="newVehicle(v)" class="mini bg-white">تعديل</button><button @click="confirmDelete('deleteVehicle', v.ID, 'حذف ' + v.Name + '؟')" class="mini bg-white text-rose-700">حذف</button></span>
+              </div>
+            </div>
+          </template>
+          <p x-show="!vehicles.length" class="text-center text-slate-400 text-sm py-6">ضيف عربياتك والعربيات الخارجية اللي بتتعامل معاها</p>
+        </div>
+      </template>
+      <template x-if="veh.form">
+        <div class="space-y-2 veh-form">
+          <div class="tseg">
+            <button type="button" @click="veh.form.Owner = 'شركة'" :class="veh.form.Owner === 'شركة' ? 'on' : ''">ملك الشركة</button>
+            <button type="button" @click="veh.form.Owner = 'خارجي'" :class="veh.form.Owner === 'خارجي' ? 'on' : ''">خارجية</button>
+          </div>
+          <div><label class="lbl">الاسم</label><input x-model="veh.form.Name" class="inp" placeholder="مثلاً: النقل الكبير"></div>
+          <div x-show="veh.form.Owner === 'خارجي'"><label class="lbl">الناقل (صاحبها)</label><input x-model="veh.form.Owner_Party" list="veh-parties" class="inp" placeholder="أجرتها بتتسجل على حسابه"><datalist id="veh-parties"><template x-for="p in allParties" :key="p.Name"><option :value="p.Name"></option></template></datalist></div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="lbl">رقم العربية</label><input x-model="veh.form.Plate" class="inp"></div>
+            <div><label class="lbl">السواق</label><input x-model="veh.form.Driver" class="inp"></div>
+          </div>
+          <label class="flex items-center gap-2 text-sm font-black"><input type="checkbox" x-model="veh.form.Active" class="w-4 h-4"> شغالة</label>
+          <div class="flex gap-2">
+            <button @click="veh.form = null" class="flex-1 py-3 bg-slate-100 rounded-2xl font-black">رجوع</button>
+            <button @click="saveVehicle()" class="flex-1 py-3 bg-slate-800 text-white rounded-2xl font-black veh-save">حفظ</button>
+          </div>
+        </div>
+      </template>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== ربحية العملاء وتقييم الموردين ===================== -->
+<div x-show="prof.show && seeAll" x-cloak class="fixed inset-0 z-[500] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4" @keydown.escape.window="prof.show = false">
+  <div class="lg-box bg-white w-full max-w-3xl rounded-t-lg sm:rounded-lg max-h-[96vh] flex flex-col">
+    <div class="lg-top">
+      <div class="flex justify-between items-center">
+        <h3 class="font-black text-lg"><i class="fa-solid fa-ranking-star ml-1 text-amber-600"></i> العملاء والموردين: مين بيكسّبك</h3>
+        <button @click="prof.show = false" class="text-slate-400 text-xl" title="إغلاق"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="lg-range">
+        <label>من <input type="date" x-model="prof.from" class="inp inp-sm"></label>
+        <label>إلى <input type="date" x-model="prof.to" class="inp inp-sm"></label>
+        <input type="search" x-model="prof.q" class="inp inp-sm w-28" placeholder="بحث">
+        <button @click="exportProfit()" class="mini"><i class="fa-solid fa-file-excel ml-1 text-emerald-700"></i> Excel</button>
+      </div>
+      <div class="tseg tseg-sm lg-tabs prof-tabs">
+        <button type="button" @click="prof.tab = 'c'" :class="prof.tab === 'c' ? 'on' : ''">ربحية العملاء</button>
+        <button type="button" @click="prof.tab = 's'" :class="prof.tab === 's' ? 'on' : ''">تقييم الموردين</button>
+      </div>
+    </div>
+    <div class="lg-body overflow-y-auto custom-scrollbar">
+      <template x-if="prof.tab === 'c'">
+        <div class="space-y-2">
+          <template x-for="r in profitRows" :key="r.name">
+            <div class="apr-card prof-card">
+              <div class="flex justify-between gap-2"><b x-text="r.name"></b><b :class="r.net < 0 ? 'text-rose-700' : 'text-emerald-700'" x-text="fmt(r.net) + ' ج'"></b></div>
+              <div class="prof-grid">
+                <span>مبيعات <b x-text="fmt(r.total)"></b></span><span>هامش <b :class="r.margin < 3 ? 'text-rose-700' : ''" x-text="r.margin + '%'"></b></span>
+                <span>أطنان <b x-text="fmt(r.tons)"></b></span><span>بيسدد بعد <b x-text="r.days === null ? '—' : r.days + ' يوم'"></b></span>
+                <span x-show="r.wo">خصم/معدوم <b class="text-rose-700" x-text="fmt(r.wo)"></b></span><span x-show="r.bal > 0.5">عليه دلوقتي <b x-text="fmt(r.bal)"></b></span>
+              </div>
+            </div>
+          </template>
+          <p class="lg-note">صافي الربح = المبيعات − تكلفتها − الخصم المسموح والديون المعدومة. «بيسدد بعد» = متوسط الأيام من الفاتورة لحد ما فلوسها اتحصلت.</p>
+        </div>
+      </template>
+      <template x-if="prof.tab === 's'">
+        <div class="space-y-2">
+          <template x-for="r in profitRows" :key="r.name">
+            <div class="apr-card prof-card">
+              <div class="flex justify-between gap-2"><b x-text="r.name"></b><b x-text="fmt(r.total) + ' ج'"></b></div>
+              <div class="prof-grid">
+                <span>أطنان <b x-text="fmt(r.tons)"></b></span><span>متوسط الطن <b x-text="r.perTon ? fmt(r.perTon) : '—'"></b></span>
+                <span>مقارنة بالباقيين <b :class="r.idx > 0 ? 'text-rose-700' : 'text-emerald-700'" x-text="r.idx === null ? '—' : (r.idx > 0 ? 'أغلى ' + r.idx + '%' : r.idx < 0 ? 'أرخص ' + (-r.idx) + '%' : 'زي المتوسط')"></b></span>
+                <span>شوائب (خصم وزن) <b :class="r.impurity > 3 ? 'text-rose-700' : ''" x-text="r.impurity + '%'"></b></span>
+                <span x-show="r.trTon">نقل الطن <b x-text="fmt(r.trTon)"></b></span><span>بندفع له بعد <b x-text="r.days === null ? '—' : r.days + ' يوم'"></b></span>
+              </div>
+            </div>
+          </template>
+          <p class="lg-note">«مقارنة بالباقيين» = سعره قصاد متوسط سعر نفس الأصناف عند كل الموردين في الفترة. «شوائب» = خصم الوزن من بضاعته. مورد أرخص بشوائب أكتر ممكن يطلع أغلى في الحقيقة.</p>
+        </div>
+      </template>
+      <p x-show="!profitRows.length" class="text-center text-slate-400 text-sm py-6">مفيش فواتير في الفترة دي</p>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== ميزانية المصروفات ===================== -->
+<div x-show="bud.show && seeAll" x-cloak class="fixed inset-0 z-[500] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4" @keydown.escape.window="bud.edit ? bud.edit = null : bud.show = false">
+  <div class="lg-box bg-white w-full max-w-xl rounded-t-lg sm:rounded-lg max-h-[96vh] flex flex-col">
+    <div class="lg-top">
+      <div class="flex justify-between items-center">
+        <h3 class="font-black text-lg"><i class="fa-solid fa-chart-pie ml-1 text-violet-700"></i> ميزانية المصروفات</h3>
+        <button @click="bud.show = false" class="text-slate-400 text-xl" title="إغلاق"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="lg-range" x-show="!bud.edit">
+        <label>الشهر <input type="month" x-model="bud.month" class="inp inp-sm"></label>
+        <button x-show="isAdmin" @click="editBudgets()" class="mini"><i class="fa-solid fa-pen ml-1"></i> تعديل الميزانية</button>
+      </div>
+    </div>
+    <div class="lg-body overflow-y-auto custom-scrollbar">
+      <template x-if="!bud.edit">
+        <div class="space-y-2">
+          <template x-for="r in budgetRows(bud.month)" :key="r.cat">
+            <div class="bud-row">
+              <div class="flex justify-between text-sm font-black"><span x-text="r.cat"></span><span><span x-text="fmt(r.spent)"></span><small class="text-slate-400" x-show="r.budget" x-text="' / ' + fmt(r.budget)"></small></span></div>
+              <div x-show="r.budget" class="bud-bar"><i :style="'width:' + Math.min(r.pct, 100) + '%'" :class="r.pct >= 100 ? 'bad' : r.pct >= 80 ? 'warn' : ''"></i></div>
+              <small class="text-[11px] font-bold" :class="r.pct >= 100 ? 'text-rose-700' : 'text-slate-500'" x-text="r.budget ? (r.pct >= 100 ? 'عدّى الميزانية بـ ' + fmt(-r.left) : 'فاضل ' + fmt(r.left) + ' (' + r.pct + '%)') + (r.pace && r.pace > r.budget && r.pct < 100 ? ' — بالمعدل ده هيوصل ' + fmt(r.pace) : '') : 'من غير ميزانية'"></small>
+            </div>
+          </template>
+          <p x-show="!budgetRows(bud.month).length" class="text-center text-slate-400 text-sm py-6">مفيش مصروفات ولا ميزانية للشهر ده</p>
+        </div>
+      </template>
+      <template x-if="bud.edit">
+        <div class="space-y-2">
+          <p class="lg-note mt-0">اكتب أقصى مبلغ في الشهر لكل بند. فاضي = من غير ميزانية.</p>
+          <template x-for="(r, i) in bud.edit" :key="i">
+            <div class="flex gap-2"><input x-model="r.cat" list="expCatList" class="inp inp-sm flex-1" placeholder="البند"><input type="number" min="0" x-model="r.v" class="inp inp-sm w-28 text-center" placeholder="في الشهر"></div>
+          </template>
+          <button @click="bud.edit.push({ cat: '', v: '' })" class="mini">+ بند</button>
+          <div class="flex gap-2">
+            <button @click="bud.edit = null" class="flex-1 py-3 bg-slate-100 rounded-2xl font-black">رجوع</button>
+            <button @click="saveBudgets()" class="flex-1 py-3 bg-slate-800 text-white rounded-2xl font-black bud-save">حفظ</button>
+          </div>
+        </div>
+      </template>
+    </div>
+  </div>
+</div>

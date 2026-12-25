@@ -19,6 +19,12 @@
 
       <template x-if="isAdmin"><p class="st-gh">الشركة</p></template>
       <div x-show="isAdmin" class="st-grp">
+        <label class="st-row st-static">
+          <i class="ic fa-solid fa-truck text-sky-700"></i>
+          <span class="t"><b>العربيات والنقل</b><small>اختار العربية في كل فاتورة (ملك الشركة / خارجية / على الطرف) وتقرير تكلفة نقل الطن</small></span>
+          <input type="checkbox" class="w-5 h-5 accent-sky-600 st-veh" :checked="vehiclesOn" @change="toggleVehicles($event.target.checked)">
+        </label>
+        <button x-show="vehiclesOn" @click="openVehicles('list')" class="st-row"><i class="ic fa-solid fa-truck-front"></i><span class="t"><b>العربيات</b><small x-text="vehicles.length + ' عربية'"></small></span><i class="fa-solid fa-chevron-left chev"></i></button>
         <button @click="openSetup('')" class="st-row"><i class="ic fa-solid fa-list-check"></i><span class="t"><b>تجهيز الشركة وأرصدة البداية</b><small x-text="setupLeft ? 'فاضل ' + setupLeft : 'خلص'"></small></span><i class="fa-solid fa-chevron-left chev"></i></button>
         <button @click="stOpen = stOpen === 'shop' ? '' : 'shop'" class="st-row"><i class="ic fa-solid fa-store"></i><span class="t"><b>بيانات الشركة</b><small x-text="(settingsForm.Shop_Name || 'الاسم اللي بيظهر في الفواتير') + (settingsForm.Shop_Phone ? ' · ' + settingsForm.Shop_Phone : '')"></small></span><i class="fa-solid fa-chevron-down chev" :class="stOpen === 'shop' ? 'open' : ''"></i></button>
         <div x-show="stOpen === 'shop'" class="st-fold">

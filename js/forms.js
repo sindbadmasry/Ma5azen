@@ -38,7 +38,7 @@ window.KhordaParts.push(() => ({
         this.invForm = {
           ID: inv.ID, orig: inv.Date, Type: inv.Type, Warehouse_ID: this.txWh(inv), Party: cash ? '' : inv.Party,
           Paid: Math.abs(inv.Paid - inv.Total) < 0.01 ? '' : inv.Paid, Source: this.srcOf(inv), Date: this.dateKey(inv.Date), Notes: inv.Notes || '',
-          Truck_No: inv.Truck_No || '', Driver: inv.Driver || '', Photos: this.photoIds(inv.Photos), newPhotos: [],
+          Truck_No: inv.Truck_No || '', Driver: inv.Driver || '', Vehicle_ID: (inv.lines[0] || {}).Vehicle_ID || '', Photos: this.photoIds(inv.Photos), newPhotos: [],
           lines: inv.lines.map(t => { const tk = !!this.priceTon && !t.Pack_Name && this.isKgMat(this.materialById(t.Material_ID)); return { key: ++this.lineKey, Material_ID: t.Material_ID, Pack_Name: t.Pack_Name || '', useScale: !!t.Gross, Gross: t.Gross === '' || t.Gross == null ? t.Gross : (tk ? this.rnd(this.num(t.Gross) / 1000, 6) : t.Gross), Tare: t.Gross === '' || t.Gross == null ? t.Tare : (tk ? this.rnd(this.num(t.Tare) / 1000, 6) : t.Tare),
             Qty: t.Pack_Name ? t.Pack_Qty : ((q => tk ? this.rnd(q / 1000, 6) : q)(inv.Type === 'شراء' && !t.Gross ? this.round(this.num(t.Qty) + this.num(t.Disc_Qty)) : this.num(t.Qty))), Unit_Price: tk ? this.rnd(this.num(t.Unit_Price) * 1000, 4) : t.Unit_Price, ton: tk,
             dOn: !!(this.num(t.Disc_Qty) || this.num(t.Disc_Amount)), Disc_Qty: this.num(t.Disc_Qty) ? (tk ? this.rnd(this.num(t.Disc_Qty) / 1000, 6) : this.num(t.Disc_Qty)) : '', dTon: tk, Disc_Amount: this.num(t.Disc_Amount) || '' }; }),
@@ -47,7 +47,7 @@ window.KhordaParts.push(() => ({
         };
       } else {
         const wh = this.myWarehouses.some(w => w.ID === this.workWh) ? this.workWh : (this.myWarehouses[0] || {}).ID;
-        this.invForm = { ID: '', Type: type, Warehouse_ID: wh, Party: '', Paid: '', Source: this.entrySrc(wh, type === 'شراء' ? 'pay' : 'get'), Date: this.entryDate, Notes: '', Truck_No: '', Driver: '', Photos: [], newPhotos: [], lines: [], T: this.newTransport(null, wh, type === 'شراء'), part: false, ackSig: '', prevParty: '', savedMsg: '', more: false };
+        this.invForm = { ID: '', Type: type, Warehouse_ID: wh, Party: '', Paid: '', Source: this.entrySrc(wh, type === 'شراء' ? 'pay' : 'get'), Date: this.entryDate, Notes: '', Truck_No: '', Driver: '', Vehicle_ID: '', Photos: [], newPhotos: [], lines: [], T: this.newTransport(null, wh, type === 'شراء'), part: false, ackSig: '', prevParty: '', savedMsg: '', more: false };
         this.invForm.lines.push(this.newLine(mat));
       }
       this.invModal.show = true;
@@ -194,6 +194,8 @@ window.KhordaParts.push(() => ({
             Disc_Qty: l.dOn ? this.lineDiscBase(l) : '', Disc_Amount: l.dOn ? this.round(this.num(l.Disc_Amount)) : '' };
         })
       };
+      payload.Vehicle_ID = f.Vehicle_ID || '';
+      if (payload.Transport && f.Vehicle_ID && f.Vehicle_ID !== 'SUP') payload.Transport.Vehicle_ID = f.Vehicle_ID;
       if (f.lines.some(l => this.num(l.Unit_Price) === 0)) payload.Zero_OK = true;
       const label = 'فاتورة ' + f.Type + (f.Party ? ' - ' + f.Party : '') + ' (' + this.fmt(this.invTotal) + ' ج)';
       if (!await this.run('saveInvoice', payload, f.ID ? 'تم حفظ التعديل' : 'تم حفظ الفاتورة', { queue: true, label })) return;
@@ -423,8 +425,8 @@ window.KhordaParts.push(() => ({
       if (await this.run('savePayment', p, f.ID ? 'تم حفظ التعديل' : 'تم حفظ السند', { queue: true, label: 'سند ' + f.Type + ' - ' + f.Party + ' (' + this.fmt(f.Amount) + ' ج)' })) { this.keepDate(f); this.payModal.show = false; }
     },
     openExpenseModal(source, rec) {
-      if (rec) this.expForm = { ID: rec.ID, orig: rec.Date, Category: rec.Category || '', Description: rec.Description === rec.Category ? '' : rec.Description, Amount: rec.Amount, Source: this.srcOf(rec), Warehouse_ID: rec.Warehouse_ID || '', Date: this.dateKey(rec.Date), Notes: rec.Notes };
-      else this.expForm = { ID: '', Category: this.expFilter.cat || '', Description: '', Amount: '', Source: source || ('CB:' + this.whCashbox(this.workWh)), Warehouse_ID: this.defaultWh || '', Date: this.entryDate, Notes: '' };
+      if (rec) this.expForm = { Vehicle_ID: rec.Vehicle_ID || '', ID: rec.ID, orig: rec.Date, Category: rec.Category || '', Description: rec.Description === rec.Category ? '' : rec.Description, Amount: rec.Amount, Source: this.srcOf(rec), Warehouse_ID: rec.Warehouse_ID || '', Date: this.dateKey(rec.Date), Notes: rec.Notes };
+      else this.expForm = { Vehicle_ID: '', ID: '', Category: this.expFilter.cat || '', Description: '', Amount: '', Source: source || ('CB:' + this.whCashbox(this.workWh)), Warehouse_ID: this.defaultWh || '', Date: this.entryDate, Notes: '' };
       this.expModal.show = true;
     },
     async saveExpense() {
@@ -433,7 +435,7 @@ window.KhordaParts.push(() => ({
       if (this.numericText(f.Description) && !(f.okd || {}).num) return this.confirmAction('البيان «' + f.Description + '» رقم بس — البيان هو وصف المصروف (بنزين، أكل، صيانة...) والمبلغ في خانته. تسجله كده؟', () => { f.okd = Object.assign({}, f.okd, { num: true }); this.saveExpense(); }, 'أيوه، سجّله');
       if (this.guardOnce(f, 'dup', this.expDup, 'فيه مصروف ' + (f.Category || f.Description) + ' بنفس المبلغ (' + this.fmt(f.Amount) + ' ج) في نفس اليوم — تسجله تاني؟', () => this.saveExpense())) return;
       const src = this.parseSource(f.Source);
-      const p = { ID: f.ID, Category: f.Category, Description: f.Description, Amount: f.Amount, Notes: f.Notes, Date: f.ID ? this.editDate(f.orig, f.Date) : this.dateParam(f.Date), Warehouse_ID: src.Advance_Holder ? f.Warehouse_ID : '', ...src };
+      const p = { Vehicle_ID: f.Vehicle_ID || '', ID: f.ID, Category: f.Category, Description: f.Description, Amount: f.Amount, Notes: f.Notes, Date: f.ID ? this.editDate(f.orig, f.Date) : this.dateParam(f.Date), Warehouse_ID: src.Advance_Holder ? f.Warehouse_ID : '', ...src };
       if (await this.run('saveExpense', p, f.ID ? 'تم حفظ التعديل' : 'تم تسجيل المصروف', { queue: true, label: 'مصروف ' + (f.Category || f.Description) + ' (' + this.fmt(f.Amount) + ' ج)' })) { this.keepDate(f); this.expModal.show = false; }
     },
 

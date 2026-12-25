@@ -97,6 +97,9 @@
         <div><label class="lbl">التصنيف</label><input type="text" x-model="expForm.Category" list="expCatList" placeholder="نقل، كهرباء، إيجار..." class="inp"></div>
         <div><label class="lbl">البيان (اختياري)</label><input type="text" x-model="expForm.Description" placeholder="تفاصيل المصروف" class="inp"></div>
       </div>
+      <div x-show="vehiclesOn"><label class="lbl">على عربية (سولار، سواق، صيانة...)</label>
+        <select x-model="expForm.Vehicle_ID" class="inp"><option value="">مش على عربية</option><template x-for="v in activeVehicles.filter(v => v.Owner === 'شركة')" :key="v.ID"><option :value="v.ID" :selected="v.ID === expForm.Vehicle_ID" x-text="v.Name"></option></template></select></div>
+      <p x-show="expBudgetNote" class="lg-chk bad exp-bud" x-text="expBudgetNote"></p>
       <div>
         <label class="lbl">الدفع من</label>
         <select x-model="expForm.Source" class="inp"><template x-for="o in moneyOptions(true, 'pay')" :key="o.v"><option :value="o.v" x-text="o.n"></option></template></select>

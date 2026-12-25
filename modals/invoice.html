@@ -132,6 +132,14 @@
 
       <!-- مصاريف النقل -->
       <div class="p-3 rounded-2xl space-y-2 border" :class="invForm.T.on ? 'bg-sky-50 border-sky-200' : 'bg-slate-50 border-slate-200'">
+        <div x-show="vehiclesOn" class="flex gap-2 items-center inv-veh">
+          <span class="text-sm font-black text-slate-700 whitespace-nowrap"><i class="fa-solid fa-truck-front text-sky-600 ml-1"></i>العربية</span>
+          <select @change="pickVehicle($event.target.value)" class="inp inp-sm bg-white flex-1" aria-label="العربية">
+            <option value="" :selected="!invForm.Vehicle_ID">مش محددة</option>
+            <option value="SUP" :selected="invForm.Vehicle_ID === 'SUP'" x-text="invForm.Type === 'شراء' ? 'على المورد (جابها لحد عندنا)' : 'على العميل (هو اللي شال)'"></option>
+            <template x-for="v in activeVehicles" :key="v.ID"><option :value="v.ID" :selected="v.ID === invForm.Vehicle_ID" x-text="v.Name + (v.Owner === 'خارجي' ? ' (خارجية)' : '')"></option></template>
+          </select>
+        </div>
         <label class="flex items-center gap-2 cursor-pointer text-sm font-black text-slate-700"><input type="checkbox" x-model="invForm.T.on" class="w-4 h-4 accent-sky-600"><i class="fa-solid fa-truck text-sky-600"></i> مصاريف النقل (اختياري)
           <span x-show="invForm.T.on" class="mr-auto text-sky-700 tabular-nums" x-text="fmt(trAmount(invForm.T, invQty)) + ' ج'"></span></label>
         <div x-show="invForm.T.on" class="space-y-2">

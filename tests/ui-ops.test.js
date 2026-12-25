@@ -1,0 +1,54 @@
+// العربيات والنقل (اختياري)، ربحية العملاء وتقييم الموردين، ميزانية المصروفات
+const {chromium}=require('playwright');
+let ok=0,fail=0;const eq=(n,a,b)=>{const p=JSON.stringify(a)===JSON.stringify(b);p?ok++:fail++;console.log((p?'✓ ':'✗ ')+n+(p?'':'  got='+JSON.stringify(a)+' want='+JSON.stringify(b)));};
+(async()=>{const srv=await require('./helpers/server')(5207);const b=await chromium.launch();
+const p=await b.newPage({viewport:{width:390,height:844}});const errs=[];p.on('pageerror',e=>errs.push(e.message));
+const app=(fn,...a)=>p.evaluate(([f,a])=>{const x=document.body._x_dataStack[0];return new Function('x','a','return ('+f+')(x,...a)')(x,a)},[fn.toString(),a]);
+const W=ms=>p.waitForTimeout(ms);
+await p.goto('http://127.0.0.1:5207/index.html');await p.waitForFunction(()=>document.body._x_dataStack&&document.body._x_dataStack[0],null,{timeout:20000});await W(300);
+await app(async x=>{x.openWizard('offline');Object.assign(x.wizard,{name:'خردة',pass:'1234',pass2:'1234'});await x.createOffline();});await W(400);
+eq('vehicles off by default',await app(x=>x.vehiclesOn),false);
+await app(x=>x.go('settings'));await W(200);
+await p.click('.st-veh');await W(400);
+eq('toggle on from settings',await app(x=>x.vehiclesOn),true);
+const ids=await app(async x=>{const A=async(a,d)=>{const r=await x.callApi(a,d);if(!r.success)throw new Error(a+': '+r.error);return r;};const d=n=>{const t=new Date();t.setDate(t.getDate()-n);return x.dateKey(t);};
+ const own=(await A('saveVehicle',{Name:'ربع نقل',Owner:'شركة',Plate:'ن ق ل 123',Driver:'عم سيد'})).id;
+ const ext=(await A('saveVehicle',{Name:'عربية محمود',Owner:'خارجي',Owner_Party:'محمود الناقل',Plate:'م ح 9'})).id;
+ const fe=(await A('saveMaterial',{Name:'حديد',Unit:'كجم',Buy_Price:10,Sell_Price:13})).id;
+ await A('saveInvoice',{Type:'شراء',Date:d(40),Warehouse_ID:'WH-MAIN',Party:'سيد',Vehicle_ID:ext,Transport:{Mode:'ton',Rate:200,Credit:true,Party:'محمود الناقل',In_Cost:true,Vehicle_ID:ext},lines:[{Material_ID:fe,Qty:10000,Unit_Price:10}]});
+ await A('saveInvoice',{Type:'شراء',Date:d(39),Warehouse_ID:'WH-MAIN',Party:'حسن',Vehicle_ID:own,lines:[{Material_ID:fe,Qty:20000,Unit_Price:11,Disc_Qty:1000}]});
+ await A('saveInvoice',{Type:'شراء',Date:d(38),Warehouse_ID:'WH-MAIN',Party:'علي',Vehicle_ID:'SUP',lines:[{Material_ID:fe,Qty:5000,Unit_Price:10.5}]});
+ await A('saveExpense',{Category:'سولار',Description:'سولار الربع',Amount:3000,Vehicle_ID:own,Date:d(39)});
+ await A('saveInvoice',{Type:'بيع',Date:d(30),Warehouse_ID:'WH-MAIN',Party:'الصيني',Paid:0,lines:[{Material_ID:fe,Qty:10000,Unit_Price:12}]});
+ await A('savePayment',{Type:'قبض',Party:'الصيني',Amount:120000,Date:d(0)});
+ await A('saveInvoice',{Type:'بيع',Date:d(20),Warehouse_ID:'WH-MAIN',Party:'النور',lines:[{Material_ID:fe,Qty:5000,Unit_Price:14}]});
+ await A('saveWriteOff',{Party:'الصيني',Type:'خصم مسموح',Amount:1000,Date:d(0)}).catch(()=>{});
+ await x.fetchData();return {own,ext};});
+const vr=await app(x=>{x.veh.from='';x.veh.to='';return x.vehicleReport.rows.map(r=>[r.name,r.trips,r.tons,r.cost,r.perTon]);});
+eq('vehicle report rows',vr,[['ربع نقل',1,19,3000,157.89],['عربية محمود',1,10,2000,200],['على المورد / العميل',1,5,0,0]]);
+eq('own vs external per ton',await app(x=>{x.veh.from='';return x.vehicleReport.rows.find(r=>r.name==='ربع نقل').vsExt;}),-42.11);
+eq('external transport on carrier account',await app(x=>x.partyBalance('محمود الناقل')),-2000);
+// اختيار العربية في الفاتورة بيملا الناقل
+await app(x=>{x.openTxModal('شراء');});await W(200);
+await p.selectOption('.inv-veh select',ids.ext);await W(100);
+eq('picking external vehicle fills carrier',await app(x=>[x.invForm.Vehicle_ID,x.invForm.T.on,x.invForm.T.Party,x.invForm.T.Pay,x.invForm.Truck_No]),[ids.ext,true,'محمود الناقل','credit','م ح 9']);
+await app(x=>{x.invModal.show=false;});
+// ربحية العملاء
+const pc=await app(x=>{x.prof.from='';x.prof.to='';x.prof.tab='c';return x.profitRows.map(r=>[r.name,r.total,r.net,r.days]);});
+eq('customer profit + collection days',pc.map(r=>[r[0],r[1],r[3]]),[['النور',70000,0],['الصيني',120000,30]]);
+const ps=await app(x=>{x.prof.tab='s';return x.profitRows.map(r=>[r.name,r.tons,r.idx,r.impurity,r.trTon]);});
+eq('supplier evaluation',ps,[['حسن',19,3.46,5,0],['سيد',10,-5.95,0,200],['علي',5,-1.24,0,0]]);
+// الميزانية
+await app(async x=>{x.openBudgets();x.editBudgets();x.bud.edit=[{cat:'سولار',v:2500},{cat:'أكل',v:1000}];await x.saveBudgets();x.bud.show=false;});
+eq('budgets saved',await app(x=>x.budgets),{'سولار':2500,'أكل':1000});
+await app(async x=>{await x.callApi('saveExpense',{Category:'سولار',Amount:2600});await x.callApi('saveExpense',{Category:'أكل',Amount:850});await x.fetchData();});
+eq('budget rows this month',await app(x=>x.budgetNow.filter(r=>r.budget).map(r=>[r.cat,r.spent,r.pct])),[['سولار',2600,104],['أكل',850,85]]);
+eq('budget alerts',await app(x=>x.alerts.filter(a=>a.k.startsWith('bud')).map(a=>a.k)),['budover','budnear']);
+eq('expense form warns over budget',await app(x=>{x.openExpenseModal();x.expForm.Category='أكل';x.expForm.Amount=200;const n=x.expBudgetNote;x.expModal.show=false;return /هيعدّي ميزانية «أكل»/.test(n);}),true);
+await app(x=>{x.go('reports');});await W(200);
+eq('report cards',await p.locator('.rp-prof:visible, .rp-bud:visible, .rp-veh:visible').count(),3);
+await p.click('.rp-veh');await W(200);await app(x=>{x.veh.from='';});await W(150);
+eq('vehicle modal table',await p.locator('.veh-t tbody tr:visible').count()>=3,true);
+eq('no errors',errs,[]);
+console.log(ok+' ok, '+fail+' failed');
+await b.close();srv.close();process.exit(fail?1:0);})();
