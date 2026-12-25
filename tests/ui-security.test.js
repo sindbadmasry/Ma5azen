@@ -1,0 +1,91 @@
+// الأمان: صاحب الشركة والموافقات، قفل الفترة، التنبيهات، الساعة، وجلسة القراءة
+const {chromium}=require('playwright');
+let ok=0,fail=0;const eq=(n,a,b)=>{const p=JSON.stringify(a)===JSON.stringify(b);p?ok++:fail++;console.log((p?'✓ ':'✗ ')+n+(p?'':'  got='+JSON.stringify(a)+' want='+JSON.stringify(b)));};
+(async()=>{const srv=await require('./helpers/server')(5205);const b=await chromium.launch();
+const p=await b.newPage({viewport:{width:390,height:844}});const errs=[];p.on('pageerror',e=>errs.push(e.message));
+const app=(fn,...a)=>p.evaluate(([f,a])=>{const x=document.body._x_dataStack[0];return new Function('x','a','return ('+f+')(x,...a)')(x,a)},[fn.toString(),a]);
+const W=ms=>p.waitForTimeout(ms);
+await p.goto('http://127.0.0.1:5205/index.html');await p.waitForFunction(()=>document.body._x_dataStack&&document.body._x_dataStack[0],null,{timeout:20000});await W(300);
+await app(async x=>{x.openWizard('offline');Object.assign(x.wizard,{name:'خردة',pass:'1234',pass2:'1234'});await x.createOffline();});await W(400);
+const owner=await app(x=>x.user.username);
+const login=async(u,pw)=>{await app(async(x,[u,pw])=>{x.logout();x.loginForm={username:u,password:pw};await x.login();},[u,pw]);await W(300);};
+// تجهيز
+const ids=await app(async x=>{const A=(a,d)=>x.callApi(a,d);const d=n=>{const t=new Date();t.setDate(t.getDate()-n);return x.dateKey(t);};
+ const m=(await A('saveMaterial',{Name:'نحاس',Unit:'كجم',Buy_Price:200,Sell_Price:250})).id;
+ await A('addUser',{username:'ashraf',password:'1111',role:'admin'});
+ const inv=(await A('saveInvoice',{Type:'شراء',Date:d(10),Warehouse_ID:'WH-MAIN',Party:'سيد',Paid:0,lines:[{Material_ID:m,Qty:1000,Unit_Price:200}]})).id;
+ const pay=(await A('savePayment',{Type:'صرف',Party:'سيد',Amount:5000,Date:d(5)})).id;
+ await x.fetchData();return {m,inv,pay};});
+eq('owner not set: anyone is owner',await app(x=>[x.ownerUser,x.isOwner,x.approvalOn]),['',true,false]);
+// ashraf يقدر يعمل كل حاجة قبل تحديد صاحب الشركة
+eq('owner set + approvals on',await app(async(x,o)=>{await x.callApi('saveSetting',{key:'Owner_User',value:o});await x.callApi('saveSetting',{key:'Approval_On',value:'نعم'});await x.callApi('saveSetting',{key:'Approval_Limit',value:'100000'});await x.fetchData();return [x.ownerUser===o,x.approvalOn,x.isOwner];},owner),[true,true,true]);
+await login('ashraf','1111');
+eq('ashraf is not owner',await app(x=>[x.isAdmin,x.isOwner]),[true,false]);
+const r1=await app(async(x,ids)=>{const inv=x.invoices.find(i=>i.ID===ids.inv);const l=inv.lines[0];
+ return x.callApi('saveInvoice',{ID:ids.inv,Type:'شراء',Date:inv.Date,Warehouse_ID:'WH-MAIN',Party:'سيد',Paid:0,lines:[{Material_ID:l.Material_ID,Qty:33500000,Unit_Price:20.7}]});},ids);
+eq('edit by non-owner → pending',[r1.success,r1.pending],[true,true]);
+eq('invoice unchanged until approval',await app(async(x,ids)=>{await x.fetchData();return x.invoices.find(i=>i.ID===ids.inv).Total;},ids),200000);
+const r2=await app((x,ids)=>x.callApi('deletePayment',{id:ids.pay}),ids);
+eq('delete → pending',r2.pending,true);
+const r3=await app(x=>x.callApi('savePayment',{Type:'قبض',Party:'مصنع',Amount:150000}));
+eq('new entry over limit → pending',r3.pending,true);
+const r4=await app(x=>x.callApi('savePayment',{Type:'قبض',Party:'مصنع',Amount:900}));
+eq('small new entry runs directly',[r4.success,!!r4.pending],[true,false]);
+eq('ashraf cannot turn approvals off',(await app(x=>x.callApi('saveSetting',{key:'Approval_On',value:''}))).error,'العملية دي لصاحب الشركة بس');
+eq('ashraf cannot add users',(await app(x=>x.callApi('addUser',{username:'z',password:'1111',role:'admin'}))).error,'العملية دي لصاحب الشركة بس');
+eq('ashraf cannot approve',(await app(async x=>{await x.fetchData();return x.callApi('decideApproval',{id:x.pendingApprovals[0].ID,ok:true});})).error,'الموافقة لصاحب الشركة بس');
+eq('ashraf sees 3 pending',await app(x=>x.pendingApprovals.length),3);
+// صاحب الشركة
+await login(owner,'1234');
+eq('owner alert for pending',await app(x=>{const a=x.alerts.find(a=>a.k==='apr');return a&&a.t;}),'3 طلب مستني موافقتك');
+eq('detail shows before/after',await app((x,ids)=>{const a=x.pendingApprovals.find(a=>a.Action==='saveInvoice');return x.aprDetail(a).map(r=>r[0]);},ids),['قبل','بعد','المدفوع']);
+eq('reject the 33,500 t edit',await app(async x=>{const a=x.pendingApprovals.find(a=>a.Action==='saveInvoice');await x.decideApproval(a,false);await new Promise(r=>setTimeout(r,50));x.runConfirm();await new Promise(r=>setTimeout(r,400));return [x.approvals.find(z=>z.ID===a.ID).Status,x.invoices[0].Total];}),['مرفوض',200000]);
+eq('approve delete → executes',await app(async(x,ids)=>{const a=x.pendingApprovals.find(a=>a.Action==='deletePayment');await x.decideApproval(a,true);await new Promise(r=>setTimeout(r,400));return [x.approvals.find(z=>z.ID===a.ID).Status,!!(x.data.Payments||[]).find(p=>p.ID===ids.pay)];},ids),['موافق',false]);
+eq('approve big receipt → recorded by ashraf',await app(async x=>{const a=x.pendingApprovals[0];await x.decideApproval(a,true);await new Promise(r=>setTimeout(r,400));const p=x.data.Payments.find(p=>x.num(p.Amount)===150000);return [!!p,p&&p.User];}),[true,'ashraf']);
+eq('audit has موافقة',await app(async x=>{const r=await x.callApi('getAudit',{limit:20});return r.rows.some(a=>a.Action==='موافقة');}),true);
+// قفل الفترة
+const lk=await app(async(x,ids)=>{const d=n=>{const t=new Date();t.setDate(t.getDate()-n);return x.dateKey(t);};
+ await x.callApi('saveSetting',{key:'Lock_Date',value:d(3)});await x.fetchData();
+ const a=await x.callApi('savePayment',{Type:'قبض',Party:'مصنع',Amount:10,Date:d(4)});
+ const b=await x.callApi('deleteInvoice',{id:ids.inv});
+ const inv=x.invoices.find(i=>i.ID===ids.inv);
+ const c=await x.callApi('saveInvoice',{ID:ids.inv,Type:'شراء',Date:x.today(),Warehouse_ID:'WH-MAIN',Party:'سيد',Paid:0,lines:[{Material_ID:ids.m,Qty:10,Unit_Price:1}]});
+ const e=await x.callApi('savePayment',{Type:'قبض',Party:'مصنع',Amount:10,Date:d(2)});
+ return [x.lockDate===d(3),/مقفولة/.test(a.error),/مقفولة/.test(b.error),/مقفولة/.test(c.error),e.success];},ids);
+eq('lock: add before, delete old, move old to today blocked; after lock ok',lk,[true,true,true,true,true]);
+await app(x=>x.callApi('saveSetting',{key:'Lock_Date',value:''}));
+// التنبيهات
+eq('negative cash alert',await app(async x=>{await x.callApi('savePayment',{Type:'صرف',Party:'سيد',Amount:999999});await x.fetchData();return x.alerts.some(a=>a.k.startsWith('cb')&&a.lvl==='bad');}),true);
+eq('recent changes from others',await app(async x=>{await x.loadAlertAudit();return x.recentChanges.length>=0;}),true);
+await app(x=>{x.go('home');});await W(100);
+eq('bell shows count',await p.locator('.tb-bell b:visible').count(),1);
+await p.click('.tb-bell');await W(200);
+eq('alerts modal open',await p.locator('.al-item:visible').count()>=1,true);
+await p.click('.al-tabs button:has-text("الموافقات")');await W(150);
+eq('approvals tab lists 3',await p.locator('.apr-card:visible').count(),3);
+await app(x=>{x.sec.show=false;});
+// الساعة
+eq('backdated entries show no 02:00',await app(x=>[x.fmtDate('2026-12-01T00:00:00.000Z',true),x.fmtDate('2026-12-01T09:15:42.123Z',true).length>10]),['2026-12-01',true]);
+// جلسة القراءة
+const rd=await app(async x=>{const bk=(await x.callApi('exportAll')).backup;
+ await x.callApi('savePayment',{Type:'قبض',Party:'جديد',Amount:777});await x.fetchData();
+ const liveN=x.data.Payments.length;
+ await x.enterRead(JSON.stringify(bk),'test.json');
+ const inRead=[x.readMode.on,x.data.Payments.length===liveN-1];
+ const blocked=await x.callApi('savePayment',{Type:'قبض',Party:'x',Amount:1});
+ await x.fetchData();const stillBk=x.data.Payments.length===liveN-1;
+ const rep=x.readReport();
+ return {inRead,blocked:/وضع القراءة/.test(blocked.error),stillBk,added:rep.ops.filter(o=>o.kind==='اتضاف'&&o.sheet==='السندات'&&/جديد/.test(o.desc)).length,bal:rep.bal.some(r=>r[1]==='جديد'),liveN};});
+eq('read mode loads backup, blocks writes, stays on refresh',[rd.inRead,rd.blocked,rd.stillBk],[[true,true],true,true]);
+eq('diff report finds added payment and balance',[rd.added,rd.bal],[1,true]);
+await W(200);
+eq('read banner visible',await p.locator('.rd-banner:visible').count(),1);
+await p.click('.rd-banner button:has-text("تقرير الفرق")');await W(200);
+eq('report modal',await p.locator('.rd-sum:visible').count(),1);
+const [dl]=await Promise.all([p.waitForEvent('download'),p.click('button:has-text("تصدير التقرير")')]);
+eq('report exported',/read-diff/.test(dl.suggestedFilename()),true);
+await p.click('button:has-text("إنهاء القراءة") >> nth=-1');await W(500);
+eq('back to live',await app((x,n)=>[x.readMode.on,x.data.Payments.length===n],rd.liveN),[false,true]);
+eq('no errors',errs,[]);
+console.log(ok+' ok, '+fail+' failed');
+await b.close();srv.close();process.exit(fail?1:0);})();

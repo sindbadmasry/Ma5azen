@@ -7,7 +7,7 @@
  * الخدمات الخارجية (التخزين، التشفير، الملفات) يوفرها المحرك عبر الكائن HOST.
  */
 
-const SCHEMA_VERSION = '11';
+const SCHEMA_VERSION = '12';
 
 const SHEETS = {
   Warehouses:    ['ID', 'Name', 'Location', 'Cashbox_ID', 'Notes', 'Created_At'],
@@ -46,6 +46,8 @@ const SHEETS = {
   AuditLog:      ['ID', 'Date', 'User', 'Action', 'Sheet', 'Record_ID', 'Old', 'New'],
   Requests:      ['Ref', 'Date', 'Action', 'User'],
   Users:         ['Username', 'Password_Hash', 'Role', 'Created_At', 'Warehouse_ID', 'Active'],
+  // طلبات تعديل/حذف مستنية موافقة صاحب الشركة
+  Approvals:     ['ID', 'Date', 'User', 'Action', 'Data', 'Summary', 'Status', 'Decided_By', 'Decided_At', 'Note'],
   Settings:      ['Key', 'Value']
 };
 
@@ -86,95 +88,20 @@ function handle(req) {
       return (dup);
     }
 
-    const admin = fn => () => { requireAdmin_(user); return fn(); };
-    const seeAll = fn => () => { if (user.role !== 'viewer') requireAdmin_(user); return fn(); };
-    const addOrAdminEdit = fn => () => { if (data.ID) requireAdmin_(user); return fn(); };
-
-    const handlers = {
-      getAllData:         () => getAllData_(user),
-      // الأصناف والأسعار والمخازن والخزائن
-      saveMaterial:       admin(() => saveMaterial_(data, user)),
-      deleteMaterial:     admin(() => deleteMaterial_(data, user)),
-      savePrices:         admin(() => savePrices_(data, user)),
-      saveWarehouse:      admin(() => saveWarehouse_(data)),
-      deleteWarehouse:    admin(() => deleteWarehouse_(data, user)),
-      saveCashbox:        admin(() => saveCashbox_(data)),
-      deleteCashbox:      admin(() => deleteCashbox_(data, user)),
-      // فواتير البيع والشراء
-      saveInvoice:        addOrAdminEdit(() => withCost_(data.ID ? invoiceMats_(data.ID) : [], (Array.isArray(data.lines) ? data.lines : []).map(l => l && l.Material_ID), data.Date, !!data.ID, () => saveInvoice_(data, user))),
-      saveTransaction:    addOrAdminEdit(() => saveInvoice_(singleLine_(data), user)),
-      deleteInvoice:      admin(() => withCost_(invoiceMats_(data.id), [], null, true, () => deleteInvoice_(data.id, user))),
-      deleteTransaction:  admin(() => deleteInvoice_(data.id, user)),
-      uploadPhoto:        () => uploadPhoto_(data, user),
-      // نقل / هالك / جرد
-      saveStockMove:      addOrAdminEdit(() => { if (data.Type === 'جرد' || data.Type === 'إضافة') requireAdmin_(user); return withCost_(data.ID ? rowMats_('StockMoves', data.ID) : [], [data.Material_ID], data.Date, !!data.ID, () => saveStockMove_(data, user)); }),
-      deleteStockMove:    admin(() => withCost_(rowMats_('StockMoves', data.id), [], null, true, () => deleteStockMove_(data, user))),
-      // الفرز: القديم بالدفعات للقراءة والحذف فقط، والجديد استخلاص مستمر + تصفية
-      saveSort:           admin(() => withCost_(data.ID ? rowMats_('Sorts', data.ID, 'Batch_ID') : [], [data.Source_ID].concat((Array.isArray(data.outputs) ? data.outputs : []).map(o => o && o.Material_ID)), data.Date, !!data.ID || !!data.From_Add, () => saveSort_(data, user))),
-      deleteSort:         admin(() => withCost_(rowMats_('Sorts', data.id, 'Batch_ID'), [], null, true, () => deleteSort_(data.id, user))),
-      saveExtract:        addOrAdminEdit(() => withCost_(data.ID ? rowMats_('Extracts', data.ID, 'Batch_ID') : [], (Array.isArray(data.outputs) ? data.outputs : []).map(o => o && o.Material_ID), data.Date, !!data.ID, () => saveExtract_(data, user))),
-      deleteExtract:      admin(() => withCost_(rowMats_('Extracts', data.id, 'Batch_ID'), [], null, true, () => deleteExtract_(data.id, user))),
-      saveSettlement:     admin(() => saveSettlement_(data, user)),
-      deleteSettlement:   admin(() => deleteSettlement_(data.id, user)),
-      // الشركاء والقروض
-      savePartner:        admin(() => savePartner_(data)),
-      deletePartner:      admin(() => deletePartner_(data, user)),
-      savePartnerTx:      admin(() => withCost_(data.ID ? rowMats_('PartnerTx', data.ID) : [], [data.Material_ID], data.Date, !!data.ID, () => savePartnerTx_(data, user))),
-      deletePartnerTx:    admin(() => withCost_(rowMats_('PartnerTx', data.id), [], null, true, () => deletePartnerTx_(data.id, user))),
-      distributeProfit:   admin(() => distributeProfit_(data, user)),
-      // النقدية
-      savePayment:        addOrAdminEdit(() => savePayment_(data, user)),
-      deletePayment:      admin(() => deleteById_('Payments', data.id, user)),
-      saveCashCount:      admin(() => saveCashCount_(data, user)),
-      deleteCashCount:    admin(() => deleteById_('CashCounts', data.id, user)),
-      saveWriteOff:       admin(() => saveWriteOff_(data, user)),
-      deleteWriteOff:     admin(() => deleteById_('WriteOffs', data.id, user)),
-      setEquityBase:      admin(() => setEquityBase_(data, user)),
-      saveOpeningCash:    admin(() => saveOpeningCash_(data, user)),
-      saveOpeningStock:   admin(() => withCost_([], (Array.isArray(data.rows) ? data.rows : []).map(r => r && r.Material_ID), null, true, () => saveOpeningStock_(data, user))),
-      rebuildCosts:       admin(() => rebuildCosts_(data, user)),
-      deleteOpeningStock: admin(() => withCost_(openingStockList_().filter(x => String(x.ID) === String(data.id)).map(x => x.Material_ID), [], null, true, () => deleteOpeningStock_(data, user))),
-      saveOpenings:       admin(() => saveOpenings_(data, user)),
-      saveAsset:          admin(() => saveAsset_(data, user)),
-      sellAsset:          admin(() => sellAsset_(data, user)),
-      deleteAsset:        admin(() => deleteAsset_(data.id, user)),
-      deleteAssetTx:      admin(() => deleteAssetTx_(data.id, user)),
-      unsellAsset:        admin(() => unsellAsset_(data.id, user)),
-      saveExpense:        addOrAdminEdit(() => saveExpense_(data, user)),
-      deleteExpense:      admin(() => { notLinked_(data.id); return deleteById_('Expenses', data.id, user); }),
-      saveCashTransfer:   addOrAdminEdit(() => saveCashTransfer_(data, user)),
-      deleteCashTransfer: admin(() => deleteById_('CashTransfers', data.id, user)),
-      savePartyTransfer:  addOrAdminEdit(() => savePartyTransfer_(data, user)),
-      deletePartyTransfer: admin(() => deleteById_('PartyTransfers', data.id, user)),
-      saveAdvance:        addOrAdminEdit(() => { if (data.Type === 'صرف') requireAdmin_(user); return saveAdvance_(data, user); }),
-      deleteAdvance:      admin(() => deleteById_('Advances', data.id, user)),
-      // العمال والرواتب والحضور
-      saveWorker:         admin(() => saveWorker_(data)),
-      deleteWorker:       admin(() => deleteWorker_(data, user)),
-      saveWorkerTx:       addOrAdminEdit(() => { if (data.Type !== 'سلفة') requireAdmin_(user); return saveWorkerTx_(data, user); }),
-      deleteWorkerTx:     admin(() => deleteById_('WorkerTx', data.id, user)),
-      payPayroll:         admin(() => payPayroll_(data, user)),
-      saveAttendance:     () => saveAttendance_(data, user),
-      // العملاء والموردين
-      saveParty:          () => saveParty_(data, user),
-      deleteParty:        admin(() => deleteById_('Parties', data.id, user)),
-      // النسخ الاحتياطي والإقفال والسجل
-      exportAll:          admin(() => exportAll_()),
-      requestCode:        admin(() => requestCode_(data, user)),
-      closePeriod:        admin(() => closePeriod_(data, user)),
-      restoreAll:         admin(() => restoreAll_(data, user)),
-      getAudit:           seeAll(() => getAudit_(data)),
-      // الإعدادات والمستخدمين
-      saveSetting:        admin(() => saveSetting_(data.key, data.value)),
-      addUser:            admin(() => addUser_(data)),
-      updateUser:         admin(() => updateUser_(data, user)),
-      deleteUser:         admin(() => deleteUser_(data, user)),
-      changePassword:     () => changePassword_(data, user)
-    };
-
-    const fn = handlers[action];
-    if (!fn) return ({ success: false, error: 'إجراء غير معروف: ' + action });
-    const result = fn();
+    if (isWrite) {
+      const own = ownerOnlyErr_(action, data, user);
+      if (own) return { success: false, error: own };
+      if (needsApproval_(action, data, user)) {
+        if ((/^delete/.test(action) || data.ID) && user.role !== 'admin') requireAdmin_(user);
+        lockGuard_(action, data);
+        const id = requestApproval_(action, data, user);
+        if (ref) rememberRequest_(ref, action, user);
+        const pend = { success: true, pending: true, id: id, message: 'اتبعت لصاحب الشركة، هتتنفذ لما يوافق' };
+        if (req.withData) pend.data = getAllData_(user);
+        return pend;
+      }
+    }
+    const result = runAction_(action, data, user);
     if (isWrite && result && result.success) {
       if (ref) rememberRequest_(ref, action, user);
       if (req.withData) result.data = getAllData_(user);
@@ -183,6 +110,195 @@ function handle(req) {
   } catch (err) {
     return { success: false, error: String(err.message || err) };
   }
+}
+
+
+/** تنفيذ إجراء (من الطلب نفسه أو بعد موافقة صاحب الشركة) */
+function runAction_(action, data, user) {
+  if (READ_ACTIONS.indexOf(action) < 0) lockGuard_(action, data);
+  const admin = fn => () => { requireAdmin_(user); return fn(); };
+  const seeAll = fn => () => { if (user.role !== 'viewer') requireAdmin_(user); return fn(); };
+  const addOrAdminEdit = fn => () => { if (data.ID) requireAdmin_(user); return fn(); };
+
+  const handlers = {
+    getAllData:         () => getAllData_(user),
+    // الأصناف والأسعار والمخازن والخزائن
+    saveMaterial:       admin(() => saveMaterial_(data, user)),
+    deleteMaterial:     admin(() => deleteMaterial_(data, user)),
+    savePrices:         admin(() => savePrices_(data, user)),
+    saveWarehouse:      admin(() => saveWarehouse_(data)),
+    deleteWarehouse:    admin(() => deleteWarehouse_(data, user)),
+    saveCashbox:        admin(() => saveCashbox_(data)),
+    deleteCashbox:      admin(() => deleteCashbox_(data, user)),
+    // فواتير البيع والشراء
+    saveInvoice:        addOrAdminEdit(() => withCost_(data.ID ? invoiceMats_(data.ID) : [], (Array.isArray(data.lines) ? data.lines : []).map(l => l && l.Material_ID), data.Date, !!data.ID, () => saveInvoice_(data, user))),
+    saveTransaction:    addOrAdminEdit(() => saveInvoice_(singleLine_(data), user)),
+    deleteInvoice:      admin(() => withCost_(invoiceMats_(data.id), [], null, true, () => deleteInvoice_(data.id, user))),
+    deleteTransaction:  admin(() => deleteInvoice_(data.id, user)),
+    uploadPhoto:        () => uploadPhoto_(data, user),
+    // نقل / هالك / جرد
+    saveStockMove:      addOrAdminEdit(() => { if (data.Type === 'جرد' || data.Type === 'إضافة') requireAdmin_(user); return withCost_(data.ID ? rowMats_('StockMoves', data.ID) : [], [data.Material_ID], data.Date, !!data.ID, () => saveStockMove_(data, user)); }),
+    deleteStockMove:    admin(() => withCost_(rowMats_('StockMoves', data.id), [], null, true, () => deleteStockMove_(data, user))),
+    // الفرز: القديم بالدفعات للقراءة والحذف فقط، والجديد استخلاص مستمر + تصفية
+    saveSort:           admin(() => withCost_(data.ID ? rowMats_('Sorts', data.ID, 'Batch_ID') : [], [data.Source_ID].concat((Array.isArray(data.outputs) ? data.outputs : []).map(o => o && o.Material_ID)), data.Date, !!data.ID || !!data.From_Add, () => saveSort_(data, user))),
+    deleteSort:         admin(() => withCost_(rowMats_('Sorts', data.id, 'Batch_ID'), [], null, true, () => deleteSort_(data.id, user))),
+    saveExtract:        addOrAdminEdit(() => withCost_(data.ID ? rowMats_('Extracts', data.ID, 'Batch_ID') : [], (Array.isArray(data.outputs) ? data.outputs : []).map(o => o && o.Material_ID), data.Date, !!data.ID, () => saveExtract_(data, user))),
+    deleteExtract:      admin(() => withCost_(rowMats_('Extracts', data.id, 'Batch_ID'), [], null, true, () => deleteExtract_(data.id, user))),
+    saveSettlement:     admin(() => saveSettlement_(data, user)),
+    deleteSettlement:   admin(() => deleteSettlement_(data.id, user)),
+    // الشركاء والقروض
+    savePartner:        admin(() => savePartner_(data)),
+    deletePartner:      admin(() => deletePartner_(data, user)),
+    savePartnerTx:      admin(() => withCost_(data.ID ? rowMats_('PartnerTx', data.ID) : [], [data.Material_ID], data.Date, !!data.ID, () => savePartnerTx_(data, user))),
+    deletePartnerTx:    admin(() => withCost_(rowMats_('PartnerTx', data.id), [], null, true, () => deletePartnerTx_(data.id, user))),
+    distributeProfit:   admin(() => distributeProfit_(data, user)),
+    // النقدية
+    savePayment:        addOrAdminEdit(() => savePayment_(data, user)),
+    deletePayment:      admin(() => deleteById_('Payments', data.id, user)),
+    saveCashCount:      admin(() => saveCashCount_(data, user)),
+    deleteCashCount:    admin(() => deleteById_('CashCounts', data.id, user)),
+    saveWriteOff:       admin(() => saveWriteOff_(data, user)),
+    deleteWriteOff:     admin(() => deleteById_('WriteOffs', data.id, user)),
+    setEquityBase:      admin(() => setEquityBase_(data, user)),
+    saveOpeningCash:    admin(() => saveOpeningCash_(data, user)),
+    saveOpeningStock:   admin(() => withCost_([], (Array.isArray(data.rows) ? data.rows : []).map(r => r && r.Material_ID), null, true, () => saveOpeningStock_(data, user))),
+    rebuildCosts:       admin(() => rebuildCosts_(data, user)),
+    deleteOpeningStock: admin(() => withCost_(openingStockList_().filter(x => String(x.ID) === String(data.id)).map(x => x.Material_ID), [], null, true, () => deleteOpeningStock_(data, user))),
+    saveOpenings:       admin(() => saveOpenings_(data, user)),
+    saveAsset:          admin(() => saveAsset_(data, user)),
+    sellAsset:          admin(() => sellAsset_(data, user)),
+    deleteAsset:        admin(() => deleteAsset_(data.id, user)),
+    deleteAssetTx:      admin(() => deleteAssetTx_(data.id, user)),
+    unsellAsset:        admin(() => unsellAsset_(data.id, user)),
+    saveExpense:        addOrAdminEdit(() => saveExpense_(data, user)),
+    deleteExpense:      admin(() => { notLinked_(data.id); return deleteById_('Expenses', data.id, user); }),
+    saveCashTransfer:   addOrAdminEdit(() => saveCashTransfer_(data, user)),
+    deleteCashTransfer: admin(() => deleteById_('CashTransfers', data.id, user)),
+    savePartyTransfer:  addOrAdminEdit(() => savePartyTransfer_(data, user)),
+    deletePartyTransfer: admin(() => deleteById_('PartyTransfers', data.id, user)),
+    saveAdvance:        addOrAdminEdit(() => { if (data.Type === 'صرف') requireAdmin_(user); return saveAdvance_(data, user); }),
+    deleteAdvance:      admin(() => deleteById_('Advances', data.id, user)),
+    // العمال والرواتب والحضور
+    saveWorker:         admin(() => saveWorker_(data)),
+    deleteWorker:       admin(() => deleteWorker_(data, user)),
+    saveWorkerTx:       addOrAdminEdit(() => { if (data.Type !== 'سلفة') requireAdmin_(user); return saveWorkerTx_(data, user); }),
+    deleteWorkerTx:     admin(() => deleteById_('WorkerTx', data.id, user)),
+    payPayroll:         admin(() => payPayroll_(data, user)),
+    saveAttendance:     () => saveAttendance_(data, user),
+    // العملاء والموردين
+    saveParty:          () => saveParty_(data, user),
+    deleteParty:        admin(() => deleteById_('Parties', data.id, user)),
+    // النسخ الاحتياطي والإقفال والسجل
+    exportAll:          admin(() => exportAll_()),
+    requestCode:        admin(() => requestCode_(data, user)),
+    closePeriod:        admin(() => closePeriod_(data, user)),
+    restoreAll:         admin(() => restoreAll_(data, user)),
+    getAudit:           seeAll(() => getAudit_(data)),
+    // الإعدادات والمستخدمين
+    saveSetting:        admin(() => saveSetting_(data.key, data.value)),
+    addUser:            admin(() => addUser_(data)),
+    updateUser:         admin(() => updateUser_(data, user)),
+    deleteUser:         admin(() => deleteUser_(data, user)),
+    changePassword:     () => changePassword_(data, user),
+    // موافقة صاحب الشركة
+    decideApproval:     () => decideApproval_(data, user),
+    cancelApproval:     () => cancelApproval_(data, user)
+  };
+
+  const fn = handlers[action];
+  if (!fn) return { success: false, error: 'إجراء غير معروف: ' + action };
+  return fn();
+}
+
+/* ====================== الأمان: صاحب الشركة، الموافقات، قفل الفترة ====================== */
+const SEC_KEYS = ['Owner_User', 'Approval_On', 'Approval_Limit', 'Lock_Date'];
+const OWNER_ACTIONS = ['addUser', 'updateUser', 'deleteUser', 'closePeriod', 'restoreAll', 'requestCode'];
+// حاجات بتتنفذ على طول من غير موافقة حتى لو الموافقة شغالة
+const FREE_ACTIONS = ['saveAttendance', 'uploadPhoto', 'changePassword', 'decideApproval', 'cancelApproval', 'saveParty', 'saveSetting'];
+// تعديل/حذف حاجات مهمة حتى من غير ID
+const RISKY_ACTIONS = ['rebuildCosts', 'distributeProfit', 'saveOpenings', 'saveOpeningStock', 'saveOpeningCash', 'setEquityBase', 'unsellAsset', 'savePrices'];
+function ownerUser_() { return clean_(settingValue_('Owner_User')); }
+function isOwner_(user) { const o = ownerUser_(); return o ? o === user.username : user.role === 'admin'; }
+function ownerOnlyErr_(action, data, user) {
+  if (!ownerUser_() || isOwner_(user)) return '';
+  if (OWNER_ACTIONS.indexOf(action) >= 0 || (action === 'saveSetting' && SEC_KEYS.indexOf(clean_(data.key)) >= 0)) return 'العملية دي لصاحب الشركة بس';
+  return '';
+}
+function approvalAmount_(action, data) {
+  if (Array.isArray(data.lines)) return data.lines.reduce((s, l) => s + Math.abs(num_(l && l.Qty) * num_(l && l.Unit_Price)), 0);
+  return Math.max(Math.abs(num_(data.Amount)), Math.abs(num_(data.Gross)), Math.abs(num_(data.Total)));
+}
+function needsApproval_(action, data, user) {
+  if (clean_(settingValue_('Approval_On')) !== 'نعم' || !ownerUser_() || isOwner_(user)) return false;
+  if (FREE_ACTIONS.indexOf(action) >= 0 || READ_ACTIONS.indexOf(action) >= 0) return false;
+  if (/^delete/.test(action) || RISKY_ACTIONS.indexOf(action) >= 0) return true;
+  if (/^save/.test(action) && clean_(data.ID)) return true;
+  const limit = num_(settingValue_('Approval_Limit'));
+  return limit > 0 && approvalAmount_(action, data) >= limit;
+}
+const APPROVAL_NAMES = { Invoice: 'فاتورة', Transaction: 'فاتورة', StockMove: 'حركة مخزن', Sort: 'فرز', Extract: 'استخلاص', Settlement: 'تصفية', Partner: 'شريك', PartnerTx: 'حركة شريك',
+  Payment: 'سند', CashCount: 'جرد خزنة', WriteOff: 'شطب', Expense: 'مصروف', CashTransfer: 'تحويل خزنة', PartyTransfer: 'تحويل بين حسابين', Advance: 'سلفة/عهدة',
+  Worker: 'عامل', WorkerTx: 'حركة عامل', Material: 'صنف', Warehouse: 'مخزن', Cashbox: 'خزنة', Asset: 'أصل', AssetTx: 'حركة أصل', Party: 'عميل/مورد', OpeningStock: 'بضاعة أول المدة' };
+function approvalSummary_(action, data) {
+  const m = /^(save|delete)(\w+)$/.exec(action);
+  const verb = !m ? '' : m[1] === 'delete' ? 'حذف' : clean_(data.ID) ? 'تعديل' : 'إضافة';
+  const what = m ? (APPROVAL_NAMES[m[2]] || m[2]) : ({ rebuildCosts: 'إعادة حساب التكلفة', distributeProfit: 'توزيع أرباح', unsellAsset: 'إلغاء بيع أصل', savePrices: 'تعديل أسعار', setEquityBase: 'اعتماد رأس المال' }[action] || action);
+  const who = clean_(data.Party || data.Description || data.Holder || data.Name || data.Material_Name || '');
+  const amt = approvalAmount_(action, data);
+  return [verb, what, who, amt ? '(' + round_(amt, 2) + ')' : ''].filter(Boolean).join(' ');
+}
+function requestApproval_(action, data, user) {
+  const json = JSON.stringify(data);
+  if (json.length > 45000) throw new Error('العملية كبيرة ومحتاجة موافقة — خلّي صاحب الشركة يعملها بنفسه');
+  const id = newId_('APR');
+  appendObj_('Approvals', { ID: id, Date: new Date(), User: user.username, Action: action, Data: json, Summary: approvalSummary_(action, data), Status: 'معلق' });
+  return id;
+}
+function decideApproval_(data, user) {
+  if (!isOwner_(user) || user.role !== 'admin') throw new Error('الموافقة لصاحب الشركة بس');
+  const a = findById_('Approvals', data.id);
+  if (!a) throw new Error('الطلب غير موجود');
+  if (a.Status !== 'معلق') throw new Error('الطلب ده اتقرر قبل كده');
+  if (!data.ok) {
+    updateRow_('Approvals', a._row, { Status: 'مرفوض', Decided_By: user.username, Decided_At: new Date(), Note: clean_(data.note) });
+    return { success: true };
+  }
+  const u = findById_('Users', a.User, 'Username');
+  const role = u ? normRole_(u.Role) : 'worker';
+  const requester = { username: String(a.User), role: role, warehouse: role === 'worker' && u ? clean_(u.Warehouse_ID) : '' };
+  let payload;
+  try { payload = JSON.parse(a.Data); } catch (e) { throw new Error('بيانات الطلب تالفة'); }
+  const res = runAction_(a.Action, payload, requester);
+  if (!res || !res.success) throw new Error('ماتنفذتش: ' + (res && res.error || 'خطأ'));
+  updateRow_('Approvals', findById_('Approvals', data.id)._row, { Status: 'موافق', Decided_By: user.username, Decided_At: new Date(), Note: clean_(data.note) });
+  audit_(user, 'موافقة', 'Approvals', a.ID, null, { Summary: a.Summary, User: a.User });
+  return { success: true };
+}
+function cancelApproval_(data, user) {
+  const a = findById_('Approvals', data.id);
+  if (!a) throw new Error('الطلب غير موجود');
+  if (String(a.User) !== user.username && !isOwner_(user)) throw new Error('مش طلبك');
+  if (a.Status !== 'معلق') throw new Error('الطلب ده اتقرر قبل كده');
+  updateRow_('Approvals', a._row, { Status: 'ملغي', Decided_By: user.username, Decided_At: new Date() });
+  return { success: true };
+}
+/* قفل الفترة: محدش يضيف أو يعدّل أو يحذف عملية بتاريخ لحد يوم القفل */
+const LOCK_SHEETS = { Invoice: ['Transactions', 'Invoice_ID'], Transaction: ['Transactions', 'ID'], StockMove: ['StockMoves'], Sort: ['Sorts', 'Batch_ID'], Extract: ['Extracts', 'Batch_ID'],
+  Settlement: ['Settlements'], PartnerTx: ['PartnerTx', 'Batch_ID'], Payment: ['Payments'], CashCount: ['CashCounts'], WriteOff: ['WriteOffs'], Expense: ['Expenses'], CashTransfer: ['CashTransfers'],
+  PartyTransfer: ['PartyTransfers'], Advance: ['Advances'], WorkerTx: ['WorkerTx'], AssetTx: ['AssetTx'], Attendance: ['Attendance'] };
+const LOCK_OPENINGS = ['saveOpenings', 'saveOpeningStock', 'deleteOpeningStock', 'saveOpeningCash', 'setEquityBase'];
+function lockGuard_(action, data) {
+  const lock = dayKey_(settingValue_('Lock_Date'));
+  if (!lock) return;
+  const err = () => { throw new Error('الفترة لحد ' + lock + ' مقفولة، ومفيش إضافة أو تعديل أو حذف فيها. صاحب الشركة يقدر يفتحها من الإعدادات ← الأمان'); };
+  if (LOCK_OPENINGS.indexOf(action) >= 0) err();
+  const m = /^(save|delete)(\w+)$/.exec(action);
+  if (!m || !LOCK_SHEETS[m[2]]) return;
+  if (data.Date && dayKey_(data.Date) <= lock) err();
+  const id = clean_(m[1] === 'delete' ? (data.id || data.ID) : data.ID);
+  if (!id) return;
+  const [sheet, key] = LOCK_SHEETS[m[2]];
+  readSheet_(sheet).filter(r => String(r.ID) === id || (key && String(r[key]) === id)).forEach(r => { if (dayKey_(r.Date) <= lock) err(); });
 }
 
 /* ====================== أدوات عامة + ذاكرة مؤقتة لكل طلب ====================== */
@@ -587,6 +703,7 @@ function getAllData_(user) {
   result.PartnerTx = [];
   result.Settings = strip_(readSheet_('Settings').filter(s => ['Shop_Name', 'Shop_Phone'].indexOf(s.Key) >= 0));
   result.Users = readSheet_('Users').map(u => ({ Username: String(u.Username) }));
+  result.Approvals = strip_(readSheet_('Approvals').filter(a => String(a.User) === user.username), ['Data']);
   result.limited = true;
   return result;
 }

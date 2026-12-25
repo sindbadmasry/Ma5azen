@@ -157,7 +157,7 @@ await app(x=>{x.moveModal.show=false;});
 
 // الإعدادات: مجموعات
 await app(x=>x.go('settings'));await W(200);
-eq('settings groups',await p.locator('.st-gh:visible').allTextContents(),['الشركة','الجهاز ده','البيانات والنسخ']);
+eq('settings groups',await p.locator('.st-gh:visible').allTextContents(),['الشركة','الجهاز ده','الأمان','البيانات والنسخ']);
 eq('users folded',await p.locator('main button:has-text("إضافة مستخدم"):visible').count(),0);
 await p.click('.st-row:has-text("المستخدمين والصلاحيات")');await W(150);
 eq('users unfold',await p.locator('main button:has-text("إضافة مستخدم"):visible').count(),1);

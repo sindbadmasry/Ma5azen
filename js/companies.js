@@ -12,7 +12,12 @@ window.KhordaParts.push(() => ({
       e.onChange = async () => {
         if (!this.isLoggedIn || !this.company || this.company.id !== c.id || this.loading) return;
         const r = await this.callApi('getAllData');
-        if (r && r.success) this.applyData(r);
+        if (!r || !r.success || (this.readMode && this.readMode.on)) return;
+        const before = this.pendingApprovals.map(x => x.ID);
+        this.applyData(r);
+        const fresh = this.pendingApprovals.filter(x => !before.includes(x.ID));
+        if (this.isOwner && fresh.length) this.notify('طلب موافقة جديد من ' + fresh[0].User + ': ' + fresh[0].Summary, 'error');
+        if (this.seeAll) this.loadAlertAudit();
       };
       e.onAuthLost = () => { if (this.isLoggedIn && this.company && this.company.id === c.id) { this.notify('تم إيقاف حسابك أو حذفه', 'error'); this.logout(); } };
     },
@@ -208,6 +213,7 @@ window.KhordaParts.push(() => ({
       this.updateReminder();
       this.autoGoogleUpload();
       this.claimIfNeeded();
+      this.securityAfterLogin();
       if (!this.isOffline) return;
       await this.autoLocalBackup();
       this.refreshSnaps();

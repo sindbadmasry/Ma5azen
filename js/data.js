@@ -10,7 +10,9 @@ window.KhordaParts.push(() => ({
     fmtDate(v, withTime) {
       if (!v) return ''; const d = new Date(v); if (isNaN(d)) return String(v);
       let s = this.dateKey(v);
-      if (withTime && (d.getHours() || d.getMinutes())) s += ' ' + this.pad(d.getHours()) + ':' + this.pad(d.getMinutes());
+      // العمليات بتاريخ قديم بتتسجل نص الليل (UTC) من غير ساعة حقيقية — ما نعرضش ساعة لها
+      const noTime = !d.getUTCHours() && !d.getUTCMinutes() && !d.getUTCSeconds() && !d.getUTCMilliseconds();
+      if (withTime && !noTime && (d.getHours() || d.getMinutes())) s += ' ' + this.pad(d.getHours()) + ':' + this.pad(d.getMinutes());
       return s;
     },
     inRange(v) { const k = this.dateKey(v); if (!k) return false; return (!this.filter.from || k >= this.filter.from) && (!this.filter.to || k <= this.filter.to); },
@@ -34,6 +36,16 @@ window.KhordaParts.push(() => ({
 
     /* ---------- الاتصال بالسكريبت ---------- */
     async callApi(action, data = {}, url, opts = {}) {
+      // جلسة القراءة: النسخة القديمة معروضة على الجهاز بس، ومفيش أي كتابة
+      if (this.readMode && this.readMode.on) {
+        if (action === 'getAllData') return Object.assign({ success: true }, this.data);
+        if (!['getAudit', 'ping', 'exportAll'].includes(action)) return { success: false, error: 'إنت في وضع القراءة (نسخة قديمة). اضغط «إنهاء القراءة» الأول عشان تسجل أو تعدّل' };
+      }
+      const res = await this.callApiRaw(action, data, url, opts);
+      if (res && res.pending) setTimeout(() => this.notify(res.message || 'اتبعت للموافقة'), 80);
+      return res;
+    },
+    async callApiRaw(action, data = {}, url, opts = {}) {
       if (!url && this.isCloud) {
         if (!this.cloudReady) return { success: false, error: 'إعدادات Firebase غير موجودة على هذا الجهاز. افتح رابط الدعوة مرة أخرى' };
         try {
@@ -75,7 +87,7 @@ window.KhordaParts.push(() => ({
     },
     saveQueue() { this.storageSet(this.ck(QUEUE_KEY), JSON.stringify(this.queue)); this.storageSet(this.ck(FAILED_KEY), JSON.stringify(this.failedQueue)); },
     async flushQueue() {
-      if (this.flushing || !this.queue.length || !this.isLoggedIn || this.isOffline) return;
+      if (this.flushing || (this.readMode && this.readMode.on) || !this.queue.length || !this.isLoggedIn || this.isOffline) return;
       this.flushing = true;
       let sent = 0, failed = 0;
       while (this.queue.length) {
@@ -128,6 +140,7 @@ window.KhordaParts.push(() => ({
     /* fresh: زرار التحديث — يقرأ من السيرفر مباشرة بدل نسخة الذاكرة */
     async fetchData(fresh) {
       if (fresh && this.loading) return;
+      if (this.readMode && this.readMode.on) { if (fresh) this.notify('إنت في وضع القراءة — النسخة القديمة ثابتة'); return; }
       this.loading = true;
       const res = await this.callApi('getAllData', {}, null, { fresh: !!fresh });
       this.loading = false;
@@ -136,6 +149,7 @@ window.KhordaParts.push(() => ({
       else if (res && !res.authError && res.error !== 'no url') this.notify(res.error || 'تعذر تحميل البيانات', 'error');
     },
     applyData(res, cache = true) {
+      if (this.readMode && this.readMode.on) cache = false;
       this.data = Object.assign(EMPTY_DATA(), res);
       this.refreshUsage();
       this.settingsForm = { Shop_Name: this.setting('Shop_Name', ''), Shop_Phone: this.setting('Shop_Phone', '') };

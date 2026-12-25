@@ -1,0 +1,150 @@
+<!-- ===================== مركز التنبيهات والموافقات ===================== -->
+<div x-show="sec.show && seeAll" x-cloak class="fixed inset-0 z-[500] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4" @keydown.escape.window="sec.show = false">
+  <div class="lg-box bg-white w-full max-w-2xl rounded-t-lg sm:rounded-lg max-h-[96vh] flex flex-col">
+    <div class="lg-top">
+      <div class="flex justify-between items-center">
+        <h3 class="font-black text-lg"><i class="fa-solid fa-bell ml-1 text-amber-600"></i> التنبيهات</h3>
+        <button @click="sec.show = false" class="text-slate-400 text-xl" title="إغلاق"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="tseg tseg-sm lg-tabs al-tabs">
+        <button type="button" @click="sec.tab = 'alerts'" :class="sec.tab === 'alerts' ? 'on' : ''">التنبيهات <b x-show="alertCount" class="lg-badge" x-text="alertCount"></b></button>
+        <button type="button" @click="sec.tab = 'apr'" :class="sec.tab === 'apr' ? 'on' : ''">الموافقات <b x-show="pendingApprovals.length" class="lg-badge" x-text="pendingApprovals.length"></b></button>
+        <button type="button" @click="sec.tab = 'chg'" :class="sec.tab === 'chg' ? 'on' : ''">تعديلات غيرك <b x-show="newChanges.length" class="lg-badge" x-text="newChanges.length"></b></button>
+      </div>
+    </div>
+    <div class="lg-body overflow-y-auto custom-scrollbar">
+      <template x-if="sec.tab === 'alerts'">
+        <div class="space-y-2">
+          <template x-for="a in alerts" :key="a.k">
+            <button @click="a.go && a.go()" class="al-item" :class="a.lvl">
+              <i class="fa-solid" :class="a.icon"></i>
+              <span class="min-w-0"><b x-text="a.t"></b><small x-text="a.s"></small></span>
+              <i class="fa-solid fa-chevron-left text-[10px] opacity-50"></i>
+            </button>
+          </template>
+          <div x-show="!alerts.length" class="lg-status ok"><i class="fa-solid fa-circle-check"></i><span>مفيش تنبيهات — كل حاجة تمام</span></div>
+          <p class="lg-note" x-show="lockDate" x-text="'الفترة مقفولة لحد ' + lockDate"></p>
+        </div>
+      </template>
+
+      <template x-if="sec.tab === 'apr'">
+        <div class="space-y-2">
+          <p x-show="!approvalOn && !approvals.length" class="lg-note">الموافقة متقفلة. صاحب الشركة يفعّلها من الإعدادات ← الأمان: أي تعديل أو حذف من مدير تاني يستنى موافقته.</p>
+          <template x-if="isOwner && pendingApprovals.length">
+            <input x-model="sec.note" class="inp inp-sm" placeholder="ملاحظة على القرار (اختياري)">
+          </template>
+          <template x-for="a in approvals.slice(0, 60)" :key="a.ID">
+            <div class="apr-card" :class="aprStatusCls(a.Status)">
+              <div class="flex justify-between gap-2 items-start">
+                <div class="min-w-0"><b x-text="a.Summary"></b><small x-text="a.User + ' · ' + fmtDate(a.Date, true)"></small></div>
+                <span class="apr-st" x-text="a.Status"></span>
+              </div>
+              <template x-if="a.Status === 'معلق' && a.Data">
+                <table class="lg-t mt-1"><tbody>
+                  <template x-for="(r, i) in aprDetail(a)" :key="i">
+                    <tr><td class="whitespace-nowrap font-black" x-text="r[0]"></td><td x-text="r[1]" :class="r[2] ? 'line-through text-slate-400' : ''"></td><td x-text="r[2]" class="text-amber-800"></td></tr>
+                  </template>
+                </tbody></table>
+              </template>
+              <p x-show="a.Note" class="text-[11px] font-bold text-slate-500" x-text="'ملاحظة: ' + a.Note"></p>
+              <p x-show="a.Decided_By && a.Status !== 'معلق'" class="text-[10px] font-bold text-slate-400" x-text="a.Decided_By + ' · ' + fmtDate(a.Decided_At, true)"></p>
+              <div x-show="a.Status === 'معلق'" class="flex gap-2 mt-2">
+                <template x-if="isOwner"><button @click="decideApproval(a, true)" class="apr-ok"><i class="fa-solid fa-check ml-1"></i> موافقة وتنفيذ</button></template>
+                <template x-if="isOwner"><button @click="decideApproval(a, false)" class="apr-no"><i class="fa-solid fa-xmark ml-1"></i> رفض</button></template>
+                <template x-if="!isOwner && a.User === user.username"><button @click="cancelApproval(a)" class="apr-no">إلغاء طلبي</button></template>
+              </div>
+            </div>
+          </template>
+          <p x-show="approvalOn && !approvals.length" class="text-center text-slate-400 text-sm py-6">مفيش طلبات</p>
+        </div>
+      </template>
+
+      <template x-if="sec.tab === 'chg'">
+        <div>
+          <div class="flex justify-between items-center mb-2">
+            <p class="lg-note mt-0">تعديلات وحذف عملهم غيرك في آخر 7 أيام</p>
+            <button x-show="newChanges.length" @click="markChangesSeen()" class="mini">شفتهم</button>
+          </div>
+          <template x-for="(r, i) in recentChanges" :key="i">
+            <div class="apr-card" :class="newChanges.includes(r) ? 'pend' : ''">
+              <div class="flex justify-between gap-2"><b x-text="r.User + ' — ' + r.Action + ' ' + (SHEET_AR[r.Sheet] || r.Sheet)"></b><small class="whitespace-nowrap" x-text="fmtDate(r.Date, true)"></small></div>
+              <template x-for="(l, j) in auditLines(r)" :key="j"><p class="text-[11px] font-bold text-slate-600" x-text="l"></p></template>
+            </div>
+          </template>
+          <p x-show="!recentChanges.length" class="text-center text-slate-400 text-sm py-6">مفيش تعديلات من حد تاني</p>
+        </div>
+      </template>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== جلسة القراءة ===================== -->
+<div x-show="readW.show" x-cloak class="fixed inset-0 z-[510] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4" @keydown.escape.window="readW.show = false">
+  <div class="lg-box bg-white w-full max-w-3xl rounded-t-lg sm:rounded-lg max-h-[96vh] flex flex-col">
+    <div class="lg-top">
+      <div class="flex justify-between items-center">
+        <h3 class="font-black text-lg"><i class="fa-solid fa-book-open-reader ml-1 text-sky-700"></i> جلسة القراءة</h3>
+        <button @click="readW.show = false" class="text-slate-400 text-xl" title="إغلاق"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <p class="lg-note mt-1">بتفتح نسخة احتياطية قديمة على الجهاز ده بس وبشكل مؤقت، تتفرج عليها وتقارنها بالحالية. مفيش أي حاجة بتتبعت أو بتتغير في الداتا.</p>
+    </div>
+    <div class="lg-body overflow-y-auto custom-scrollbar">
+      <template x-if="!readW.report">
+        <div class="space-y-3">
+          <label class="rd-pick"><i class="fa-solid fa-file-arrow-up"></i><span><b>اختار ملف نسخة (.json)</b><small>ملف الاسترجاع اللي بيتعمل مع كل نسخة احتياطية</small></span>
+            <input type="file" accept=".json,application/json" class="hidden" @change="readFile($event)"></label>
+          <p x-show="readW.error" class="lg-chk bad" x-text="readW.error"></p>
+          <template x-if="readW.snaps.length">
+            <div>
+              <p class="font-black text-sm mb-1">أو نسخة من النسخ اليومية على الجهاز</p>
+              <template x-for="s in readW.snaps" :key="s.key">
+                <button @click="readSnap(s)" class="lg-line lg-click w-full"><span x-text="fmtDate(s.at, true)"></span><b x-text="Math.round(s.size / 1024) + ' KB'"></b></button>
+              </template>
+            </div>
+          </template>
+        </div>
+      </template>
+      <template x-if="readW.report">
+        <div>
+          <div class="rd-sum">
+            <span>النسخة: <b x-text="readMode.at ? fmtDate(readMode.at, true) : readMode.name"></b></span>
+            <span>اتضاف بعدها <b x-text="readW.report.added"></b></span>
+            <span>اتحذف <b x-text="readW.report.removed"></b></span>
+            <span>اتعدّل <b x-text="readW.report.changed"></b></span>
+          </div>
+          <div class="tseg tseg-sm lg-tabs">
+            <button type="button" @click="readW.tab = 'bal'" :class="readW.tab === 'bal' ? 'on' : ''">فروق الأرصدة <b class="lg-badge" x-text="readW.report.bal.length"></b></button>
+            <button type="button" @click="readW.tab = 'ops'" :class="readW.tab === 'ops' ? 'on' : ''">العمليات <b class="lg-badge" x-text="readW.report.ops.length"></b></button>
+          </div>
+          <template x-if="readW.tab === 'bal'">
+            <table class="lg-t mt-2">
+              <thead><tr><th>الحساب</th><th class="n">في النسخة</th><th class="n">دلوقتي</th><th class="n">الفرق</th></tr></thead>
+              <tbody>
+                <template x-for="(r, i) in readW.report.bal" :key="i">
+                  <tr><td><small class="text-slate-400" x-text="r[0]"></small><br><span x-text="r[1]"></span></td><td class="n" x-text="fmt(r[2])"></td><td class="n" x-text="fmt(r[3])"></td><td class="n" :class="r[4] < 0 ? 'text-rose-700' : 'text-emerald-700'" x-text="fmt(r[4])"></td></tr>
+                </template>
+              </tbody>
+            </table>
+          </template>
+          <template x-if="readW.tab === 'ops'">
+            <div class="space-y-1 mt-2">
+              <template x-for="(o, i) in readW.report.ops.slice(0, 400)" :key="i">
+                <div class="apr-card" :class="o.kind === 'اتحذف' ? 'no' : o.kind === 'اتضاف' ? 'ok' : 'pend'">
+                  <div class="flex justify-between gap-2"><b x-text="o.kind + ' — ' + o.sheet"></b><small x-text="o.id"></small></div>
+                  <p class="text-[11px] font-bold text-slate-600" x-text="o.desc"></p>
+                  <template x-for="(c, j) in o.ch" :key="j"><p class="text-[11px] font-bold"><span x-text="c[0] + ': '"></span><s class="text-slate-400" x-text="c[1]"></s> ← <span class="text-amber-800" x-text="c[2]"></span></p></template>
+                </div>
+              </template>
+              <p x-show="readW.report.ops.length > 400" class="lg-note">ظاهر أول 400 — التصدير فيه الكل</p>
+            </div>
+          </template>
+          <p x-show="!readW.report.bal.length && !readW.report.ops.length" class="lg-status ok mt-2"><i class="fa-solid fa-circle-check"></i><span>النسخة دي زي الحالية بالظبط</span></p>
+          <div class="grid grid-cols-2 gap-2 mt-3">
+            <button @click="exportReadReport()" class="py-2 bg-emerald-600 text-white rounded-xl font-black text-xs"><i class="fa-solid fa-file-excel ml-1"></i> تصدير التقرير</button>
+            <button @click="endRead()" class="py-2 bg-slate-800 text-white rounded-xl font-black text-xs"><i class="fa-solid fa-right-from-bracket ml-1"></i> إنهاء القراءة</button>
+          </div>
+        </div>
+      </template>
+    </div>
+  </div>
+</div>

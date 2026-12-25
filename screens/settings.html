@@ -62,6 +62,37 @@
         </div>
       </div>
 
+      <template x-if="isAdmin"><p class="st-gh">الأمان</p></template>
+      <div x-show="isAdmin" class="st-grp sec-grp">
+        <div class="st-row st-static">
+          <i class="ic fa-solid fa-crown text-amber-600"></i>
+          <span class="t"><b>صاحب الشركة</b><small x-text="ownerUser ? ownerUser + ' — هو بس اللي يوافق ويدير المستخدمين والأمان' : 'مش محدد: أي مدير يقدر يعمل كل حاجة'"></small></span>
+          <select :disabled="!isOwner" @change="setOwner($event.target.value)" class="inp inp-sm w-auto" aria-label="صاحب الشركة">
+            <option value="" :selected="!ownerUser">— مش محدد —</option>
+            <template x-for="u in adminUsers" :key="u"><option :value="u" :selected="u === ownerUser" x-text="u"></option></template>
+          </select>
+        </div>
+        <label class="st-row st-static" :class="!ownerUser ? 'opacity-50' : ''">
+          <i class="ic fa-solid fa-user-check"></i>
+          <span class="t"><b>موافقة صاحب الشركة</b><small>أي تعديل أو حذف من حد غير صاحب الشركة يستنى موافقته قبل ما يتنفذ</small></span>
+          <input type="checkbox" class="w-5 h-5 accent-amber-600" :checked="approvalOn" :disabled="!ownerUser || !isOwner" @change="secSave('Approval_On', $event.target.checked ? 'نعم' : '', $event.target.checked ? 'الموافقة اتفعلت' : 'الموافقة اتقفلت')">
+        </label>
+        <div x-show="approvalOn" class="st-row st-static">
+          <i class="ic fa-solid fa-sack-dollar"></i>
+          <span class="t"><b>مبلغ محتاج موافقة</b><small>أي عملية جديدة بالمبلغ ده أو أكتر تستنى موافقة (فاضي = التعديل والحذف بس)</small></span>
+          <input type="number" min="0" :value="setting('Approval_Limit', '')" :disabled="!isOwner" @change="secSave('Approval_Limit', $event.target.value)" class="inp inp-sm w-28 text-center" aria-label="مبلغ محتاج موافقة">
+        </div>
+        <div class="st-row st-static">
+          <i class="ic fa-solid fa-lock text-rose-600"></i>
+          <span class="t"><b>قفل الفترة</b><small x-text="lockDate ? 'مقفول لحد ' + lockDate + ': مفيش إضافة أو تعديل أو حذف قبله' : 'مفتوح: أي عملية قديمة ممكن تتعدل'"></small></span>
+          <span class="flex gap-1 items-center">
+            <input type="date" :value="lockDate" :max="today()" :disabled="!isOwner" @change="setLock($event.target.value)" class="inp inp-sm w-auto" aria-label="قفل لحد">
+            <button x-show="lockDate && isOwner" @click="setLock('')" class="mini">فتح</button>
+          </span>
+        </div>
+        <button @click="openAlerts('apr')" class="st-row"><i class="ic fa-solid fa-bell"></i><span class="t"><b>التنبيهات والموافقات</b><small x-text="pendingApprovals.length ? pendingApprovals.length + ' طلب مستني' : 'مفيش طلبات مستنية'"></small></span><i class="fa-solid fa-chevron-left chev"></i></button>
+      </div>
+
       <template x-if="seeAll"><p class="st-gh">البيانات والنسخ</p></template>
       <div x-show="seeAll" class="st-grp">
         <template x-if="isAdmin">
@@ -87,11 +118,12 @@
         <button x-show="isAdmin" @click="openRestore()" class="st-row"><i class="ic fa-solid fa-upload"></i><span class="t"><b>استرجاع نسخة</b><small>من ملف JSON اتعمل قبل كده</small></span><i class="fa-solid fa-chevron-left chev"></i></button>
         <button x-show="isAdmin" @click="openCloseWizard()" class="st-row"><i class="ic fa-solid fa-box-archive text-rose-600"></i><span class="t"><b>إقفال فترة</b><small>ترحيل الأرصدة وأرشفة الحركات القديمة</small></span><i class="fa-solid fa-chevron-left chev"></i></button>
         <button x-show="isAdmin" @click="rebuildCostsRun()" class="st-row"><i class="ic fa-solid fa-calculator text-violet-600"></i><span class="t"><b>إعادة حساب تكلفة الأصناف</b><small>بترتيب التواريخ، لو اتعدلت أو اتمسحت فواتير قديمة</small></span><i class="fa-solid fa-chevron-left chev"></i></button>
+        <button @click="openReadW()" class="st-row"><i class="ic fa-solid fa-book-open-reader text-sky-700"></i><span class="t"><b>جلسة القراءة</b><small>افتح نسخة قديمة للفرجة وقارنها بالحالية (على الجهاز ده بس)</small></span><i class="fa-solid fa-chevron-left chev"></i></button>
         <button @click="exportAllExcel()" class="st-row"><i class="ic fa-solid fa-file-excel text-emerald-700"></i><span class="t"><b>تصدير كل البيانات</b><small>ملف Excel فيه كل جدول في ورقة</small></span><i class="fa-solid fa-chevron-left chev"></i></button>
         <button x-show="!isViewer" @click="openAudit()" class="st-row"><i class="ic fa-solid fa-clock-rotate-left"></i><span class="t"><b>سجل التعديلات والحذف</b><small>مين عدّل أو حذف إيه وإمتى</small></span><i class="fa-solid fa-chevron-left chev"></i></button>
-        <template x-if="isAdmin && isOffline">
+        <template x-if="isAdmin">
           <div>
-        <button @click="stOpen = stOpen === 'snaps' ? '' : 'snaps'" class="st-row"><i class="ic fa-solid fa-mobile-screen"></i><span class="t"><b>النسخ التلقائي على الجهاز</b><small x-text="offlineSnaps.length ? offlineSnaps.length + ' نسخة' : 'لسه مفيش'"></small></span><i class="fa-solid fa-chevron-down chev" :class="stOpen === 'snaps' ? 'open' : ''"></i></button>
+        <button @click="stOpen = stOpen === 'snaps' ? '' : 'snaps'; listLocalSnaps()" class="st-row"><i class="ic fa-solid fa-mobile-screen"></i><span class="t"><b>النسخ التلقائي على الجهاز</b><small x-text="offlineSnaps.length ? offlineSnaps.length + ' نسخة' : 'لسه مفيش'"></small></span><i class="fa-solid fa-chevron-down chev" :class="stOpen === 'snaps' ? 'open' : ''"></i></button>
             <div x-show="stOpen === 'snaps'" class="st-fold">
         <div class="space-y-2">
           
@@ -101,7 +133,8 @@
               <span x-text="fmtDate(b.at, true)"></span>
               <span class="flex gap-2">
                 <button @click="downloadSnapshot(b.key)" class="mini bg-white">تنزيل</button>
-                <button @click="restoreSnapshot(b.key)" class="mini bg-white text-rose-600">استرجاع</button>
+                <button @click="readSnap(b)" class="mini bg-white text-sky-700">قراءة</button>
+                <button x-show="isOffline" @click="restoreSnapshot(b.key)" class="mini bg-white text-rose-600">استرجاع</button>
               </span>
             </div>
           </template>

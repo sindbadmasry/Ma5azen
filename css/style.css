@@ -805,3 +805,24 @@ button.st-row:active { background: #f4f7fb; }
 .lg-chk { margin-top: 8px; font-size: 12px; font-weight: 800; }
 .lg-chk.ok { color: #047857; }
 .lg-chk.bad { color: #be123c; }
+
+/* ---------- التنبيهات والموافقات وجلسة القراءة ---------- */
+.tb-bell { position: relative; }
+.tb-bell b { position: absolute; top: 2px; left: 2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: #e11d48; color: #fff; font-size: 10px; line-height: 16px; }
+.al-item { width: 100%; display: flex; gap: 10px; align-items: center; text-align: right; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: #fff; }
+.al-item > span { flex: 1; display: flex; flex-direction: column; }
+.al-item b { font-size: 13px; font-weight: 900; }
+.al-item small { font-size: 11px; font-weight: 700; color: #64748b; }
+.al-item.bad { border-color: #fecdd3; background: #fff1f2; } .al-item.bad > i:first-child { color: #e11d48; }
+.al-item.warn { border-color: #fde68a; background: #fffbeb; } .al-item.warn > i:first-child { color: #d97706; }
+.al-item.info > i:first-child { color: #0369a1; }
+.apr-card { padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: #fff; font-size: 12px; }
+.apr-card b { font-weight: 900; } .apr-card small { display: block; font-size: 10px; font-weight: 700; color: #94a3b8; }
+.apr-card.pend { border-color: #fde68a; background: #fffbeb; } .apr-card.ok { border-color: #bbf7d0; } .apr-card.no { border-color: #fecdd3; }
+.apr-st { font-size: 10px; font-weight: 900; padding: 2px 8px; border-radius: 9px; background: #f1f5f9; white-space: nowrap; }
+.apr-ok, .apr-no { flex: 1; padding: 8px; border-radius: 10px; font-weight: 900; font-size: 12px; }
+.apr-ok { background: #059669; color: #fff; } .apr-no { background: #f1f5f9; color: #be123c; }
+.rd-banner { background: #e0f2fe; color: #075985; border: 1px solid #7dd3fc; }
+.rd-pick { display: flex; gap: 12px; align-items: center; padding: 14px; border: 2px dashed #7dd3fc; border-radius: 14px; cursor: pointer; background: #f0f9ff; }
+.rd-pick i { font-size: 22px; color: #0369a1; } .rd-pick span { display: flex; flex-direction: column; } .rd-pick b { font-weight: 900; } .rd-pick small { font-size: 11px; font-weight: 700; color: #64748b; }
+.rd-sum { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; font-weight: 700; color: #334658; margin-bottom: 6px; }
