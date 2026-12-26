@@ -12,7 +12,7 @@ const route=async r=>{const u=r.request().url();
  await p.goto('http://app/index.html');await p.waitForFunction(()=>document.body._x_dataStack&&document.body._x_dataStack[0],null,{timeout:20000});await p.waitForTimeout(300);
  await app(async x=>{x.openWizard('offline');x.wizard.name='مخزن';x.wizard.pass='1234';x.wizard.pass2='1234';await x.createOffline();});await p.waitForTimeout(800);
  eq('offline: daily auto local backup → no reminder',await app(x=>x.backupReminder),'');
- await p.click('.o-apps-b');await p.click('.o-app[data-app="settings"]');await p.waitForTimeout(300);
+ await p.click('.o-app[data-app="settings"]');await p.waitForTimeout(300);
  const set=await p.locator('section[x-show="currentTab === \'settings\'"]').innerText();
  eq('no Google Drive anywhere in settings',/Google|Drive/.test(set),false);
  const dls=[];p.on('download',d=>dls.push(d.suggestedFilename()));

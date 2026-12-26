@@ -145,8 +145,8 @@
 
     <div class="su-end">
       <template x-if="!setupLeft"><p class="o-al g su-res"><i class="fa-solid fa-circle-check"></i><span>كل الخطوات خلصت — الحسابات بتبدأ من أرصدة صح.</span></p></template>
-      <template x-if="setupLeft"><p class="o-hint"><b>لما تخلص:</b> الخزنة تبان برصيدها الحقيقي، ورأس المال والأرباح يتحسبوا صح، والقايمة دي تختفي من الرئيسية.</p></template>
-      <button type="button" x-show="!setupState.closed" class="o-lnk" @click="setupFlag('closed'); setupW.show = false" x-text="setupLeft ? 'مش محتاج القايمة دي — شيلها من الرئيسية' : 'تمام، شيلها من الرئيسية'"></button>
+      <template x-if="setupLeft"><p class="o-hint"><b>لما تخلص:</b> الخزنة تبان برصيدها الحقيقي، ورأس المال والأرباح يتحسبوا صح، والقايمة دي تختفي من المراجعة.</p></template>
+      <button type="button" x-show="!setupState.closed" class="o-lnk" @click="setupFlag('closed'); setupW.show = false" x-text="setupLeft ? 'مش محتاج القايمة دي — شيلها من المراجعة' : 'تمام، شيلها من المراجعة'"></button>
     </div>
   </div></div>
 </div>

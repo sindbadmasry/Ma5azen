@@ -104,7 +104,7 @@ await app(async x=>{const h=x.partners.find(p=>p.Name==='هليل');await x.call
 eq('shares warning reopens step',await app(x=>{const s=x.setupSteps.find(s=>s.id==='partners');return [s.warn,s.done,x.setupCard];}),['مجموع النسب 90٪ مش 100٪',false,true]);
 eq('card back on home',await p.locator('button.su-home:visible').count(),1);
 await app(x=>x.openSetup());await wait(300);
-await p.click('.su-end button:has-text("شيلها من الرئيسية")');await wait(400);
+await p.click('.su-end button:has-text("شيلها من المراجعة")');await wait(400);
 eq('closed flag',await app(x=>[!!x.setupState.closed,x.setupCard,x.setupW.show]),[true,false,false]);
 
 // ---------- سجل المراجعة ----------

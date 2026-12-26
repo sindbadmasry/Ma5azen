@@ -4,7 +4,7 @@ const CO_COLORS = ['#714b67', '#017e84', '#d9822b', '#2f7de1', '#c0392b', '#2e8b
 // رابط التطبيق على الويب (للدعوات وفحص التحديثات): من الإعدادات، أو الموقع المفتوح منه الآن، أو GitHub Pages
 const APP_URL = (window.KHORDA_CONFIG && KHORDA_CONFIG.appUrl) ||
   (location.protocol === 'https:' && !/^(localhost|127\.)/.test(location.hostname) ? location.origin + location.pathname.replace(/[^/]*$/, '') : 'https://sindbadmasry.github.io/Ma5azen/');
-const APP_VERSION = '7.0.2';
+const APP_VERSION = '7.0.3';
 const SESSION_KEY = 'scrap_session';
 const XLSX_URL = 'vendor/xlsx.full.min.js';
 const SHEET_LABELS = {
@@ -95,7 +95,7 @@ function scrapApp() {
     defaultWh: '',
     currentTab: 'home',
     tabs: [
-      { id: 'home', name: 'الرئيسية', icon: 'fa-solid fa-house' },
+      { id: 'home', name: 'المراجعة', icon: 'fa-solid fa-gauge-high' }, // صفحة تطبيق المراجعة (زرار «الرئيسية» اللي تحت بيفتح شاشة التطبيقات)
       { id: 'moves', name: 'الحركات', icon: 'fa-solid fa-right-left' },
       { id: 'stock', name: 'المخازن', icon: 'fa-solid fa-warehouse' },
       { id: 'parties', name: 'العملاء والموردين', short: 'عملاء وموردين', icon: 'fa-solid fa-address-book' },
