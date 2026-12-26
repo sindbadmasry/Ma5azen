@@ -16,7 +16,9 @@ await app(async x=>{
   await x.fetchData();});
 const V=require('./helpers/view')(p);
 eq('desktop mode',await app(x=>x.deskW),true);
-eq('starts on the apps screen',[await app(x=>x.launcher),await p.locator('.o-app:visible').count()>10],[true,true]);
+eq('starts on the home page',[await app(x=>[x.launcher,x.scr,x.curApp.name]),await p.locator('.hm-act:visible').count()],[[false,'home','الرئيسية'],4]);
+await p.click('.o-apps-b');await p.waitForTimeout(200);eq('apps screen from the grid button',[await app(x=>x.launcher),await p.locator('.o-app:visible').count()>10],[true,true]);
+await p.click('.o-apps-b');await p.waitForTimeout(200);eq('and back to the home page',await app(x=>[x.launcher,x.scr]),[false,'home']);
 eq('bottom bar hidden',await p.locator('nav.bottombar').isVisible(),false);
 // الحركات: جدول
 await app(x=>x.go('moves'));await p.waitForTimeout(300);

@@ -8,8 +8,7 @@
   "lang": "ar",
   "display": "standalone",
   "background_color": "#ffffff",
-  "theme_color": "#d97706",
-  "orientation": "portrait-primary",
+  "theme_color": "#714b67",
   "icons": [
     {
       "src": "icon-192.png",

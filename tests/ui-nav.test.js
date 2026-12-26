@@ -109,7 +109,7 @@ eq('greeting above card',await p.evaluate(()=>{const a=document.querySelector('.
 
 // الموظف: من غير شركاء ولا جرد ولا حافز
 await app(async x=>{x.logout();x.loginForm={username:'ali',password:'ali'};await x.login();});await W(600);
-eq('login lands on the apps screen',await app(x=>x.launcher),true);await p.click('nav.bottombar >> text=الرئيسية');await W(150);
+eq('login lands on the home page',await app(x=>[x.launcher,x.scr]),[false,'home']);await p.click('nav.bottombar >> text=الرئيسية');await W(150);
 await p.click('.nb-plus');await W(200);
 eq('worker plus groups',await p.locator('.ps-gh > span').allTextContents(),['فواتير','فلوس','مخزون','عمال']);
 eq('worker: no inventory / bonus',[await p.locator('.ps-it:has-text("جرد")').count(),await p.locator('.ps-it:has-text("حافز")').count()],[0,0]);

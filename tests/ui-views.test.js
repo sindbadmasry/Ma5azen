@@ -17,7 +17,7 @@ await app(async x=>{const A=async(a,d)=>{const r=await x.callApi(a,d);if(!r.succ
  await A('addUser',{username:'mona',password:'4321',role:'viewer'});await x.fetchData();x.setPeriod('all');});
 
 // ---------- فتح التطبيق من شاشة البداية، والقايمة ----------
-await p.locator('.o-app[data-app="sales"]').click();await W(300);
+await p.click('.o-apps-b');await p.locator('.o-app[data-app="sales"]').click();await W(300);
 eq('list, newest first',[await T(p.locator('.o-bc .last:visible')),await V.count(),await col('العميل / المورد')],['فواتير البيع',4,['عميل ج','عميل أ','عميل ب','عميل أ']]);
 eq('totals row',await foot(),'4 سجل 1.65 طن 75,000 47,000 28,000');
 await p.locator('.o-list th[data-sort="Total"]').click();await W();const d1=await col('الإجمالي');await p.locator('.o-list th[data-sort="Total"]').click();await W();
