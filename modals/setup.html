@@ -1,271 +1,152 @@
 <!-- ===================== تجهيز الشركة (للمدير) ===================== -->
-<div x-show="setupW.show" x-cloak class="page-modal fixed inset-0 z-[480] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4">
-  <div class="bg-white w-full max-w-2xl rounded-t-lg sm:rounded-lg max-h-[96vh] overflow-y-auto custom-scrollbar inv-sheet su">
-    <div class="pm-head inv-head">
-      <button @click="setupW.show = false" class="inv-x" title="إغلاق"><i class="fa-solid fa-xmark"></i></button>
-      <div class="flex-1 min-w-0">
-        <h3 class="font-black text-xl">تجهيز الشركة</h3>
-        <p class="su-sub" x-text="setupLeft ? 'خلصت ' + setupDoneCount + ' من ' + setupSteps.length : 'كل الخطوات خلصت'"></p>
-      </div>
-    </div>
-    <div class="su-prog"><i :style="'width:' + setupPct + '%'"></i></div>
-
-    <div class="pm-body su-body">
-      <template x-if="!periodClosed && cashDips.length">
-        <div class="wbox wb-err"><i class="fa-solid fa-triangle-exclamation"></i>
-          <span><b>الحسابات مش هتتوازن لحد ما تسجّل فلوس البداية.</b><br>
-            <template x-for="x in cashDips" :key="x.c.ID"><span class="block"><span x-text="x.c.Name"></span> نزلت تحت الصفر بـ <b x-text="fmt(-x.dip.v)"></b> يوم <span x-text="shortDay(x.dip.day)"></span></span></template>
-          </span>
-        </div>
-      </template>
-
-      <template x-for="g in [{ id: 'base', t: 'اللي بتشتغل بيه' }, { id: 'open', t: 'اللي كان موجود يوم البداية' }]" :key="g.id">
-        <section x-show="setupSteps.some(s => s.group === g.id)" class="space-y-2">
-          <p class="su-gh"><span x-text="g.t"></span><small x-show="g.id === 'open' && setupStart" x-text="'قبل أول عملية في البرنامج (' + dayLabel(setupStart) + ')'"></small></p>
-          <div class="su-card">
-            <template x-for="(s, i) in setupSteps.filter(x => x.group === g.id)" :key="s.id">
-              <div class="su-step" :id="'su-' + s.id" :class="[s.done ? 'done' : '', s.warn ? 'warn' : '', setupW.open === s.id ? 'open' : '']">
-                <button class="su-row" @click="setupToggle(s.id)">
-                  <span class="sn"><i x-show="s.done && !s.warn" class="fa-solid fa-check"></i><i x-show="s.warn" class="fa-solid fa-exclamation"></i><i x-show="!s.done && !s.warn" class="fa-solid" :class="s.icon"></i></span>
-                  <span class="t"><b x-text="s.t"></b><small :class="s.warn ? 'w' : ''" x-text="s.warn || s.sub"></small></span>
-                  <span x-show="!s.done && setupW.open !== s.id" class="su-go" x-text="s.optional ? 'لو فيه' : 'سجّل'"></span>
-                  <i x-show="s.done || setupW.open === s.id" class="fa-solid fa-chevron-down su-chev"></i>
-                </button>
-
-                <div x-show="setupW.open === s.id" class="su-b">
-                  <!-- المخازن والخزن -->
-                  <template x-if="s.id === 'wh'">
-                    <div class="space-y-2">
-                      <template x-for="w in warehouses" :key="w.ID">
-                        <div class="su-li"><i class="fa-solid fa-warehouse"></i><span class="flex-1 min-w-0"><b x-text="w.Name"></b><small x-text="(data.Cashboxes || []).some(c => c.Warehouse_ID === w.ID) ? 'ليه خزنة لوحده' : 'بيصرف من الخزنة العامة'"></small></span><button class="mini" @click="openWarehouseModal(w)">تعديل</button></div>
-                      </template>
-                      <template x-for="c in cashboxes" :key="c.ID">
-                        <div class="su-li"><i class="fa-solid fa-vault"></i><span class="flex-1 min-w-0"><b x-text="c.Name"></b><small x-text="c.Warehouse_ID ? 'خزنة ' + whName(c.Warehouse_ID) : (c.Is_General === 'نعم' ? 'الخزنة العامة' : 'خزنة')"></small></span><button class="mini" @click="openCashboxModal(c)">تعديل</button></div>
-                      </template>
-                      <div class="su-acts">
-                        <button class="mini mini-pri" @click="openWarehouseModal()"><i class="fa-solid fa-plus"></i> مخزن</button>
-                        <button class="mini" @click="openCashboxModal()"><i class="fa-solid fa-plus"></i> خزنة</button>
-                        <button x-show="!s.done" class="mini mini-ok" @click="setupFlag('wh')">كده تمام</button>
-                      </div>
-                      <p class="su-hint">لو عندك أكتر من مكان (مخزن، كسارة، فرع) ضيف كل واحد، وكل مخزن ممكن يبقى له خزنة لوحده.</p>
-                    </div>
-                  </template>
-
-                  <!-- الأصناف -->
-                  <template x-if="s.id === 'mat'">
-                    <div class="space-y-2">
-                      <div class="su-chips">
-                        <template x-for="m in sortedMaterials" :key="m.ID"><button class="pchip" @click="openMaterialModal(m)" x-text="m.Name + (m.Unit ? ' · ' + m.Unit : '')"></button></template>
-                      </div>
-                      <div class="su-acts"><button class="mini mini-pri" @click="openMaterialModal()"><i class="fa-solid fa-plus"></i> صنف</button></div>
-                      <p class="su-hint">اضغط على أي صنف تعدّل وحدته وأسعاره وعبواته.</p>
-                    </div>
-                  </template>
-
-                  <!-- العملاء والموردين -->
-                  <template x-if="s.id === 'party'">
-                    <div class="space-y-2">
-                      <p class="su-hint">العميل أو المورد بيتضاف لوحده أول ما تكتب اسمه في فاتورة. ضيفه من هنا لو عايز تسجّل رقمه أو حساب قديم ليه.</p>
-                      <div class="su-acts">
-                        <button class="mini mini-pri" @click="openPartyModal()"><i class="fa-solid fa-plus"></i> عميل / مورد</button>
-                        <button x-show="!s.done" class="mini mini-ok" @click="setupFlag('party')">هضيفهم من الفواتير</button>
-                      </div>
-                    </div>
-                  </template>
-
-                  <!-- الشركاء -->
-                  <template x-if="s.id === 'partners'">
-                    <div class="space-y-2">
-                      <template x-for="p in partners" :key="p.ID">
-                        <div class="su-li"><i class="fa-solid" :class="p.Kind === 'مُقرض' ? 'fa-hand-holding-dollar' : 'fa-user-tie'"></i><span class="flex-1 min-w-0"><b x-text="p.Name"></b><small x-text="p.Kind === 'مُقرض' ? 'سلّف الشركة' : 'شريك بنسبة ' + fmt(p.Share) + '٪'"></small></span><button class="mini" @click="openPartnerModal(p)">تعديل</button></div>
-                      </template>
-                      <p x-show="s.warn" class="wbox wb-warn"><i class="fa-solid fa-triangle-exclamation"></i><span x-text="s.warn + ' — عدّل النسب عشان توزيع الأرباح يطلع صح'"></span></p>
-                      <div class="su-acts">
-                        <button class="mini mini-pri" @click="openPartnerModal(null, 'شريك')"><i class="fa-solid fa-plus"></i> شريك</button>
-                        <button class="mini" @click="openPartnerModal(null, 'مُقرض')"><i class="fa-solid fa-plus"></i> حد سلّف الشركة</button>
-                        <button x-show="!partners.length && !setupState.solo" class="mini mini-ok" @click="setupFlag('solo')">الشركة ملكي لوحدي</button>
-                      </div>
-                    </div>
-                  </template>
-
-                  <!-- العمال -->
-                  <template x-if="s.id === 'workers'">
-                    <div class="space-y-2">
-                      <p class="su-hint">العمال اللي بياخدوا يومية أو أسبوعي أو مرتب — عشان الحضور والرواتب والسلف تتحسب.</p>
-                      <div class="su-acts">
-                        <button class="mini mini-pri" @click="openWorkerModal()"><i class="fa-solid fa-plus"></i> عامل</button>
-                        <button x-show="!s.done" class="mini mini-ok" @click="setupFlag('workers')">مفيش عمال</button>
-                      </div>
-                    </div>
-                  </template>
-
-                  <!-- المستخدمين -->
-                  <template x-if="s.id === 'users'">
-                    <div class="space-y-2">
-                      <template x-for="u in (data.Users || [])" :key="u.Username">
-                        <div class="su-li"><i class="fa-solid fa-user"></i><span class="flex-1 min-w-0"><b x-text="u.Username"></b><small x-text="u.Role === 'admin' ? 'مدير' : (u.Role === 'viewer' ? 'مراقب' : 'موظف — ' + (u.Warehouse_ID ? whName(u.Warehouse_ID) : 'كل المخازن'))"></small></span><button class="mini" @click="openUserModal(u)">تعديل</button></div>
-                      </template>
-                      <div class="su-acts">
-                        <button class="mini mini-pri" @click="openUserModal()"><i class="fa-solid fa-plus"></i> مستخدم</button>
-                        <button x-show="isCloud" class="mini" @click="showInvite()"><i class="fa-solid fa-qrcode"></i> رابط الموظفين</button>
-                        <button x-show="!s.done" class="mini mini-ok" @click="setupFlag('users')">أنا بس اللي بسجّل</button>
-                      </div>
-                      <p class="su-hint">الموظف بيشوف مخزنه بس، ومش بيشوف التكاليف والأرباح وأرصدة الخزن.</p>
-                    </div>
-                  </template>
-
-                  <!-- فلوس البداية -->
-                  <template x-if="s.id === 'cash'">
-                    <div class="space-y-3">
-                      <p class="su-q">الفلوس اللي بدأتوا بيها جت منين؟</p>
-                      <template x-for="r in setupCashF.rows" :key="r.id">
-                        <label class="su-money"><span x-text="r.lender ? 'اتسلفنا من ' + r.name : r.name + ' حط'"></span><span><input type="number" inputmode="decimal" step="any" min="0" x-model="r.amt" class="inp" placeholder="0"><small x-show="num(r.amt) >= 1000" x-text="fmtM(r.amt)"></small></span></label>
-                      </template>
-                      <button x-show="partnersOnly.length > 1 && setupCashSim.need > 0" @click="setupSplit()" class="mini mini-use su-split" x-text="'كل واحد على قد نسبته (' + fmt(setupCashSim.need) + ')'"></button>
-                      <label class="su-money"><span>كانت في الخزنة قبل البرنامج</span><span><input type="number" inputmode="decimal" step="any" min="0" x-model="setupCashF.open" class="inp" placeholder="0"><small x-show="num(setupCashF.open) >= 1000" x-text="fmtM(setupCashF.open)"></small></span></label>
-                      <p x-show="!partners.length" class="su-hint">لو فيه شركاء حطوا الفلوس ضيفهم الأول من خطوة <button class="su-lnk" @click="setupToggle('partners')">الشركاء</button>.</p>
-                      <div class="grid grid-cols-2 gap-2">
-                        <div><label class="lbl">يوم</label><input type="date" x-model="setupCashF.date" class="inp"><small class="date-note" x-text="setupCashF.date === setupStart ? 'أول يوم في البرنامج' : dayLabel(setupCashF.date)"></small></div>
-                        <div x-show="(data.Cashboxes || []).length > 1"><label class="lbl">في خزنة</label>
-                          <select x-model="setupCashF.cb" @change="setupCashCb()" class="inp"><template x-for="c in cashboxes" :key="c.ID"><option :value="c.ID" x-text="c.Name"></option></template></select></div>
-                      </div>
-                      <div class="su-res" :class="!setupCashSim.min || setupCashSim.min.v >= -0.5 ? 'good' : 'bad'">
-                        <i class="fa-solid" :class="!setupCashSim.min || setupCashSim.min.v >= -0.5 ? 'fa-circle-check' : 'fa-circle-xmark'"></i>
-                        <span x-text="!setupCashSim.min ? 'مفيش حركات على الخزنة دي لسه' : (setupCashSim.min.v >= -0.5 ? 'الخزنة مش هتنزل تحت الصفر — أقل رصيد ' + fmt(setupCashSim.min.v) + ' يوم ' + shortDay(setupCashSim.min.day) : 'لسه ناقص ' + fmt(-setupCashSim.min.v) + ' — الخزنة هتنزل تحت الصفر يوم ' + shortDay(setupCashSim.min.day))"></span>
-                      </div>
-                      <p x-show="setupCashSim.before" class="wbox wb-warn"><i class="fa-solid fa-calendar-xmark"></i><span x-text="setupCashSim.before ? 'الخزنة نزلت تحت الصفر يوم ' + shortDay(setupCashSim.before.day) + ' قبل التاريخ ده — خلّي التاريخ أقدم' : ''"></span></p>
-                      <div class="su-acts">
-                        <button class="btn-save su-save" @click="setupSaveCash()"><i class="fa-solid fa-check"></i> سجّل</button>
-                        <button x-show="!s.done && !cashDips.length && !capitalDeposits.length" class="mini" @click="setupFlag('cash')">مكانش فيه فلوس بداية</button>
-                      </div>
-                      <template x-if="capitalDeposits.length || (data.Cashboxes || []).some(c => num(c.Opening_Balance))">
-                        <div class="su-rec">
-                          <p class="su-gh2">المتسجّل</p>
-                          <template x-for="r in capitalDeposits" :key="r.ID">
-                            <div class="su-li"><i class="fa-solid fa-arrow-down text-emerald-600"></i><span class="flex-1 min-w-0"><b x-text="partnerName(r.Partner_ID) + (partnerKind(r.Partner_ID) === 'مُقرض' ? ' سلّف ' : ' حط ') + fmt(r.Amount)"></b><small x-text="shortDay(r.Date) + ' في ' + cbName(r.Cashbox_ID || generalCb) + (r.Notes ? ' · ' + r.Notes : '')"></small></span><button class="mini" @click="openPtxModal(null, null, r)">تعديل</button></div>
-                          </template>
-                          <template x-for="c in (data.Cashboxes || []).filter(c => num(c.Opening_Balance))" :key="c.ID">
-                            <div class="su-li"><i class="fa-solid fa-vault text-slate-500"></i><span class="flex-1 min-w-0"><b x-text="c.Name + ' كان فيها ' + fmt(c.Opening_Balance)"></b><small>قبل البرنامج</small></span><button class="mini" @click="openCashboxModal(c)">تعديل</button></div>
-                          </template>
-                        </div>
-                      </template>
-                    </div>
-                  </template>
-
-                  <!-- بضاعة كانت موجودة -->
-                  <template x-if="s.id === 'stock'">
-                    <div class="space-y-3">
-                      <p class="su-hint">الخردة اللي كانت في المخازن قبل أول فاتورة. بتزوّد الرصيد وبتدخل في رأس مال البداية (مش ربح).</p>
-                      <div class="grid grid-cols-2 gap-2">
-                        <div><label class="lbl">في مخزن</label><select x-model="setupStockF.wh" class="inp"><template x-for="w in warehouses" :key="w.ID"><option :value="w.ID" x-text="w.Name"></option></template></select></div>
-                        <div><label class="lbl">دوّر</label><input type="search" x-model="setupStockF.q" class="inp" placeholder="اسم الصنف"></div>
-                      </div>
-                      <div class="su-grid">
-                        <div class="su-gr su-ghd"><span>الصنف</span><span>الكمية</span><span>التكلفة</span></div>
-                        <template x-for="r in setupStockRows" :key="r.id">
-                          <div class="su-gr">
-                            <span class="nm"><b x-text="r.name"></b><small x-text="r.unit"></small></span>
-                            <span><input type="number" inputmode="decimal" step="any" min="0" x-model="r.qty" class="inp" placeholder="0"></span>
-                            <span><input type="number" inputmode="decimal" step="any" min="0" x-model="r.cost" class="inp" :class="setupStockOdd(r) ? 'inp-bad' : ''" :placeholder="r.ref ? fmt(r.ref) : 'سعر'"><small x-text="r.kg ? 'للطن' : (r.unit ? 'لكل ' + r.unit : 'للوحدة')"></small></span>
-                            <template x-if="setupStockOdd(r)">
-                              <div class="wbox wb-warn su-wide"><i class="fa-solid fa-triangle-exclamation"></i>
-                                <span class="flex-1" x-text="setupStockOdd(r) === 'big' ? 'السعر ده أكبر 50 مرة من تكلفة الصنف (' + fmt(r.ref) + ')' : 'السعر ده أصغر 50 مرة من تكلفة الصنف (' + fmt(r.ref) + ')' + (r.kg ? ' — ده سعر الكيلو؟' : '')"></span>
-                                <button x-show="setupStockOdd(r) === 'small' && r.kg" class="mini mini-use" @click="r.cost = rnd(num(r.cost) * 1000, 4)">اضرب في 1000 (سعر الطن)</button>
-                              </div>
-                            </template>
-                          </div>
-                        </template>
-                        <p x-show="!setupStockRows.length" class="su-hint p-2">مفيش أصناف — ضيف الأصناف الأول.</p>
-                      </div>
-                      <div x-show="setupStockCount" class="su-res good"><i class="fa-solid fa-cubes"></i><span x-text="setupStockCount + ' صنف بقيمة ' + fmt(setupStockTotal) + ' ج في ' + whName(setupStockF.wh)"></span></div>
-                      <div class="su-acts">
-                        <button class="btn-save su-save" @click="setupSaveStock()"><i class="fa-solid fa-check"></i> سجّل</button>
-                        <button x-show="!s.done" class="mini" @click="setupFlag('stock')">مكانش فيه بضاعة</button>
-                      </div>
-                      <template x-if="openingStockList.length">
-                        <div class="su-rec">
-                          <p class="su-gh2">المتسجّل</p>
-                          <template x-for="r in openingStockList" :key="r.ID">
-                            <div class="su-li"><i class="fa-solid fa-cube text-slate-500"></i><span class="flex-1 min-w-0"><b x-text="r.Material_Name + ' ' + qtyT(r.Qty, unitOf(r.Material_ID))"></b><small x-text="whName(r.Warehouse_ID) + ' · بسعر ' + fmt(r.Cost) + ' = ' + fmt(round(num(r.Qty) * num(r.Cost))) + ' ج'"></small></span><button class="mini" @click="setupDelStock(r)">شيل</button></div>
-                          </template>
-                        </div>
-                      </template>
-                    </div>
-                  </template>
-
-                  <!-- حسابات قديمة -->
-                  <template x-if="s.id === 'debts'">
-                    <div class="space-y-3">
-                      <p class="su-hint">فلوس كانت لينا عند حد أو علينا لحد من قبل أول يوم في البرنامج. الفواتير والسندات اللي في البرنامج متتكتبش هنا.</p>
-                      <input type="search" x-model="setupDebtF.q" class="inp" placeholder="دوّر على اسم">
-                      <p class="su-gh2">العملاء والموردين</p>
-                      <template x-for="r in setupDebtShow(setupDebtF.parties)" :key="r.id">
-                        <div class="su-debt">
-                          <span class="nm"><b x-text="r.name"></b><small x-text="r.kind"></small></span>
-                          <input type="number" inputmode="decimal" step="any" min="0" x-model="r.amt" class="inp" placeholder="0">
-                          <span class="tseg tseg-sm"><button :class="r.side === 'عليه' ? 'on' : ''" @click="r.side = 'عليه'">لينا عنده</button><button :class="r.side === 'له' ? 'on' : ''" @click="r.side = 'له'">ليه علينا</button></span>
-                        </div>
-                      </template>
-                      <p x-show="!setupDebtF.parties.length" class="su-hint">مفيش عملاء أو موردين لسه — <button class="su-lnk" @click="openPartyModal()">ضيف واحد</button>.</p>
-                      <template x-if="setupDebtF.workers.length">
-                        <div class="space-y-3">
-                          <p class="su-gh2">العمال</p>
-                          <template x-for="r in setupDebtShow(setupDebtF.workers)" :key="r.id">
-                            <div class="su-debt">
-                              <span class="nm"><b x-text="r.name"></b><small x-text="r.kind"></small></span>
-                              <input type="number" inputmode="decimal" step="any" min="0" x-model="r.amt" class="inp" placeholder="0">
-                              <span class="tseg tseg-sm"><button :class="r.side === 'له' ? 'on' : ''" @click="r.side = 'له'">ليه (مستحق)</button><button :class="r.side === 'عليه' ? 'on' : ''" @click="r.side = 'عليه'">عليه (سلفة)</button></span>
-                            </div>
-                          </template>
-                        </div>
-                      </template>
-                      <div class="su-res good"><i class="fa-solid fa-scale-balanced"></i><span x-text="'لينا عند الناس ' + fmt(setupDebtSum.lana) + ' · علينا ' + fmt(setupDebtSum.alena)"></span></div>
-                      <div class="su-acts">
-                        <button class="btn-save su-save" @click="setupSaveDebts()"><i class="fa-solid fa-check"></i> <span x-text="setupDebtChanged ? 'سجّل (' + setupDebtChanged + ')' : (s.done ? 'مفيش تغيير' : 'مفيش حسابات قديمة')"></span></button>
-                      </div>
-                    </div>
-                  </template>
-
-                  <!-- المعدات والعربيات -->
-                  <template x-if="s.id === 'assets'">
-                    <div class="space-y-2">
-                      <p class="su-hint">المعدات اللي الشركة كانت مالكاها قبل البرنامج (ونش، ميزان بسكول، عربية، مكبس…). بتتسجل من غير ما فلوس تخرج من الخزنة، وبيتحسب إهلاكها كل شهر.</p>
-                      <template x-for="a in assets.filter(x => x.Opening === 'نعم')" :key="a.ID">
-                        <div class="su-li"><i class="fa-solid fa-truck-pickup text-slate-500"></i><span class="flex-1 min-w-0"><b x-text="a.Name"></b><small x-text="fmt(a.Cost) + ' ج · ' + shortDay(a.Purchase_Date)"></small></span><button class="mini" @click="openAssetModal(a)">تعديل</button></div>
-                      </template>
-                      <div class="su-acts">
-                        <button class="mini mini-pri" @click="setupNewAsset()"><i class="fa-solid fa-plus"></i> حاجة كانت موجودة</button>
-                        <button x-show="!s.done" class="mini mini-ok" @click="setupFlag('assets')">مفيش</button>
-                      </div>
-                    </div>
-                  </template>
-                </div>
-              </div>
-            </template>
-          </div>
-        </section>
-      </template>
-
-      <!-- رأس مال البداية -->
-      <template x-if="!periodClosed && setupCapital.rows.length">
-        <div class="su-cap">
-          <p class="su-gh2">الشركة بدأت بـ</p>
-          <template x-for="r in setupCapital.rows" :key="r[0]"><div class="flex justify-between"><span x-text="r[0]"></span><b dir="ltr" x-text="fmt(r[1])"></b></div></template>
-          <div class="flex justify-between su-tot"><span>الإجمالي</span><b dir="ltr" x-text="fmt(setupCapital.total)"></b></div>
-        </div>
-      </template>
-
-      <div class="su-end">
-        <template x-if="!setupLeft"><div class="su-res good"><i class="fa-solid fa-circle-check"></i><span>كل الخطوات خلصت — الحسابات بتبدأ من أرصدة صح.</span></div></template>
-        <template x-if="setupLeft">
-          <div class="su-why"><b>لما تخلص:</b>
-            <span><i class="fa-solid fa-circle-check"></i> الخزنة تبان برصيدها الحقيقي</span>
-            <span><i class="fa-solid fa-circle-check"></i> رأس المال والأرباح يتحسبوا صح</span>
-            <span><i class="fa-solid fa-circle-check"></i> القايمة دي تختفي من الرئيسية</span>
-          </div>
-        </template>
-        <button x-show="!setupState.closed" class="su-lnk" @click="setupFlag('closed'); setupW.show = false" x-text="setupLeft ? 'مش محتاج القايمة دي — شيلها من الرئيسية' : 'تمام، شيلها من الرئيسية'"></button>
-      </div>
-    </div>
+<div x-show="setupW.show" x-cloak class="o-page su" role="region" aria-label="تجهيز الشركة">
+  <div class="o-cp">
+    <div class="o-cp-1"><button type="button" data-x @click="setupW.show = false" class="o-ico o-back" title="رجوع" aria-label="رجوع"><i class="fa-solid fa-arrow-right"></i></button><nav class="o-bc" aria-label="المسار"><span><button type="button" @click="setupW.show = false" x-text="backTitle"></button></span><span class="last"><b>تجهيز الشركة</b></span></nav></div>
+    <div class="o-cp-3"><span class="o-prog su-prog"><span><i :style="'width:' + setupPct + '%'"></i></span><b x-text="setupLeft ? setupDoneCount + ' من ' + setupSteps.length : 'كل الخطوات خلصت'"></b></span></div>
   </div>
+  <div class="o-page-b"><div class="o-rep nar su-body">
+    <template x-if="!periodClosed && cashDips.length"><div class="o-al r"><i class="fa-solid fa-triangle-exclamation"></i>
+      <span><b>الحسابات مش هتتوازن لحد ما تسجّل فلوس البداية.</b><template x-for="x in cashDips" :key="x.c.ID"><span class="o-ln"><span x-text="x.c.Name"></span> نزلت تحت الصفر بـ <b x-text="fmt(-x.dip.v)"></b> يوم <span x-text="shortDay(x.dip.day)"></span></span></template></span>
+    </div></template>
+
+    <template x-for="g in [{ id: 'base', t: 'اللي بتشتغل بيه' }, { id: 'open', t: 'اللي كان موجود يوم البداية' }]" :key="g.id"><section x-show="setupSteps.some(s => s.group === g.id)">
+      <h4 class="o-sep"><span x-text="g.t"></span><small x-show="g.id === 'open' && setupStart" x-text="'قبل أول عملية في البرنامج (' + dayLabel(setupStart) + ')'"></small></h4>
+      <template x-for="(s, i) in setupSteps.filter(x => x.group === g.id)" :key="s.id"><div class="su-step" :id="'su-' + s.id" :class="[s.done ? 'done' : '', s.warn ? 'warn' : '', setupW.open === s.id ? 'open' : '']">
+        <button type="button" class="su-row" @click="setupToggle(s.id)" :aria-expanded="setupW.open === s.id">
+          <span class="sn"><i class="fa-solid" :class="s.warn ? 'fa-exclamation' : s.done ? 'fa-check' : s.icon"></i></span>
+          <span class="t"><b x-text="s.t"></b><small :class="s.warn ? 'w' : ''" x-text="s.warn || s.sub"></small></span>
+          <span x-show="!s.done && setupW.open !== s.id" class="o-btn o-sml o-out" x-text="s.optional ? 'لو فيه' : 'سجّل'"></span>
+          <i x-show="s.done || setupW.open === s.id" class="fa-solid fa-chevron-down su-chev"></i>
+        </button>
+
+        <div x-show="setupW.open === s.id" class="su-b">
+          <!-- المخازن والخزن -->
+          <template x-if="s.id === 'wh'"><div>
+            <template x-for="w in warehouses" :key="w.ID"><div class="su-li"><i class="fa-solid fa-warehouse"></i><span><b x-text="w.Name"></b><small x-text="(data.Cashboxes || []).some(c => c.Warehouse_ID === w.ID) ? 'ليه خزنة لوحده' : 'بيصرف من الخزنة العامة'"></small></span><button type="button" class="o-lnk" @click="openWarehouseModal(w)">تعديل</button></div></template>
+            <template x-for="c in cashboxes" :key="c.ID"><div class="su-li"><i class="fa-solid fa-vault"></i><span><b x-text="c.Name"></b><small x-text="c.Warehouse_ID ? 'خزنة ' + whName(c.Warehouse_ID) : (c.Is_General === 'نعم' ? 'الخزنة العامة' : 'خزنة')"></small></span><button type="button" class="o-lnk" @click="openCashboxModal(c)">تعديل</button></div></template>
+            <p class="o-hint">لو عندك أكتر من مكان (مخزن، كسارة، فرع) ضيف كل واحد، وكل مخزن ممكن يبقى له خزنة لوحده.</p>
+            <div class="su-acts"><button type="button" class="o-btn" @click="openWarehouseModal()">إضافة مخزن</button><button type="button" class="o-btn" @click="openCashboxModal()">إضافة خزنة</button><button type="button" x-show="!s.done" class="o-btn o-pri" @click="setupFlag('wh')">كده تمام</button></div>
+          </div></template>
+
+          <!-- الأصناف -->
+          <template x-if="s.id === 'mat'"><div>
+            <div class="o-chips"><template x-for="m in sortedMaterials" :key="m.ID"><button type="button" class="pchip" @click="openMaterialModal(m)" x-text="m.Name + (m.Unit ? ' · ' + m.Unit : '')"></button></template></div>
+            <p class="o-hint">اضغط على أي صنف تعدّل وحدته وأسعاره وعبواته.</p>
+            <div class="su-acts"><button type="button" class="o-btn o-pri" @click="openMaterialModal()">إضافة صنف</button></div>
+          </div></template>
+
+          <!-- العملاء والموردين -->
+          <template x-if="s.id === 'party'"><div>
+            <p class="o-hint">العميل أو المورد بيتضاف لوحده أول ما تكتب اسمه في فاتورة. ضيفه من هنا لو عايز تسجّل رقمه أو حساب قديم ليه.</p>
+            <div class="su-acts"><button type="button" class="o-btn o-pri" @click="openPartyModal()">إضافة عميل / مورد</button><button type="button" x-show="!s.done" class="o-btn" @click="setupFlag('party')">هضيفهم من الفواتير</button></div>
+          </div></template>
+
+          <!-- الشركاء -->
+          <template x-if="s.id === 'partners'"><div>
+            <template x-for="p in partners" :key="p.ID"><div class="su-li"><i class="fa-solid" :class="p.Kind === 'مُقرض' ? 'fa-hand-holding-dollar' : 'fa-user-tie'"></i><span><b x-text="p.Name"></b><small x-text="p.Kind === 'مُقرض' ? 'سلّف الشركة' : 'شريك بنسبة ' + fmt(p.Share) + '٪'"></small></span><button type="button" class="o-lnk" @click="openPartnerModal(p)">تعديل</button></div></template>
+            <p x-show="s.warn" class="o-al a"><i class="fa-solid fa-triangle-exclamation"></i><span x-text="s.warn + ' — عدّل النسب عشان توزيع الأرباح يطلع صح'"></span></p>
+            <div class="su-acts"><button type="button" class="o-btn o-pri" @click="openPartnerModal(null, 'شريك')">إضافة شريك</button><button type="button" class="o-btn" @click="openPartnerModal(null, 'مُقرض')">حد سلّف الشركة</button><button type="button" x-show="!partners.length && !setupState.solo" class="o-btn" @click="setupFlag('solo')">الشركة ملكي لوحدي</button></div>
+          </div></template>
+
+          <!-- العمال -->
+          <template x-if="s.id === 'workers'"><div>
+            <p class="o-hint">العمال اللي بياخدوا يومية أو أسبوعي أو مرتب — عشان الحضور والرواتب والسلف تتحسب.</p>
+            <div class="su-acts"><button type="button" class="o-btn o-pri" @click="openWorkerModal()">إضافة عامل</button><button type="button" x-show="!s.done" class="o-btn" @click="setupFlag('workers')">مفيش عمال</button></div>
+          </div></template>
+
+          <!-- المستخدمين -->
+          <template x-if="s.id === 'users'"><div>
+            <template x-for="u in (data.Users || [])" :key="u.Username"><div class="su-li"><i class="fa-solid fa-user"></i><span><b x-text="u.Username"></b><small x-text="u.Role === 'admin' ? 'مدير' : (u.Role === 'viewer' ? 'مراقب' : 'موظف — ' + (u.Warehouse_ID ? whName(u.Warehouse_ID) : 'كل المخازن'))"></small></span><button type="button" class="o-lnk" @click="openUserModal(u)">تعديل</button></div></template>
+            <p class="o-hint">الموظف بيشوف مخزنه بس، ومش بيشوف التكاليف والأرباح وأرصدة الخزن.</p>
+            <div class="su-acts"><button type="button" class="o-btn o-pri" @click="openUserModal()">إضافة مستخدم</button><button type="button" x-show="isCloud" class="o-btn" @click="showInvite()"><i class="fa-solid fa-qrcode"></i> رابط الموظفين</button><button type="button" x-show="!s.done" class="o-btn" @click="setupFlag('users')">أنا بس اللي بسجّل</button></div>
+          </div></template>
+
+          <!-- فلوس البداية -->
+          <template x-if="s.id === 'cash'"><div>
+            <p class="o-hint">الفلوس اللي بدأتوا بيها جت منين؟</p>
+            <div class="o-g">
+              <template x-for="r in setupCashF.rows" :key="r.id"><div class="o-fl su-money"><label class="lbl" :for="'su-m-' + r.id" x-text="r.lender ? 'اتسلفنا من ' + r.name : r.name + ' حط'"></label><div class="o-in"><input :id="'su-m-' + r.id" type="number" inputmode="decimal" step="any" min="0" x-model="r.amt" class="inp" placeholder="0"><span class="o-u">ج</span><small x-show="num(r.amt) >= 1000" class="o-hint" x-text="fmtM(r.amt)"></small></div></div></template>
+              <div x-show="partnersOnly.length > 1 && setupCashSim.need > 0"><button type="button" @click="setupSplit()" class="o-btn o-sml su-split" x-text="'كل واحد على قد نسبته (' + fmt(setupCashSim.need) + ')'"></button></div>
+              <div class="o-fl su-money"><label class="lbl" for="su-open">كانت في الخزنة قبل البرنامج</label><div class="o-in"><input id="su-open" type="number" inputmode="decimal" step="any" min="0" x-model="setupCashF.open" class="inp" placeholder="0"><span class="o-u">ج</span><small x-show="num(setupCashF.open) >= 1000" class="o-hint" x-text="fmtM(setupCashF.open)"></small></div></div>
+              <p x-show="!partners.length" class="o-hint">لو فيه شركاء حطوا الفلوس ضيفهم الأول من خطوة <button type="button" class="o-lnk" @click="setupToggle('partners')">الشركاء</button>.</p>
+              <div class="o-fl"><label class="lbl" for="su-day">يوم</label><div><input id="su-day" type="date" x-model="setupCashF.date" class="inp"><small class="date-note" x-text="setupCashF.date === setupStart ? 'أول يوم في البرنامج' : dayLabel(setupCashF.date)"></small></div></div>
+              <div class="o-fl" x-show="(data.Cashboxes || []).length > 1"><label class="lbl" for="su-cb">في خزنة</label><select id="su-cb" x-model="setupCashF.cb" @change="setupCashCb()" class="inp"><template x-for="c in cashboxes" :key="c.ID"><option :value="c.ID" x-text="c.Name"></option></template></select></div>
+            </div>
+            <p class="o-al su-res" :class="!setupCashSim.min || setupCashSim.min.v >= -0.5 ? 'g' : 'r'"><i class="fa-solid" :class="!setupCashSim.min || setupCashSim.min.v >= -0.5 ? 'fa-circle-check' : 'fa-circle-xmark'"></i><span x-text="!setupCashSim.min ? 'مفيش حركات على الخزنة دي لسه' : (setupCashSim.min.v >= -0.5 ? 'الخزنة مش هتنزل تحت الصفر — أقل رصيد ' + fmt(setupCashSim.min.v) + ' يوم ' + shortDay(setupCashSim.min.day) : 'لسه ناقص ' + fmt(-setupCashSim.min.v) + ' — الخزنة هتنزل تحت الصفر يوم ' + shortDay(setupCashSim.min.day))"></span></p>
+            <p x-show="setupCashSim.before" class="o-al a wb-warn"><i class="fa-solid fa-calendar-xmark"></i><span x-text="setupCashSim.before ? 'الخزنة نزلت تحت الصفر يوم ' + shortDay(setupCashSim.before.day) + ' قبل التاريخ ده — خلّي التاريخ أقدم' : ''"></span></p>
+            <div class="su-acts"><button type="button" class="o-btn o-pri su-save" @click="setupSaveCash()">سجّل</button><button type="button" x-show="!s.done && !cashDips.length && !capitalDeposits.length" class="o-btn" @click="setupFlag('cash')">مكانش فيه فلوس بداية</button></div>
+            <template x-if="capitalDeposits.length || (data.Cashboxes || []).some(c => num(c.Opening_Balance))"><div class="su-rec">
+              <h4 class="o-sep">المتسجّل</h4>
+              <template x-for="r in capitalDeposits" :key="r.ID"><div class="su-li"><i class="fa-solid fa-arrow-down"></i><span><b x-text="partnerName(r.Partner_ID) + (partnerKind(r.Partner_ID) === 'مُقرض' ? ' سلّف ' : ' حط ') + fmt(r.Amount)"></b><small x-text="shortDay(r.Date) + ' في ' + cbName(r.Cashbox_ID || generalCb) + (r.Notes ? ' · ' + r.Notes : '')"></small></span><button type="button" class="o-lnk" @click="openPtxModal(null, null, r)">تعديل</button></div></template>
+              <template x-for="c in (data.Cashboxes || []).filter(c => num(c.Opening_Balance))" :key="c.ID"><div class="su-li"><i class="fa-solid fa-vault"></i><span><b x-text="c.Name + ' كان فيها ' + fmt(c.Opening_Balance)"></b><small>قبل البرنامج</small></span><button type="button" class="o-lnk" @click="openCashboxModal(c)">تعديل</button></div></template>
+            </div></template>
+          </div></template>
+
+          <!-- بضاعة كانت موجودة -->
+          <template x-if="s.id === 'stock'"><div>
+            <p class="o-hint">الخردة اللي كانت في المخازن قبل أول فاتورة. بتزوّد الرصيد وبتدخل في رأس مال البداية (مش ربح).</p>
+            <div class="o-g c2">
+              <div class="o-fl"><label class="lbl" for="su-wh">في مخزن</label><select id="su-wh" x-model="setupStockF.wh" class="inp"><template x-for="w in warehouses" :key="w.ID"><option :value="w.ID" x-text="w.Name"></option></template></select></div>
+              <div class="o-fl"><label class="lbl" for="su-q">بحث</label><input id="su-q" type="search" x-model="setupStockF.q" class="inp" placeholder="اسم الصنف"></div>
+            </div>
+            <div class="o-one su-grid" style="--cols: minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr)">
+              <div class="o-one-h" aria-hidden="true"><span>الصنف</span><span>الكمية</span><span>التكلفة</span></div>
+              <template x-for="r in setupStockRows" :key="r.id"><div class="o-one-r su-gr">
+                <div class="fw"><b x-text="r.name"></b></div>
+                <label><small>الكمية</small><span class="o-in"><input type="number" inputmode="decimal" step="any" min="0" x-model="r.qty" class="inp" placeholder="0" :aria-label="'كمية ' + r.name"><span class="o-u" x-text="r.unit"></span></span></label>
+                <label><small>التكلفة</small><span class="o-in"><input type="number" inputmode="decimal" step="any" min="0" x-model="r.cost" class="inp" :class="setupStockOdd(r) ? 'inp-bad' : ''" :placeholder="r.ref ? fmt(r.ref) : 'سعر'" :aria-label="'تكلفة ' + r.name"><span class="o-u" x-text="r.kg ? 'للطن' : (r.unit ? 'لكل ' + r.unit : 'للوحدة')"></span></span></label>
+                <template x-if="setupStockOdd(r)"><div class="o-al a wbox su-wide"><i class="fa-solid fa-triangle-exclamation"></i><span x-text="setupStockOdd(r) === 'big' ? 'السعر ده أكبر 50 مرة من تكلفة الصنف (' + fmt(r.ref) + ')' : 'السعر ده أصغر 50 مرة من تكلفة الصنف (' + fmt(r.ref) + ')' + (r.kg ? ' — ده سعر الكيلو؟' : '')"></span><button type="button" x-show="setupStockOdd(r) === 'small' && r.kg" class="o-btn" @click="r.cost = rnd(num(r.cost) * 1000, 4)">اضرب في 1000 (سعر الطن)</button></div></template>
+              </div></template>
+              <p x-show="!setupStockRows.length" class="o-none">مفيش أصناف — ضيف الأصناف الأول.</p>
+            </div>
+            <p x-show="setupStockCount" class="o-al g su-res"><i class="fa-solid fa-cubes"></i><span x-text="setupStockCount + ' صنف بقيمة ' + fmt(setupStockTotal) + ' ج في ' + whName(setupStockF.wh)"></span></p>
+            <div class="su-acts"><button type="button" class="o-btn o-pri su-save" @click="setupSaveStock()">سجّل</button><button type="button" x-show="!s.done" class="o-btn" @click="setupFlag('stock')">مكانش فيه بضاعة</button></div>
+            <template x-if="openingStockList.length"><div class="su-rec">
+              <h4 class="o-sep">المتسجّل</h4>
+              <template x-for="r in openingStockList" :key="r.ID"><div class="su-li"><i class="fa-solid fa-cube"></i><span><b x-text="r.Material_Name + ' ' + qtyT(r.Qty, unitOf(r.Material_ID))"></b><small x-text="whName(r.Warehouse_ID) + ' · بسعر ' + fmt(r.Cost) + ' = ' + fmt(round(num(r.Qty) * num(r.Cost))) + ' ج'"></small></span><button type="button" class="o-lnk o-red" @click="setupDelStock(r)">شيل</button></div></template>
+            </div></template>
+          </div></template>
+
+          <!-- حسابات قديمة -->
+          <template x-if="s.id === 'debts'"><div>
+            <p class="o-hint">فلوس كانت لينا عند حد أو علينا لحد من قبل أول يوم في البرنامج. الفواتير والسندات اللي في البرنامج متتكتبش هنا.</p>
+            <label class="o-ff o-grow su-find"><i class="fa-solid fa-magnifying-glass"></i><input type="search" x-model="setupDebtF.q" placeholder="ابحث عن اسم" aria-label="ابحث عن اسم"></label>
+            <template x-for="t in [['parties', 'العملاء والموردين'], ['workers', 'العمال']]" :key="t[0]"><div x-show="t[0] === 'parties' || setupDebtF.workers.length">
+              <h4 class="o-sep" x-text="t[1]"></h4>
+              <div class="o-one" style="--cols: minmax(0,1.4fr) minmax(0,1fr) auto"><template x-for="r in setupDebtShow(setupDebtF[t[0]])" :key="r.id"><div class="o-one-r su-debt">
+                <div class="fw"><b x-text="r.name"></b> <small class="o-ib" x-text="r.kind"></small></div>
+                <label class="o-in"><input type="number" inputmode="decimal" step="any" min="0" x-model="r.amt" class="inp" placeholder="0" :aria-label="'حساب ' + r.name"><span class="o-u">ج</span></label>
+                <span class="o-sw sm"><template x-for="o in (t[0] === 'parties' ? [['عليه', 'لينا عنده'], ['له', 'ليه علينا']] : [['له', 'ليه (مستحق)'], ['عليه', 'عليه (سلفة)']])" :key="o[0]"><button type="button" :aria-pressed="r.side === o[0]" :class="r.side === o[0] ? 'on' : ''" @click="r.side = o[0]" x-text="o[1]"></button></template></span>
+              </div></template></div>
+              <p x-show="t[0] === 'parties' && !setupDebtF.parties.length" class="o-hint">مفيش عملاء أو موردين لسه — <button type="button" class="o-lnk" @click="openPartyModal()">ضيف واحد</button>.</p>
+            </div></template>
+            <p class="o-al b su-res"><i class="fa-solid fa-scale-balanced"></i><span x-text="'لينا عند الناس ' + fmt(setupDebtSum.lana) + ' · علينا ' + fmt(setupDebtSum.alena)"></span></p>
+            <div class="su-acts"><button type="button" class="o-btn o-pri su-save" @click="setupSaveDebts()" x-text="setupDebtChanged ? 'سجّل (' + setupDebtChanged + ')' : (s.done ? 'مفيش تغيير' : 'مفيش حسابات قديمة')"></button></div>
+          </div></template>
+
+          <!-- المعدات والعربيات -->
+          <template x-if="s.id === 'assets'"><div>
+            <p class="o-hint">المعدات اللي الشركة كانت مالكاها قبل البرنامج (ونش، ميزان بسكول، عربية، مكبس…). بتتسجل من غير ما فلوس تخرج من الخزنة، وبيتحسب إهلاكها كل شهر.</p>
+            <template x-for="a in assets.filter(x => x.Opening === 'نعم')" :key="a.ID"><div class="su-li"><i class="fa-solid fa-truck-pickup"></i><span><b x-text="a.Name"></b><small x-text="fmt(a.Cost) + ' ج · ' + shortDay(a.Purchase_Date)"></small></span><button type="button" class="o-lnk" @click="openAssetModal(a)">تعديل</button></div></template>
+            <div class="su-acts"><button type="button" class="o-btn o-pri" @click="setupNewAsset()">إضافة حاجة كانت موجودة</button><button type="button" x-show="!s.done" class="o-btn" @click="setupFlag('assets')">مفيش</button></div>
+          </div></template>
+        </div>
+      </div></template>
+    </section></template>
+
+    <!-- رأس مال البداية -->
+    <template x-if="!periodClosed && setupCapital.rows.length"><div>
+      <h4 class="o-sep">الشركة بدأت بـ</h4>
+      <table class="o-rt"><tbody>
+        <template x-for="r in setupCapital.rows" :key="r[0]"><tr><td x-text="r[0]"></td><td class="n" x-text="fmt(r[1])"></td></tr></template>
+        <tr class="tot"><td>الإجمالي</td><td class="n" x-text="fmt(setupCapital.total)"></td></tr>
+      </tbody></table>
+    </div></template>
+
+    <div class="su-end">
+      <template x-if="!setupLeft"><p class="o-al g su-res"><i class="fa-solid fa-circle-check"></i><span>كل الخطوات خلصت — الحسابات بتبدأ من أرصدة صح.</span></p></template>
+      <template x-if="setupLeft"><p class="o-hint"><b>لما تخلص:</b> الخزنة تبان برصيدها الحقيقي، ورأس المال والأرباح يتحسبوا صح، والقايمة دي تختفي من الرئيسية.</p></template>
+      <button type="button" x-show="!setupState.closed" class="o-lnk" @click="setupFlag('closed'); setupW.show = false" x-text="setupLeft ? 'مش محتاج القايمة دي — شيلها من الرئيسية' : 'تمام، شيلها من الرئيسية'"></button>
+    </div>
+  </div></div>
 </div>

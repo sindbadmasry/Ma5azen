@@ -1,19 +1,20 @@
-/* ثيم الواجهة: أزرق هادئ ورمادي فاتح، زوايا صغيرة وظلال خفيفة (لوحة تحكم محاسبية) */
-const brand = { 50: '#eef5fd', 100: '#d9e8fb', 200: '#b5d2f6', 300: '#86b5ef', 400: '#5597e6', 500: '#2f7de1', 600: '#1f6dd2', 700: '#1a59ac', 800: '#17498b', 900: '#143c71', 950: '#0d2648' };
-const navy = { 50: '#f2f5f8', 100: '#e2e8ef', 200: '#c7d1dc', 300: '#9fb0c2', 400: '#71879e', 500: '#526b84', 600: '#3e556c', 700: '#334658', 800: '#2a3a4a', 900: '#1f2d3d', 950: '#141e29' };
+/* ثيم الواجهة: ألوان Odoo (بنفسجي #714B67 ورمادي هادي)، زوايا صغيرة وخطوط خفيفة.
+   amber = اللون الأساسي، و orange و slate = درجات الرمادي */
+const brand = { 50: '#f8f5f7', 100: '#f0e9ee', 200: '#dfd0da', 300: '#c5aebe', 400: '#a07f96', 500: '#875a7b', 600: '#714b67', 700: '#5d3e55', 800: '#4a3144', 900: '#392635', 950: '#241822' };
+const grey = { 50: '#f9fafb', 100: '#f1f2f4', 200: '#e7e9ed', 300: '#d8dadd', 400: '#8a8e98', 500: '#6b7280', 600: '#4b5563', 700: '#374151', 800: '#1f2937', 900: '#111827', 950: '#0b0f17' };
 module.exports = {
   content: ['index.html', 'screens/*.html', 'modals/*.html', 'js/*.js'],
   theme: {
     extend: {
-      colors: { amber: brand, orange: navy },
-      borderRadius: { xl: '6px', '2xl': '6px', '3xl': '8px' },
-      fontWeight: { black: '700' },
+      colors: { amber: brand, orange: grey, slate: grey },
+      borderRadius: { xl: '4px', '2xl': '4px', '3xl': '4px' },
+      fontWeight: { bold: '500', extrabold: '600', black: '600' },
       boxShadow: {
-        sm: '0 1px 2px rgba(16,24,40,.06), 0 0 0 1px #e4e9f0',
-        DEFAULT: '0 1px 3px rgba(16,24,40,.08), 0 0 0 1px #e4e9f0',
-        lg: '0 4px 12px rgba(16,24,40,.08), 0 0 0 1px #e4e9f0',
-        xl: '0 8px 24px rgba(16,24,40,.10)',
-        '2xl': '0 16px 40px rgba(16,24,40,.18)'
+        sm: '0 0 0 1px #d8dadd',
+        DEFAULT: '0 0 0 1px #d8dadd',
+        lg: '0 2px 8px rgba(17,24,39,.08), 0 0 0 1px #d8dadd',
+        xl: '0 8px 24px rgba(17,24,39,.12)',
+        '2xl': '0 12px 32px rgba(17,24,39,.2)'
       }
     }
   }

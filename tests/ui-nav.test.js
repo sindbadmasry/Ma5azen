@@ -59,10 +59,10 @@ eq('accounts remembers last section',await app(x=>x.currentTab),'cash');
 await p.click('.acc-hub >> text=عملاء وموردين');await W(150);
 
 // قائمة ⋯
-eq('party row: 2 main buttons + ⋯',await p.locator('main .rm-btn:visible').count(),2);
-await p.locator('main .rm-btn:visible').first().click();await W(150);
-eq('⋯ menu items',await p.locator('.rm-menu:visible button:visible').allTextContents().then(t=>t.map(s=>s.trim())),['ابعت الكشف واتساب','تعديل البيانات','شطب / خصم','حذف من القائمة']);
-await p.click('h1, .tb-title',{force:true}).catch(()=>{});await app(x=>{x.rowMenu='';});
+const V=require('./helpers/view')(p);
+eq('party cards with ⋮',[await V.count(),await p.locator('.o-card [data-keb]:visible').count()],[2,2]);
+eq('⋮ menu items',await V.items('طلبة'),['كشف حساب','سداد / تحصيل','إرسال الكشف واتساب','جرد التعاملات','تحويل لحساب تاني','شيك','شطب / خصم','تعديل البيانات','حذف']);
+eq('escape closes the menu',await p.locator('.o-rowpop:visible').count(),0);
 
 // الرئيسية
 await app(x=>x.go('home'));await W(200);
@@ -70,7 +70,7 @@ eq('today numbers',await app(x=>{const t=x.homeToday;return [t.buy,t.buyN,t.buyK
 eq('today tons text',await app(x=>x.homeTons(x.homeToday.buyKg)),'20 طن');
 eq('recent: mine, newest first',await app(x=>{const t=x.homeRecent.map(r=>r.t);return [t[0],t.slice().sort()];}),['سلفة · جعفر',['بيع · الصيني','سلفة · جعفر','شراء · طلبة','مصروف · نقل']]);
 eq('zero price tagged',await app(x=>x.homeRecent.find(r=>r.t==='بيع · الصيني').zero),true);
-eq('sync ok',await app(x=>x.syncState),{cls:'ok',text:'كله اتبعت'});
+eq('sync ok',await app(x=>x.syncState),{cls:'ok',text:'محفوظ على الجهاز'});
 eq('4 big actions',await p.locator('.hm-act b').allTextContents(),['شراء','بيع','مصروف','سلفة عامل']);
 eq('period stats moved off home',await p.locator('main .kpi-net:visible').count(),0);
 await app(x=>{x.queue.push({ref:'r1',action:'saveExpense',data:{},label:'مصروف كهربا (300 ج)',at:new Date().toISOString()});});await W(150);
@@ -78,15 +78,20 @@ eq('queued item on top',await app(x=>[x.homeRecent[0].wait,x.homeRecent[0].t,x.s
 eq('queued row shows tag',await p.locator('.hm-row.wait .tag-wait').isVisible(),true);
 await app(x=>{x.queue.splice(0);});
 await p.click('.hm-tgrid button:has-text("شراء")');await W(200);
-eq('today buy -> moves filtered',await app(x=>[x.currentTab,x.txFilter,x.filter.from===x.today()]),['moves','شراء',true]);
+eq('today buy -> purchases of today',[await app(x=>[x.currentTab,x.vw.act,x.filter.from===x.today()]),await V.count()],[['moves','purchases',true],1]);
 
 // مركز التقارير
 await app(x=>x.go('reports'));await W(250);
 eq('reports: period stats here',await p.locator('main .kpi-net:visible').count(),1);
-eq('reports: ready list',await p.locator('.rp-grid button:visible b').allTextContents(),['المراجع الذكي','كشف حساب','مين بيكسّبك','ميزانية المصروفات','الشيكات','الميزان','رأس المال','توزيع الأرباح','الفرز','الخصومات','التسعير الذكي','أسعار اليوم','سجل التعديلات','Excel']);
-await p.click('.rp-grid button:has-text("رأس المال")');await W(300);
-eq('capital report opens',await app(x=>x.capReport),true);
-await app(x=>{x.capReport=false;});
+const all=()=>p.locator('button:visible').filter({hasText:/^\s*كل البيانات\s*$/}).count();
+eq('reports: everything to Excel',await all(),1);
+eq('home tab active on the numbers board',await p.locator('nav.bottombar button.active').textContent().then(s=>s.trim()),'الرئيسية');
+await p.locator('.rp-scr .o-swm > button').click();await p.locator('.rp-scr .o-swm .o-dd button:visible',{hasText:'كروت'}).click();await W(300);
+eq('reports: ready list',await p.locator('.o-view .o-card-t:visible').allTextContents(),['المراجع الذكي','ميزانية المصروفات','سجل التعديلات','تحليل المبيعات','ربحية العملاء','التسعير الذكي','الخصومات','سجل الأسعار','أسعار اليوم','تحليل المشتريات','تقييم الموردين','المخزون بالمخزن','شراء وبيع كل صنف','حركة الأصناف','الفرز ونواتجه','كشف حساب','أعمار الديون','الشيكات','المصروفات بالبنود','الربح حسب المخزن','ميزان المراجعة','قائمة الدخل','التدفقات النقدية','الميزانية','دفتر اليومية','سطور القيود','حركة رأس المال','تقرير الشركاء','توزيع الأرباح','مركز الشركة','سجل الحضور','السلف والرواتب']);
+eq('reports cards: Excel of everything too',await all(),1);
+await p.locator('.o-view .o-card:visible',{has:p.locator('b',{hasText:/^حركة رأس المال$/})}).click();await W(300);
+eq('capital report opens',await app(x=>[x.vw.act,x.nav.length]),['capital',2]);
+await p.goBack();await W(250);eq('back to the reports',await app(x=>[x.vw.act,x.vw.type]),['reports','kanban']);
 eq('home tab active on reports',await p.locator('nav.bottombar button.active').textContent().then(s=>s.trim()),'الرئيسية');
 
 // كارت المراجعة: مقفول، بيتفتح ويتقفل بالضغط، وبيفتكر
@@ -104,6 +109,7 @@ eq('greeting above card',await p.evaluate(()=>{const a=document.querySelector('.
 
 // الموظف: من غير شركاء ولا جرد ولا حافز
 await app(async x=>{x.logout();x.loginForm={username:'ali',password:'ali'};await x.login();});await W(600);
+eq('login lands on the apps screen',await app(x=>x.launcher),true);await p.click('nav.bottombar >> text=الرئيسية');await W(150);
 await p.click('.nb-plus');await W(200);
 eq('worker plus groups',await p.locator('.ps-gh > span').allTextContents(),['فواتير','فلوس','مخزون','عمال']);
 eq('worker: no inventory / bonus',[await p.locator('.ps-it:has-text("جرد")').count(),await p.locator('.ps-it:has-text("حافز")').count()],[0,0]);
@@ -112,7 +118,7 @@ eq('worker home: actions & recent',[await p.locator('.hm-act').count(),await app
 eq('worker empty recent hint',await p.locator('text=لسه ما سجلتش حاجة').isVisible(),true);
 
 // المراقب: مفيش ➕ ولا زراير تسجيل
-await app(async x=>{x.logout();x.loginForm={username:'mona',password:'mona'};await x.login();});await W(600);
+await app(async x=>{x.logout();x.loginForm={username:'mona',password:'mona'};await x.login();});await W(600);await p.click('nav.bottombar >> text=الرئيسية');await W(150);
 eq('viewer: no plus, 4 places',await p.locator('nav.bottombar button:visible').count(),4);
 eq('viewer: no actions on home',[await p.locator('.hm-act:visible').count(),await p.locator('.bk-home:visible').count()],[0,0]);
 eq('viewer: today card',await p.locator('.hm-today').isVisible(),true);
@@ -125,39 +131,43 @@ await p.click('header .btn-add');await W(200);
 eq('desktop sheet open',await p.locator('.plus-sheet').isVisible(),true);
 await p.keyboard.press('Escape');await W(150);
 eq('escape closes',await app(x=>x.plusOpen),false);
+// Alt+S: حفظ النافذة المفتوحة، ومن غيرها مفيش حاجة بتحصل، ومايدوسش على زرار مش «حفظ»
+await app(x=>x.openPartyModal());await W(200);await p.locator('.o-dlg:visible input').first().fill('عميل بالاختصار');await p.keyboard.press('Alt+KeyS');await W(700);
+eq('alt+S saves the open window',await app(x=>[x.openForms.length,x.data.Parties.some(r=>r.Name==='عميل بالاختصار')]),[0,true]);
+await app(x=>x.openPayroll());await W(250);const wn=await app(x=>x.data.WorkerTx.length);await p.keyboard.press('Alt+KeyS');await W(300);
+eq('alt+S never pays salaries',await app(x=>[x.payroll.show,x.data.WorkerTx.length,x.confirmBox.show]),[true,wn,false]);await app(x=>x.closeForms());await W(100);
 await app(x=>x.go('exp'));await W(150);
-eq('desktop hub full names',await p.locator('.acc-hub button.on').textContent().then(s=>s.trim()),'العمال والرواتب');
+eq('desktop: workers app menus instead of the hub',[await p.locator('.acc-hub').isVisible(),await p.locator('nav.o-menus .o-mi > button:visible').allTextContents().then(t=>t.map(s=>s.trim()))],[false,['العمال','الحضور','السلف والرواتب','كشف الرواتب']]);
 
 // المصروفات جوه الحركات
 await p.setViewportSize({width:390,height:844});await W(200);
 await app(x=>{x.setAll();x.go('home');});await W(200);
 await p.click('.hm-tgrid button:has-text("مصروفات")');await W(250);
-eq('today expenses -> moves/exp',await app(x=>[x.currentTab,x.txFilter]),['moves','exp']);
-eq('expense list inside moves',[await p.locator('.mv-exp').isVisible(),await p.locator('.mv-exp button:has-text("تسجيل مصروف")').isVisible()],[true,true]);
-eq('expense count',await app(x=>x.expenseList.length),1);
-await app(x=>{x.txSearch='مش موجود';});await W(100);
-eq('moves search filters expenses',await app(x=>x.expenseList.length),0);
-await app(x=>{x.txSearch='';});
-await p.click('.mv-exp .chip:has-text("نقل")');await W(100);
-eq('category chip',await app(x=>x.expFilter.cat),'نقل');
-await app(x=>{x.expFilter.cat='';});
-eq('workers tab has no expense list',await app(x=>{x.go('exp');return document.querySelector('[x-show="currentTab === \'exp\'"]').innerText.includes('تسجيل مصروف');}),false);
+eq('today expenses -> expenses',await app(x=>[x.currentTab,x.vw.act]),['moves','expenses']);
+eq('expense list with «new»',[await V.count(),await p.locator('.o-new > button').isVisible()],[1,true]);
+await p.fill('#vwq','مش موجود');await W(300);
+eq('search filters expenses',[await V.count(),await p.locator('.o-empty:visible').innerText().then(t=>t.includes('مفيش نتايج'))],[0,true]);
+await p.fill('#vwq','');await W(300);eq('search cleared',await V.count(),1);
+await app(x=>{x.expFilter.cat='نقل';x.txFilter='exp';x.go('moves');});await W(150);
+eq('category facet',[await p.locator('.o-facet:visible').allInnerTexts().then(t=>t.map(s=>s.trim())),await V.count()],[['النهارده','البند: نقل'],1]);
+await p.locator('.o-facet:visible button').last().click();await W(150);eq('facet removed',[await p.locator('.o-facet:visible').allInnerTexts().then(t=>t.map(s=>s.trim())),await V.count()],[['النهارده'],1]);
+await app(x=>x.go('exp'));await W(150);
+eq('workers screen has workers only',[await app(x=>x.vw.act),await V.texts().then(t=>t.length===1&&t[0].includes('جعفر'))],['workers',true]);
 
 // المخازن: أدوات في ⋯ وقايمة لكل صنف
 await app(x=>x.go('stock'));await W(200);
-eq('stock: secondary tools hidden on phone',[await p.locator('.toolbar .tbtn.dk:visible').count(),await p.locator('.toolbar .mob').isVisible()],[0,true]);
-await p.click('.toolbar .mob > button');await W(100);
-eq('stock tools menu',await p.locator('.rm-menu:visible button:visible').allTextContents().then(t=>t.map(s=>s.trim())),['التسعير الذكي','لوحة أسعار اليوم','طباعة كشف الجرد','كشف الجرد PDF','Excel']);
-await app(x=>{x.rowMenu='';});await W(50);
-await p.locator('main .rm-btn:visible').first().click();await W(100);
-eq('item menu',await p.locator('.rm-menu:visible button:visible').allTextContents().then(t=>t.map(s=>s.trim())),['نقل لمخزن تاني','هالك','فرز الصنف','إضافة مخزون (من غير توريد)','جرد الصنف','سجل الأسعار','تعديل الصنف','حذف']);
-await p.click('.rm-menu:visible button:has-text("جرد الصنف")');await W(250);
+eq('stock: main buttons',await p.locator('.o-bar button:visible').allTextContents().then(t=>t.map(s=>s.trim())),['نقل','أسعار اليوم']);
+await p.click('.o-gear > button');await W(150);
+eq('stock tools menu',await p.locator('.o-gear .o-dd button:visible').allTextContents().then(t=>t.map(s=>s.trim())),['هالك','جرد','كشف جرد للطباعة','كشف جرد PDF','المخزون Excel (بالمخازن والعبوات)','التسعير الذكي','Excel','طباعة القايمة','PDF']);
+await p.click('.o-gear > button');await W(100);
+eq('item menu',await V.items('خردة'),['شراء','بيع','نقل لمخزن تاني','هالك','فرز الصنف','إضافة مخزون (من غير توريد)','جرد الصنف','سجل الأسعار','تعديل الصنف','حذف']);
+await V.act('خردة','جرد الصنف');await W(250);
 eq('inventory opens for item',await app(x=>[x.moveModal.show,x.moveForm.Type,x.materialById(x.moveForm.Material_ID).Name]),[true,'جرد','خردة']);
 await app(x=>{x.moveModal.show=false;});
 
 // الإعدادات: مجموعات
 await app(x=>x.go('settings'));await W(200);
-eq('settings groups',await p.locator('.st-gh:visible').allTextContents(),['الشركة','الجهاز ده','الضرايب','الأمان','البيانات والنسخ']);
+eq('settings groups',await p.locator('.st-gh:visible').allTextContents(),['الشركة','حسابي والجهاز ده','الضرايب','الأمان','البيانات والنسخ']);
 eq('users folded',await p.locator('main button:has-text("إضافة مستخدم"):visible').count(),0);
 await p.click('.st-row:has-text("المستخدمين والصلاحيات")');await W(150);
 eq('users unfold',await p.locator('main button:has-text("إضافة مستخدم"):visible').count(),1);

@@ -1,7 +1,9 @@
 window.KhordaParts.push(() => ({
     async changePassword() {
-      if (!this.pwForm.oldPassword || !this.pwForm.newPassword) return this.notify('أدخل كلمتي المرور', 'error');
-      if (await this.run('changePassword', this.pwForm, 'تم تغيير كلمة المرور')) this.pwForm = { oldPassword: '', newPassword: '' };
+      const f = { oldPassword: this.pwForm.oldPassword, newPassword: this.pwForm.newPassword };
+      if (!f.oldPassword || !f.newPassword) return this.notify('أدخل كلمتي المرور', 'error');
+      if (!(await this.run('changePassword', f, 'تم تغيير كلمة المرور'))) return;
+      this.pwForm = { show: false, oldPassword: '', newPassword: '' };
     },
 
     /* ---------- النسخ الاحتياطي ---------- */
@@ -67,13 +69,14 @@ window.KhordaParts.push(() => ({
         const wb = XLSX.utils.book_new();
         wb.Workbook = { Views: [{ RTL: true }] };
         sheets.forEach(sh => {
-          const top = [[this.shopName + (title ? ' — ' + title : '')], ['تاريخ التصدير', this.fmtDate(new Date())], []];
-          const ws = XLSX.utils.aoa_to_sheet(top.concat([sh.head], sh.rows));
-          ws['!cols'] = sh.head.map((h, j) => ({ wch: Math.min(45, Math.max(String(h).length + 2, ...sh.rows.slice(0, 200).map(r => String(r[j] === undefined ? '' : r[j]).length + 2))) }));
+          const top = [[this.shopName + (title ? ' — ' + title : '')], ['تاريخ التصدير', this.fmtDate(new Date())]].concat(sh.info || [], [[]]), body = (sh.head ? [sh.head] : []).concat(sh.rows), look = body.slice(0, 200);
+          const ws = XLSX.utils.aoa_to_sheet(top.concat(body)), len = v => String(v === undefined || v === null ? '' : v.v !== undefined ? this.fmt(v.v) : v).length + 2;
+          // السطر اللي فيه خلية واحدة (عنوان أو ملاحظة) مايوسّعش العمود
+          ws['!cols'] = Array.from({ length: Math.max(1, ...look.map(r => r.length)) }, (_, j) => ({ wch: Math.min(45, Math.max(6, ...look.filter(r => r.length > 1 || sh.head).map(r => len(r[j])))) }));
           XLSX.utils.book_append_sheet(wb, ws, String(sh.name).replace(/[\\/?*\[\]:]/g, ' ').slice(0, 31));
         });
         const blob = new Blob([XLSX.write(wb, { bookType: 'xlsx', type: 'array' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-        const name = 'ma5azen-' + file + '_' + this.today() + '.xlsx';
+        const name = /[^\x20-\x7e]/.test(file) ? file + ' ' + this.today() + '.xlsx' : 'ma5azen-' + file + '_' + this.today() + '.xlsx';
         this.download(blob, name);
         return name;
       } catch (e) { this.notify(e.message || 'تعذر التصدير', 'error'); }
@@ -108,7 +111,7 @@ window.KhordaParts.push(() => ({
         if (exs.length || f === 'sort') {
           const lines = [];
           exs.forEach(b => b.lines.forEach(l => lines.push([this.xd(b.Date), this.whName(b.Warehouse_ID), b.Source_Name, l.Material_Name, this.xq(l.Qty, this.unitOf(l.Material_ID)), this.unitT(this.unitOf(l.Material_ID))]
-            .concat(money ? [this.xn(l.Price), this.xn(l.Value), this.xn(l.Gain)] : [], [b.Settle_ID ? 'اتصفى' : 'مفتوح', b.Notes || '', b.User || '']))));
+            .concat(money ? [this.xp(l.Price, this.unitOf(l.Material_ID)), this.xn(l.Value), this.xn(l.Gain)] : [], [b.Settle_ID ? 'اتصفى' : 'مفتوح', b.Notes || '', b.User || '']))));
           sheets.push({ name: 'الاستخلاص', head: ['التاريخ', 'المخزن', 'الخلطة', 'الصنف', 'الكمية', 'الوحدة'].concat(money ? ['السعر', 'القيمة', 'مكسب مبكر'] : [], ['الحالة', 'ملاحظات', 'المستخدم']), rows: lines });
         }
         const sts = money ? (this.data.Settlements || []).filter(s => this.inRange(s.Date) && this.inWh(s.Warehouse_ID)).sort(this.byDateDesc) : [];
@@ -117,58 +120,18 @@ window.KhordaParts.push(() => ({
         if (srt.length) sheets.push({ name: 'فرز قديم', head: ['التاريخ', 'المخزن', 'الخام', 'الكمية', 'النواتج', 'الهالك'].concat(money ? ['ربح / خسارة'] : []),
           rows: srt.map(b => [this.xd(b.Date), this.whName(b.Warehouse_ID), b.raw.Material_Name, this.xq(b.raw.Qty, this.unitOf(b.raw.Material_ID)), b.outputs.map(o => o.Material_Name + ' ' + this.qtyT(o.Qty, this.unitOf(o.Material_ID))).join('، '), this.xq(b.wasteQty, this.unitOf(b.raw.Material_ID))].concat(money ? [this.xn(b.gain)] : [])) });
       }
-      if (f === 'exp') sheets.push({ name: 'المصروفات', head: ['التاريخ', 'البند', 'البيان', 'المبلغ', 'الخزنة / الدافع', 'المخزن', 'ملاحظات', 'المستخدم'],
+      if (f === 'exp' || this.expenseList.length) sheets.push({ name: 'المصروفات', head: ['التاريخ', 'البند', 'البيان', 'المبلغ', 'الخزنة / الدافع', 'المخزن', 'ملاحظات', 'المستخدم'],
         rows: this.expenseList.map(e => [this.xd(e.Date), e.Category || 'غير مصنف', e.Description || '', this.xn(e.Amount), this.sourceLabel(e), e.Warehouse_ID ? this.whName(e.Warehouse_ID) : '', e.Notes || '', e.User || '']) });
       if (!sheets.length) return this.notify('لا توجد بيانات للتصدير', 'error');
       return this.exportExcel('moves', sheets, 'الحركات' + (this.filter.from ? ' من ' + this.fmtDate(this.filter.from) : '') + (this.filter.to ? ' إلى ' + this.fmtDate(this.filter.to) : ''));
-    },
-    /** ملخص الحركات المعروضة (نفس الفلتر والبحث) كرسالة واتساب */
-    waMoves() {
-      const f = this.txFilter, money = this.seeAll, L = [], d = v => this.fmtDate(v);
-      const range = (this.filter.from ? 'من ' + d(this.filter.from) + ' ' : '') + (this.filter.to ? 'إلى ' + d(this.filter.to) : '');
-      L.push('*' + this.shopName + ' — الحركات*');
-      if (range.trim()) L.push(range.trim());
-      if (this.filter.wh) L.push('المخزن: ' + this.whName(this.filter.wh));
-      const items = [], tot = {};
-      const add = (k, v) => { tot[k] = (tot[k] || 0) + v; };
-      if (f === 'all' || f === 'شراء' || f === 'بيع') this.filteredInvoices.forEach(i => {
-        items.push({ d: i.Date, t: (i.Type === 'شراء' ? '🟢 شراء' : '🟠 بيع') + ' — ' + i.Party + ': ' + this.invSummary(i) + ' = ' + this.fmt(i.Total) + ' ج' + (i.Total - i.Paid ? ' (باقي ' + this.fmt(i.Total - i.Paid) + ')' : '') });
-        add(i.Type, i.Total);
-      });
-      if (f === 'all' || f === 'sort') this.filteredExtracts.forEach(b => {
-        items.push({ d: b.Date, t: '🔵 استخلاص من ' + b.Source_Name + ': ' + b.lines.map(l => l.Material_Name + ' ' + this.qtyT(l.Qty, this.unitOf(l.Material_ID))).join('، ') + (money ? ' = ' + this.fmt(b.value) + ' ج' : '') });
-        if (money) add('استخلاص', b.value);
-      });
-      if (f === 'all' || f === 'stock') this.filteredMoves.forEach(m => {
-        items.push({ d: m.Date, t: '⚪ ' + m.Type + ' ' + m.Material_Name + ' ' + this.qtyT(m.Qty_Sent || m.Waste_Qty, this.unitOf(m.Material_ID)) + (m.Type === 'نقل' ? ' من ' + this.whName(m.From_Warehouse) + ' إلى ' + this.whName(m.To_Warehouse) : '') });
-      });
-      if (f === 'pay') this.filteredPayments.forEach(p => {
-        items.push({ d: p.Date, t: (p.Type === 'قبض' ? '⬇️ قبض من ' : '⬆️ صرف إلى ') + p.Party + ': ' + this.fmt(p.Amount) + ' ج' });
-        add(p.Type, this.num(p.Amount));
-      });
-      if (f === 'exp') this.expenseList.forEach(e => {
-        items.push({ d: e.Date, t: '🔴 مصروف ' + (e.Category || '') + (e.Description && e.Description !== e.Category ? ' — ' + e.Description : '') + ': ' + this.fmt(e.Amount) + ' ج' });
-        add('مصروفات', this.num(e.Amount));
-      });
-      if (!items.length) return this.notify('لا توجد حركات لإرسالها', 'error');
-      items.sort((a, b) => new Date(b.d) - new Date(a.d));
-      const MAX = 60;
-      L.push('');
-      let day = '';
-      items.slice(0, MAX).forEach(it => { const k = d(it.d); if (k !== day) { day = k; L.push('📅 ' + k); } L.push(it.t); });
-      if (items.length > MAX) L.push('… و ' + (items.length - MAX) + ' حركة أخرى');
-      const sums = Object.keys(tot).map(k => k + ': ' + this.fmt(tot[k]) + ' ج');
-      if (sums.length) { L.push(''); L.push('*الإجمالي* (' + items.length + ' حركة)'); sums.forEach(x => L.push(x)); }
-      this.waOpen('', L.join('\n'));
     },
     settleHead() { return ['التاريخ', 'الخلطة', 'المخزن', 'اتفرز', 'الوحدة', 'مستخلص', 'نسبة الاستخراج %', 'هالك', 'نسبة الهالك %', 'التكلفة', 'قيمة المستخلص', 'مكسب مبكر', 'مكسب / خسارة التصفية', 'ملاحظات', 'المستخدم']; },
     settleRow(s) {
       const q = this.num(s.Qty), o = this.num(s.Out_Qty), pct = this.stPct(s);
       return [this.xd(s.Date), s.Source_Name, this.whName(s.Warehouse_ID), this.xn(q), this.unitOf(s.Source_ID), this.xn(o), pct, this.xn(q - o), q ? this.round(100 - pct) : 0, this.xn(s.Cost), this.xn(s.Out_Value), this.xn(s.Early_Gain), this.xn(s.Gain), s.Notes || '', s.User || ''];
     },
-    exportSortReport() {
-      const id = this.srep.id, r = this.sortReport;
-      if (!id) return this.notify('اختر الخلطة', 'error');
+    exportSortReport(id) {
+      const r = this.sortReportOf(id);
       const sheets = [
         { name: 'الملخص', head: ['البند', 'القيمة'], rows: [
           ['مشتريات (' + r.unit + ')', this.xn(r.buyQty)], ['قيمة المشتريات', this.xn(r.buyValue)], ['بيع خلطة (' + r.unit + ')', this.xn(r.sellQty)], ['قيمة بيع الخلطة', this.xn(r.sellValue)],
@@ -184,11 +147,6 @@ window.KhordaParts.push(() => ({
       const head = ['الصنف', 'التصنيف', 'الرصيد', 'الوحدة', 'حد الطلب', 'سعر الشراء', 'سعر البيع'].concat(this.seeAll ? ['متوسط التكلفة', 'القيمة'] : []);
       const rows = this.sorted('mat', this.filteredMaterials, this.matCols).map(m => [m.Name, m.Category || '', this.xq(this.matQty(m), m.Unit), this.unitT(m.Unit), this.xq(m.Min_Stock, m.Unit), this.xp(m.Buy_Price, m.Unit), this.xp(m.Sell_Price, m.Unit)].concat(this.seeAll ? [this.xp(m.Avg_Cost, m.Unit), this.xn(this.matQty(m) * this.num(m.Avg_Cost))] : []));
       return this.exportExcel('stock', [{ name: 'المخزون', head, rows }], 'المخزون' + (this.stockWh ? ' - ' + this.whName(this.stockWh) : ''));
-    },
-    exportParties() {
-      const head = ['الاسم', 'النوع', 'الهاتف'].concat(this.limited ? [] : ['عليه (مستحق لنا)', 'له (مستحق عليه)', 'الحالة']);
-      const rows = this.sorted('pt', this.filteredParties, this.partyCols).map(p => [p.Name, p.Kind || '', p.Phone || ''].concat(this.limited ? [] : [p.balance > 0.001 ? this.xn(p.balance) : 0, p.balance < -0.001 ? this.xn(-p.balance) : 0, p.balance > 0.001 ? 'عليه' : (p.balance < -0.001 ? 'له' : 'خالص')]));
-      return this.exportExcel('accounts', [{ name: 'أرصدة الحسابات', head, rows }], 'أرصدة العملاء والموردين');
     },
     exportLedger() {
       const c = this.ledgerCols;

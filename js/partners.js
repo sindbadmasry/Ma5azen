@@ -171,15 +171,15 @@ window.KhordaParts.push(() => ({
       });
     },
     printDistReport() {
-      const e = s => this.escape(s), t = this.distTotals;
-      const parts = t.parts.map(p => `<tr><td>${e(p.name)}</td><td>${this.fmt(p.share)}%</td><td>${this.fmt(p.profits)}</td><td>${this.fmt(p.withdrawals)}</td><td>${this.fmt(p.goods)}</td><td><b>${e(this.partnerText(p.balance))}</b></td></tr>`).join('');
-      const batches = t.batches.map(b => `<tr><td>${e(b.from)} إلى ${e(b.to)}</td><td>${this.fmt(b.profit)}</td>${t.parts.map(p => { const r = b.rows.find(x => String(x.pid) === String(p.id)); return `<td>${r ? this.fmt(r.amount) : '—'}</td>`; }).join('')}<td>${e(b.notes)}${b.changed ? ' (الربح اتغير بعد التوزيع: ' + this.fmt(b.now) + ')' : ''}</td></tr>`).join('');
-      const und = t.und ? `<h3>أرباح لم توزع بعد (من ${e(this.undistributedFrom)} إلى ${e(this.today())})</h3><table>${this.distBreakdown(t.und).map(([l, v]) => `<tr><td>${l}</td><td>${v < 0 ? '- ' + this.fmt(-v) : this.fmt(v)}</td></tr>`).join('')}<tr><th>صافي الربح</th><th>${this.fmt(t.undProfit)}</th></tr>${t.parts.filter(p => p.share > 0).map(p => `<tr><td>نصيب ${e(p.name)} (${this.fmt(p.share)}%)</td><td>${this.fmt(this.round(t.undProfit * p.share / 100))}</td></tr>`).join('')}</table>` : '';
-      const body = `${this.printHeader()}<h3>تقرير توزيع الأرباح حتى ${e(this.today())}</h3>
-        <p class="muted">إجمالي الموزع: ${this.fmt(t.total)} — عدد التوزيعات: ${t.count}${this.lastDistributed ? ' — آخر توزيع حتى ' + e(this.lastDistributed) : ''}</p>
-        <table><tr><th>الشريك</th><th>النسبة</th><th>إجمالي أرباحه</th><th>سحب نقدي</th><th>بضاعة</th><th>رصيده</th></tr>${parts}</table>
-        <h3>التوزيعات</h3><table><tr><th>الفترة</th><th>صافي الربح</th>${t.parts.map(p => `<th>${e(p.name)}</th>`).join('')}<th>ملاحظات</th></tr>${batches || '<tr><td colspan="9">لا توجد توزيعات</td></tr>'}</table>${und}`;
-      this.printHtml('تقرير توزيع الأرباح', body);
+      const t = this.distTotals;
+      this.printHtml('تقرير توزيع الأرباح', this.docHtml({
+        title: 'تقرير توزيع الأرباح', info: [['حتى', this.today()], ['إجمالي الموزع', t.total], ['عدد التوزيعات', t.count], ['آخر توزيع حتى', this.lastDistributed]],
+        tables: [{ head: ['الشريك', 'النسبة', 'إجمالي أرباحه', 'سحب نقدي', 'بضاعة', 'رصيده'], cls: ['r', 'n', 'n', 'n', 'n', 'n'], rows: t.parts.map(p => [p.name, this.fmt(p.share) + '%', p.profits, p.withdrawals, p.goods, this.partnerText(p.balance)]) },
+          { t: 'التوزيعات', none: 'لا توجد توزيعات', head: ['الفترة', 'صافي الربح'].concat(t.parts.map(p => p.name), 'ملاحظات'), cls: ['r', 'n'].concat(t.parts.map(() => 'n'), 'r'),
+            rows: t.batches.map(b => [b.from + ' إلى ' + b.to, b.profit].concat(t.parts.map(p => { const r = b.rows.find(x => String(x.pid) === String(p.id)); return r ? r.amount : '—'; }), (b.notes || '') + (b.changed ? ' (الربح اتغير بعد التوزيع: ' + this.fmt(b.now) + ')' : ''))) },
+          t.und && { t: 'أرباح لم توزع بعد', note: 'من ' + this.undistributedFrom + ' إلى ' + this.today(), head: ['البند', 'القيمة'], cls: ['r', 'n'],
+            rows: this.distBreakdown(t.und).concat([{ k: 't', c: ['صافي الربح', t.undProfit] }], t.parts.filter(p => p.share > 0).map(p => ['نصيب ' + p.name + ' (' + this.fmt(p.share) + '%)', this.round(t.undProfit * p.share / 100)])) }]
+      }));
     },
     exportDistReport() {
       const t = this.distTotals;
@@ -217,21 +217,22 @@ window.KhordaParts.push(() => ({
     },
     /* نصيب الشريك من صافي قيمة المشروع = رصيده الجاري + نسبته من (رأس المال والأرباح غير الموزعة) */
     partnerWorth(p) { return this.partnerBalance(p.ID) + this.companyPosition.capital * this.num(p.Share) / 100; },
+    posLines(pos) {
+      return [['النقدية', pos.cash], ['البضاعة (بالتكلفة)', pos.stock], ['مستحقات على العملاء', pos.receivable], ['سلف وعهد وسلف عمال', pos.advances + pos.workerLoans], { k: 's', c: ['إجمالي الأصول', pos.assets] },
+        ['للموردين', pos.payable], ['القروض', pos.loans], ['مستحقات العمال', pos.workersDue], { k: 's', c: ['إجمالي الالتزامات', pos.liabilities] }, { k: 't', c: ['صافي قيمة المشروع', pos.net] }];
+    },
+    printPosition() {
+      const pos = this.companyPosition;
+      this.printHtml('مركز الشركة', this.docHtml({ title: 'مركز الشركة', info: [['حتى', this.today()]], tables: [{ head: ['البند', 'القيمة'], cls: ['r', 'n'], rows: this.posLines(pos) }] }));
+    },
     printPartnersReport() {
-      const e = s => this.escape(s), pos = this.companyPosition;
-      const rows = this.partners.map(p => { const s = this.partnerSummary(p.ID); return `<tr><td>${e(p.Name)}${p.Kind === 'شريك' ? ' (' + this.fmt(p.Share) + '%)' : ' (مُقرض)'}</td><td>${this.fmt(s.opening)}</td><td>${this.fmt(s.deposits)}</td><td>${this.fmt(s.paidFor)}</td><td>${this.fmt(s.profits)}</td><td>${this.fmt(s.withdrawals)}</td><td>${this.fmt(s.collected)}</td><td>${this.fmt(s.goods)}</td><td><b>${e(this.partnerText(s.balance))}</b></td></tr>`; }).join('');
-      const worth = this.partnersOnly.map(p => `<tr><td>${e(p.Name)}</td><td>${this.fmt(p.Share)}%</td><td>${this.fmt(this.partnerBalance(p.ID))}</td><td><b>${this.fmt(this.partnerWorth(p))}</b></td></tr>`).join('');
-      const body = `${this.printHeader()}<h3>تقرير الشركاء والقروض حتى ${e(this.today())}</h3>
-        <table><tr><th>الاسم</th><th>رصيد سابق</th><th>إيداعات</th><th>دفع عن الشركة</th><th>أرباح</th><th>سحب نقدي</th><th>تحصيل لحسابه</th><th>بضاعة</th><th>الرصيد</th></tr>${rows}</table>
-        <h3>مركز الشركة</h3><table>
-        <tr><td>النقدية</td><td>${this.fmt(pos.cash)}</td></tr><tr><td>البضاعة (بالتكلفة)</td><td>${this.fmt(pos.stock)}</td></tr>
-        <tr><td>مستحقات على العملاء</td><td>${this.fmt(pos.receivable)}</td></tr><tr><td>سلف وعهد وسلف عمال</td><td>${this.fmt(pos.advances + pos.workerLoans)}</td></tr>
-        <tr><th>إجمالي الأصول</th><th>${this.fmt(pos.assets)}</th></tr>
-        <tr><td>للموردين</td><td>${this.fmt(pos.payable)}</td></tr><tr><td>القروض</td><td>${this.fmt(pos.loans)}</td></tr><tr><td>مستحقات العمال</td><td>${this.fmt(pos.workersDue)}</td></tr>
-        <tr><th>إجمالي الالتزامات</th><th>${this.fmt(pos.liabilities)}</th></tr>
-        <tr><th>صافي قيمة المشروع</th><th>${this.fmt(pos.net)}</th></tr>
-        <tr><td>أرباح لم توزع بعد (من ${e(this.undistributedFrom)})</td><td>${this.fmt(this.undistributed)}</td></tr></table>
-        <h3>نصيب كل شريك</h3><table><tr><th>الشريك</th><th>النسبة</th><th>رصيده الجاري</th><th>نصيبه من صافي قيمة المشروع</th></tr>${worth}</table>`;
-      this.printHtml('تقرير الشركاء', body);
+      const pos = this.companyPosition;
+      this.printHtml('تقرير الشركاء', this.docHtml({
+        title: 'تقرير الشركاء والقروض', info: [['حتى', this.today()]],
+        tables: [{ head: ['الاسم', 'رصيد سابق', 'إيداعات', 'دفع عن الشركة', 'أرباح', 'سحب نقدي', 'تحصيل لحسابه', 'بضاعة', 'الرصيد'], cls: ['r', 'n', 'n', 'n', 'n', 'n', 'n', 'n', 'n'],
+          rows: this.partners.map(p => { const s = this.partnerSummary(p.ID); return [p.Name + (p.Kind === 'شريك' ? ' (' + this.fmt(p.Share) + '%)' : ' (مُقرض)'), s.opening, s.deposits, s.paidFor, s.profits, s.withdrawals, s.collected, s.goods, this.partnerText(s.balance)]; }) },
+        { t: 'مركز الشركة', head: ['البند', 'القيمة'], cls: ['r', 'n'], rows: this.posLines(pos).concat([['أرباح لم توزع بعد (من ' + this.undistributedFrom + ')', this.undistributed]]) },
+        { t: 'نصيب كل شريك', head: ['الشريك', 'النسبة', 'رصيده الجاري', 'نصيبه من صافي قيمة المشروع'], cls: ['r', 'n', 'n', 'n'], rows: this.partnersOnly.map(p => [p.Name, this.fmt(p.Share) + '%', this.partnerBalance(p.ID), this.round(this.partnerWorth(p))]) }]
+      }));
     },
 }));

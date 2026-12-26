@@ -20,7 +20,7 @@ const ids=await app(async x=>{const A=(a,d)=>x.callApi(a,d);
  await A('saveInvoice',{Type:'شراء',Warehouse_ID:'WH-MAIN',Party:'ابو زياد',Date:d5,lines:[{Material_ID:ra,Qty:5000,Unit_Price:9}]});
  await A('saveInvoice',{Type:'بيع',Warehouse_ID:'WH-MAIN',Party:'الصيني',Date:d5,lines:[{Material_ID:fe,Qty:5000,Unit_Price:21}]});
  await A('saveExpense',{Category:'بنزين',Description:'',Amount:200,Date:d1});
- await x.fetchData();x.currentTab='home';
+ await x.fetchData();x.go('home');
  return {fe,ra,cu,d5,d1,today:x.today(),cb:x.whCashbox('WH-MAIN')};});
 await wait(500);
 
@@ -145,7 +145,7 @@ await app(x=>{x.book.show=false;x.book.rows={'شراء':[],'بيع':[],'مصرو
 await app(x=>x.openBook());await wait(300);
 eq('unsaved rows restored',await app(x=>[x.book.type,x.book.date,x.bookList.filter(r=>x.bookTyped(r)).map(r=>[r.party,r.mat,r.qty,r.price])]),['بيع',ids.d1,[['الصيني','خردة','100000','21'],['','','5000','15']]]);
 // قفل وفيه سطور
-await p.click('.book-sheet .inv-x');await wait(200);
+await p.click('.book-sheet .o-back');await wait(200);
 eq('close asks',(await p.locator('[x-show="confirmBox.show"] p').first().innerText()).trim(),'فيه 2 سطور لسه ما اتحفظتش — هتفضل موجودة لما تفتح الدفتر تاني على الجهاز ده. تقفل؟');
 await p.click('[x-show="confirmBox.show"] button:has-text("اقفل")');await wait(200);
 eq('closed',await app(x=>x.book.show),false);

@@ -1,62 +1,11 @@
 window.KhordaParts.push(() => ({
     /* ---------- الرسوم البيانية (SVG) ---------- */
-    chartBox: { W: 640, H: 240, L: 58, R: 86, T: 14, B: 30 },
-    lineChart(key, ds) {
-      const { W, H, L, R, T, B } = this.chartBox;
-      const n = ds.labels.length;
-      if (!n) return '<p class="text-center text-slate-400 text-xs font-bold py-10">لا توجد بيانات في هذه الفترة</p>';
-      const all = ds.series.flatMap(s => s.values);
-      let max = Math.max(0, ...all), min = Math.min(0, ...all);
-      if (max === min) max = min + 1;
-      const step = niceStep((max - min) / 4);
-      max = Math.ceil(max / step) * step; min = Math.floor(min / step) * step;
-      const x = i => L + (n === 1 ? (W - L - R) / 2 : i * (W - L - R) / (n - 1));
-      const y = v => T + (max - v) * (H - T - B) / (max - min);
-      const e = v => this.escape(v);
-      let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${e(ds.series.map(s => s.name).join(' و '))}" style="font-family:Cairo,sans-serif;display:block">`;
-      for (let v = min; v <= max + step / 2; v += step) {
-        svg += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)" stroke-width="1"/>`;
-        svg += `<text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--axis)">${e(this.fmt(v))}</text>`;
-      }
-      [...new Set([0, Math.floor((n - 1) / 2), n - 1])].forEach(i => { svg += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle" font-size="11" fill="var(--axis)">${e(ds.labels[i])}</text>`; });
-      const ends = [];
-      ds.series.forEach(s => {
-        const pts = s.values.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
-        svg += n > 1 ? `<polyline points="${pts}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` : `<circle cx="${x(0)}" cy="${y(s.values[0])}" r="4" fill="${s.color}"/>`;
-        ends.push({ y: y(s.values[n - 1]), name: s.name, color: s.color });
-      });
-      ends.sort((a, b) => a.y - b.y);
-      for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 14) ends[i].y = ends[i - 1].y + 14;
-      ends.forEach(d => { svg += `<circle cx="${x(n - 1) + 8}" cy="${d.y - 4}" r="3" fill="${d.color}"/><text x="${x(n - 1) + 14}" y="${d.y}" font-size="11" font-weight="700" fill="var(--ink)">${e(d.name)}</text>`; });
-      const h = this.hover[key];
-      if (h !== null && h !== undefined && h < n) {
-        svg += `<line x1="${x(h)}" x2="${x(h)}" y1="${T}" y2="${H - B}" stroke="var(--axis)" stroke-width="1" stroke-dasharray="3 3"/>`;
-        ds.series.forEach(s => { svg += `<circle cx="${x(h)}" cy="${y(s.values[h])}" r="5" fill="${s.color}" stroke="#fff" stroke-width="2"/>`; });
-      }
-      return svg + '</svg>';
-    },
-    chartMove(ev, key, n) {
-      if (!n) return;
-      const { W, L, R } = this.chartBox;
-      const rect = ev.currentTarget.getBoundingClientRect();
-      const fx = (ev.clientX - rect.left) / rect.width * W;
-      const i = n <= 1 ? 0 : Math.round((fx - L) / ((W - L - R) / (n - 1)));
-      this.hover[key] = Math.max(0, Math.min(n - 1, i));
-    },
-    tipStyle(key, n) {
-      const { W, L, R } = this.chartBox;
-      const i = this.hover[key] || 0;
-      const px = n <= 1 ? (L + (W - L - R) / 2) : L + i * (W - L - R) / (n - 1);
-      const pct = Math.min(80, Math.max(15, px / W * 100));
-      return `left:${pct}%;transform:translateX(-50%)`;
-    },
-
     /* ---------- التقارير ---------- */
     get dailySeries() {
       const inv = this.invoices.filter(i => this.inRange(i.Date) && this.inWh(this.txWh(i)));
       const keys = inv.map(i => this.dateKey(i.Date)).filter(Boolean).sort();
       const from = this.filter.from || keys[0], to = this.filter.to || keys[keys.length - 1];
-      const empty = { labels: [], monthly: false, series: [{ name: 'المبيعات', color: 'var(--s1)', values: [] }, { name: 'المشتريات', color: 'var(--s2)', values: [] }] };
+      const empty = { labels: [], monthly: false, series: [{ name: 'المبيعات', values: [] }, { name: 'المشتريات', values: [] }] };
       if (!from || !to || from > to) return empty;
       const d0 = new Date(from + 'T12:00:00'), d1 = new Date(to + 'T12:00:00');
       const monthly = (d1 - d0) / 864e5 > 62;
@@ -70,7 +19,7 @@ window.KhordaParts.push(() => ({
       }
       const sales = labels.map(() => 0), buys = labels.map(() => 0);
       inv.forEach(i => { const k = monthly ? this.dateKey(i.Date).slice(0, 7) : this.dateKey(i.Date); const j = idx[k]; if (j === undefined) return; if (i.Type === 'بيع') sales[j] += i.Total; else buys[j] += i.Total; });
-      return { labels, monthly, series: [{ name: 'المبيعات', color: 'var(--s1)', values: sales.map(v => this.round(v)) }, { name: 'المشتريات', color: 'var(--s2)', values: buys.map(v => this.round(v)) }] };
+      return { labels, monthly, series: [{ name: 'المبيعات', values: sales.map(v => this.round(v)) }, { name: 'المشتريات', values: buys.map(v => this.round(v)) }] };
     },
     get profitByMaterial() {
       const map = {};
@@ -90,10 +39,11 @@ window.KhordaParts.push(() => ({
       (this.data.Expenses || []).filter(e => this.inRange(e.Date)).forEach(e => { row(e.Warehouse_ID || '').expenses += this.plExp(e); });
       (this.data.WorkerTx || []).filter(t => this.inRange(t.Date)).forEach(t => { row(t.Warehouse_ID || '').salaries += this.salaryCost(t); });
       (this.data.StockMoves || []).filter(m => this.inRange(m.Date)).forEach(m => { row(m.Type === 'نقل' ? m.To_Warehouse : m.From_Warehouse).waste += this.num(m.Cost_Value); });
-      return Object.entries(rows).filter(([id, r]) => id || r.expenses || r.salaries).map(([, r]) => ({ ...r, net: this.round(r.gross - r.expenses - r.salaries - r.waste) }));
+      return Object.entries(rows).filter(([id, r]) => id || r.expenses || r.salaries).map(([id, r]) => ({ id, ...r, net: this.round(r.gross - r.expenses - r.salaries - r.waste) }));
     },
     /* أعمار الديون: المدفوعات تُخصم من أقدم الفواتير أولاً */
-    get aging() {
+    get aging() { return memo('aging:' + this.today(), this.data, () => this.agingCalc()); },
+    agingCalc() {
       const now = new Date();
       return this.allParties.filter(p => p.balance > 0.001).map(p => {
         const debits = [];
@@ -109,36 +59,66 @@ window.KhordaParts.push(() => ({
         return { name: p.Name, b: b.map(v => this.round(v)), total: this.round(b.reduce((s, v) => s + v, 0)) };
       }).filter(r => r.total > 0.001).sort((a, b) => b.b[3] - a.b[3] || b.total - a.total);
     },
-    printAging() {
-      const e = s => this.escape(s);
-      const rows = this.aging.map(r => `<tr><td>${e(r.name)}</td>${r.b.map(v => `<td>${v ? this.fmt(v) : '—'}</td>`).join('')}<td><b>${this.fmt(r.total)}</b></td></tr>`).join('');
-      this.printHtml('أعمار الديون', `${this.printHeader()}<h3>أعمار الديون المستحقة لنا</h3><p class="muted">حتى ${this.today()}</p><table><tr><th>العميل</th><th>حتى 30 يوم</th><th>31-60</th><th>61-90</th><th>أكثر من 90</th><th>الإجمالي</th></tr>${rows}</table>`);
+    printAging(rows) {
+      const R = rows || this.aging, T = this.agingTot(R);
+      this.printHtml('أعمار الديون', this.docHtml({
+        title: 'أعمار الديون المستحقة لنا', info: [['حتى', this.today()], ['عدد العملاء', R.length]],
+        tables: [{ head: ['العميل', 'حتى 30 يوم', '31-60', '61-90', 'أكثر من 90', 'الإجمالي'], cls: ['r', 'n', 'n', 'n', 'n', 'n'], rows: R.map(r => [r.name].concat(r.b.map(v => v || '—'), { html: '<b>' + this.fmt(r.total) + '</b>' })).concat([{ k: 't', c: ['الإجمالي'].concat(T) }]) }]
+      }));
     },
 
     /* ---------- سجل التعديلات ---------- */
-    async openAudit() {
-      this.auditW = { show: true, rows: [], filter: '' };
-      this.loading = true;
-      const res = await this.callApi('getAudit', { limit: 500 });
-      this.loading = false;
-      if (res && res.success) this.auditW.rows = res.rows; else this.notify(res && res.error || 'تعذر تحميل السجل', 'error');
+    openAudit() { this.openRep('auditlog'); return this.loadAudit(); },
+    printAudit(rows) {
+      this.printHtml('سجل التعديلات والحذف', this.docHtml({
+        title: 'سجل التعديلات والحذف', info: [['عدد السجلات', rows.length], ['حتى', this.today()]],
+        tables: [{ none: 'لا توجد سجلات', head: ['التاريخ', 'المستخدم', 'العملية', 'السجل', 'التفاصيل'], cls: ['r', 'r', 'r', 'r', 'r'],
+          rows: rows.map(r => [this.fmtDate(r.Date, true), r.User, r.Action, SHEET_AR[r.Sheet] || r.Sheet, this.docLines(this.auditLines(r))]) }]
+      }));
+    },
+    exportAudit(list) {
+      const rows = list.map(r => [this.fmtDate(r.Date, true), r.User, r.Action, SHEET_AR[r.Sheet] || r.Sheet, this.auditLines(r).join(' / ')]);
+      return rows.length ? this.exportExcel('audit', [{ name: 'سجل التعديلات', head: ['التاريخ', 'المستخدم', 'العملية', 'السجل', 'التفاصيل'], rows }], 'سجل التعديلات والحذف') : this.notify('لا توجد سجلات للتصدير', 'error');
+    },
+    /* وصف سجل واحد (أو سطور عملية كاملة) بجملة مفهومة */
+    auditDesc(sheet, x) {
+      if (!x) return '';
+      const plain = h => { const d = document.createElement('textarea'); d.innerHTML = String(h).replace(/<[^>]*>/g, ''); return d.value; }, L = Array.isArray(x) ? x : null, f = L ? L[0] || {} : x;
+      const mats = a => a.map(l => l.Material_Name + ' ' + this.qtyT(l.Qty, this.unitOf(l.Material_ID))).join('، ');
+      if (sheet === 'Transactions') { const a = L || [x], sum = k => this.fmt(a.reduce((s, l) => s + this.num(l[k]), 0)); return 'فاتورة ' + (f.Type || '') + ' - ' + (f.Party || '') + ': ' + mats(a) + ' = ' + sum('Total') + ' (مدفوع ' + sum('Paid') + ')'; }
+      if (L && f.Material_ID && !f.Partner_ID) return (REV_SHEET[sheet] || SHEET_AR[sheet] || '') + (f.Source_Name ? ' من ' + f.Source_Name : '') + ': ' + mats(L);
+      if (L) return L.map(l => this.auditDesc(sheet, l)).join(' / ');
+      if (sheet === 'StockMoves' && x.Type) return plain(this.revMoveText(x));
+      if (['Payments', 'Expenses', 'Advances', 'CashTransfers', 'PartyTransfers', 'WorkerTx', 'Settlements', 'PartnerTx', 'CashCounts', 'WriteOffs', 'AssetTx'].includes(sheet) && x.Date) return plain(this.revText(sheet, x));
+      if (sheet === 'Users') return [x.Username, x.Role && this.roleName(x.Role)].filter(Boolean).join(' - ');
+      return ['Type', 'Kind', 'Name', 'Party', 'Holder', 'Plate', 'Number', 'Bank', 'Material_Name', 'Category', 'Description', 'Amount', 'Price', 'Status'].filter(k => x[k] !== undefined && x[k] !== '')
+        .map(k => ['Amount', 'Price'].includes(k) ? this.fmt(x[k]) + ' ج' : x[k]).filter((v, i, a) => a.indexOf(v) === i).join(' - ');
     },
     auditLines(r) {
-      const parse = v => { try { return v ? JSON.parse(v) : null; } catch (e) { return null; } };
-      const o = parse(r.Old), n = parse(r.New);
-      const desc = x => {
-        if (!x) return '';
-        if (Array.isArray(x)) { const f = x[0] || {}; return 'فاتورة ' + (f.Type || '') + ' - ' + (f.Party || '') + ': ' + x.map(l => l.Material_Name + ' ' + this.qtyT(l.Qty, this.unitOf(l.Material_ID))).join('، ') + ' = ' + this.fmt(x.reduce((s, l) => s + this.num(l.Total), 0)) + ' (مدفوع ' + this.fmt(x.reduce((s, l) => s + this.num(l.Paid), 0)) + ')'; }
-        return ['Type', 'Party', 'Holder', 'Material_Name', 'Category', 'Description', 'Name', 'Username', 'Amount', 'Total', 'Qty_Sent', 'Waste_Qty'].filter(k => x[k] !== undefined).map(k => x[k]).join(' - ');
-      };
-      if (r.Action === 'حذف') return ['المحذوف: ' + desc(o), 'رقم السجل: ' + r.Record_ID];
-      if (r.Action === 'تعديل') {
-        if (Array.isArray(o) || Array.isArray(n)) return ['قبل: ' + desc(o), 'بعد: ' + desc(n)];
-        const skip = ['Edited_By', 'Edited_At', 'User', 'ID'];
-        const keys = [...new Set([...Object.keys(o || {}), ...Object.keys(n || {})])].filter(k => !skip.includes(k) && String((o || {})[k] ?? '') !== String((n || {})[k] ?? ''));
-        const val = (k, v) => v === undefined || v === '' ? '—' : (k === 'Date' ? this.fmtDate(v, true) : k === 'Cashbox_ID' ? this.cbName(v) : String(v));
-        return keys.length ? keys.slice(0, 8).map(k => k + ': ' + val(k, (o || {})[k]) + ' ← ' + val(k, (n || {})[k])) : ['بدون تغيير في القيم'];
+      const parse = v => { try { return v ? JSON.parse(v) : null; } catch (e) { return null; } }, o = parse(r.Old), n = parse(r.New), O = o || {}, N = n || {}, g = v => this.fmt(v) + ' ج', day = v => this.fmtDate(v);
+      const name = (sheet, id) => { const x = (this.data[sheet] || []).find(z => String(z.ID) === String(id)); return x ? x.Name || '' : ''; }, only = a => a.filter(Boolean);
+      switch (r.Action) {
+        case 'حذف': return only(['المحذوف: ' + this.auditDesc(r.Sheet, o), r.Record_ID && 'رقم السجل: ' + r.Record_ID]);
+        case 'تعديل': {
+          if (Array.isArray(o) || Array.isArray(n)) return ['قبل: ' + this.auditDesc(r.Sheet, o), 'بعد: ' + this.auditDesc(r.Sheet, n)];
+          const skip = ['Edited_By', 'Edited_At', 'User', 'ID', '_row'], keys = [...new Set([...Object.keys(O), ...Object.keys(N)])].filter(k => !skip.includes(k) && String(O[k] ?? '') !== String(N[k] ?? ''));
+          const val = (k, v) => k === 'Date' && v ? this.fmtDate(v, true) : this.aprVal(k, v), who = O.Name || O.Party || O.Holder || O.Category || name(r.Sheet, r.Record_ID);
+          return keys.length ? only([who]).concat(keys.slice(0, 8).map(k => (FIELD_AR[k] || REV_LABELS[k] || k) + ': ' + val(k, O[k]) + ' ← ' + val(k, N[k]))) : ['بدون تغيير في القيم'];
+        }
+        case 'موافقة': return only([N.Summary, N.User && 'طلب: ' + N.User]);
+        case 'تصفية': return only([this.auditDesc('Settlements', n), N.Notes]);
+        case 'تحويل لفرز': return [this.auditDesc('StockMoves', o)];
+        case 'بيع أصل': case 'تكهين أصل': return only([name('Assets', r.Record_ID), [N.date && day(N.date), N.price && 'السعر ' + g(N.price)].filter(Boolean).join(' · ')]);
+        case 'إلغاء بيع أصل': return only([name('Assets', r.Record_ID), [O.Disposal_Date && 'كان يوم ' + day(O.Disposal_Date), O.Disposal_Price && 'بسعر ' + g(O.Disposal_Price)].filter(Boolean).join(' · ')]);
+        case 'اعتماد رأس المال': return ['حقوق الملكية يوم ' + day(N.date) + ': ' + g(N.value)];
+        case 'تعديل رصيد افتتاحي': return only([name(r.Sheet, r.Record_ID), 'الرصيد الافتتاحي: ' + this.fmt(O.Opening_Balance) + ' ← ' + this.fmt(N.Opening_Balance)]);
+        case 'بضاعة أول المدة': return only([name('Warehouses', r.Record_ID) + ' بقيمة ' + g(N.value)].concat((N.items || []).slice(0, 8).map(i => i.Material_Name + ': ' + this.fmt(i.Qty) + ' × ' + this.fmt(i.Cost)), (N.items || []).length > 8 && 'و ' + (N.items.length - 8) + ' صنف كمان'));
+        case 'حذف بضاعة أول المدة': return only([name('Warehouses', r.Record_ID), O.Material_Name + ': ' + this.fmt(O.Qty) + ' × ' + this.fmt(O.Cost)]);
+        case 'استرجاع نسخة': return ['نسخة ' + (N.exported_at ? this.fmtDate(N.exported_at, true) : 'احتياطية')];
+        case 'توزيع أرباح': return ['من ' + day(N.from) + ' إلى ' + day(N.to) + ' · صافي الربح ' + g(N.profit)];
+        case 'إقفال فترة': return only(['لحد ' + day(N.cutoff), N.records && this.fmt(Object.values(N.records).reduce((t, v) => t + this.num(v), 0)) + ' سجل اتلخص']);
+        case 'إعادة حساب التكلفة': return [(N.items || []).length + ' صنف اتراجعت تكلفته'].concat((N.items || []).slice(0, 8).map(i => i.name + ': ' + this.fmt(i.from) + ' ← ' + this.fmt(i.to)));
       }
-      return [desc(n) || JSON.stringify(n || {})];
-    },
+      return only([this.auditDesc(r.Sheet, n || o) || name(r.Sheet, r.Record_ID)]);
+    }
 }));

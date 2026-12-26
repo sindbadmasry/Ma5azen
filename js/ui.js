@@ -23,7 +23,7 @@ window.KhordaParts.push(() => ({
           { label: 'مصروف', icon: 'fa-solid fa-receipt', cls: 'k-a', run: () => this.openExpenseModal() },
           { label: 'تحويل بين خزنتين', icon: 'fa-solid fa-money-bill-transfer', cls: 'k-s', run: () => this.openCashTransferModal() },
           { label: 'تحويل بين حسابين', icon: 'fa-solid fa-right-left', cls: 'k-i', run: () => this.openPartyTransfer() },
-          { label: 'شيك', icon: 'fa-solid fa-money-check', cls: 'k-n', run: () => { this.openCheques(); this.newCheque('وارد'); } }
+          { label: 'شيك', icon: 'fa-solid fa-money-check', cls: 'k-n', run: () => this.newCheque('وارد') }
         ] },
         { name: 'مخزون', items: [
           { label: 'نقل بين مخزنين', icon: 'fa-solid fa-dolly', cls: 'k-v', run: () => this.openMoveModal('نقل') },
@@ -126,36 +126,17 @@ window.KhordaParts.push(() => ({
     get gResults() {
       const q = this.gq.trim().toLowerCase();
       if (q.length < 2) return [];
-      const out = [], has = (...v) => this.matchText(q, ...v);
-      this.allParties.filter(p => has(p.Name, p.Phone)).slice(0, 5).forEach(p => out.push({
-        g: 'العملاء والموردين', icon: 'fa-solid fa-address-book', t: p.Name, s: (p.Kind || '') + (p.Phone ? ' — ' + p.Phone : '') + (this.limited ? '' : ' — ' + this.balanceText(p.balance)),
-        go: () => { this.partyFilter = 'all'; this.partySearch = p.Name; this.go('parties'); }
-      }));
-      (this.data.Materials || []).filter(m => has(m.Name, m.Category)).slice(0, 5).forEach(m => out.push({
-        g: 'الأصناف', icon: 'fa-solid fa-box', t: m.Name, s: 'الرصيد ' + this.fmt(this.matQty(m)) + ' ' + (m.Unit || ''),
-        go: () => { this.stockWh = ''; this.stockCat = ''; this.matSearch = m.Name; this.go('stock'); }
-      }));
-      this.invoices.filter(i => has(i.ID, i.Party, i.Truck_No, i.Driver, i.Notes, ...i.lines.map(l => l.Material_Name))).sort(this.byDateDesc).slice(0, 6).forEach(i => out.push({
-        g: 'الفواتير', icon: 'fa-solid fa-file-invoice', t: 'فاتورة ' + i.Type + ' — ' + i.Party, s: this.fmtDate(i.Date) + ' — ' + this.fmt(i.Total) + ' ج',
-        go: () => { this.setAll(); this.txFilter = i.Type; this.txSearch = i.Party; this.openRow = i.ID; this.go('moves'); }
-      }));
-      (this.data.Payments || []).filter(p => has(p.Party, p.Notes)).sort(this.byDateDesc).slice(0, 4).forEach(p => out.push({
-        g: 'السندات', icon: 'fa-solid fa-money-bill', t: 'سند ' + p.Type + ' — ' + p.Party, s: this.fmtDate(p.Date) + ' — ' + this.fmt(p.Amount) + ' ج',
-        go: () => { this.setAll(); this.txFilter = 'pay'; this.txSearch = p.Party; this.go('moves'); }
-      }));
-      out.forEach((r, i) => { r.head = !i || out[i - 1].g !== r.g; });
-      return out;
+      const G = [[], [], [], [], []], has = (...v) => this.matchText(q, ...v), cos = this.viewCos, n = k => Math.ceil(k / cos.length);
+      // السجلات من كل الشركات المعروضة، وكل نتيجة بتفتح صفحة السجل نفسه
+      cos.forEach(c => {
+        const co = c.company.id, at = cos.length > 1 ? c.company.name + ' — ' : '', add = (i, g, icon, t, s, act, id) => G[i].push({ g, icon: 'fa-solid ' + icon, t, s: at + s, c: '', go: () => this.openRec(act, id, co) });
+        c.allParties.filter(p => has(p.Name, p.Phone)).slice(0, n(5)).forEach(p => add(0, 'العملاء والموردين', 'fa-address-book', p.Name, [p.Kind, p.Phone, c.limited ? '' : c.balanceText(p.balance)].filter(Boolean).join(' — '), 'parties', String(p.Name).trim()));
+        c.materials.filter(m => has(m.Name, m.Category)).slice(0, n(5)).forEach(m => add(1, 'الأصناف', 'fa-box', m.Name, 'الرصيد ' + c.qtyT(c.matQty(m), m.Unit), 'materials', m.ID));
+        c.invoices.filter(i => has(i.ID, i.Party, i.Truck_No, i.Driver, i.Notes, ...i.lines.map(l => l.Material_Name))).sort(this.byDateDesc).slice(0, n(6)).forEach(i => add(2, 'الفواتير', 'fa-file-invoice', 'فاتورة ' + i.Type + ' — ' + i.Party, this.fmtDate(i.Date) + ' — ' + this.fmt(i.Total) + ' ج', 'invoices', i.ID));
+        (c.data.Payments || []).filter(p => has(p.Party, p.Notes)).sort(this.byDateDesc).slice(0, n(4)).forEach(p => add(3, 'السندات', 'fa-money-bill', 'سند ' + p.Type + ' — ' + p.Party, this.fmtDate(p.Date) + ' — ' + this.fmt(p.Amount) + ' ج', 'payments', p.ID));
+        if (c.seeAll) c.workers.filter(w => has(w.Name, w.Phone, w.Job)).slice(0, n(4)).forEach(w => add(4, 'العمال', 'fa-user-group', w.Name, [w.Job, c.workerText(c.workerBalance(w.ID))].filter(Boolean).join(' — '), 'workers', w.ID));
+      });
+      return [].concat(...G);
     },
-    gPick(r) { this.gOpen = false; this.gMobile = false; this.gq = ''; r.go(); },
-    go(id) {
-      if (id === 'settings') this.refreshUsage();
-      if (this.invModal) this.invModal.show = false;
-      if (this.moveModal) this.moveModal.show = false;
-      this.currentTab = id;
-      if (ACC_TABS.includes(id)) this.accTab = id;
-      this.sideOpen = false;
-      this.newMenu = false;
-      this.plusOpen = false;
-      try { window.scrollTo({ top: 0 }); } catch (e) { /* */ }
-    }
+    gPick(r) { this.gOpen = false; this.gMobile = false; this.gq = ''; r.go(); }
 }));

@@ -51,7 +51,7 @@ const seed=await app(async x=>{const c=(a,d)=>x.callApi(a,d),R=[],ok=r=>{R.push(
  ok(await c('setChequeStatus',{id:ch4,Status:'اتصرف',Settle_Date:d(1)}));
  await x.fetchData();return R;});
 eq('all operations saved',seed.filter(v=>v!==1),[]);
-const tb=await app(x=>{x.led.from='';x.led.to='';return {ok:x.ledOk,unb:x.ledTB.unbalanced,eq:Math.abs(x.ledTB.dr-x.ledTB.cr)<0.01,bal:x.ledTB.bal};});
+const tb=await app(x=>{x.setAll();return {ok:x.ledOk,unb:x.ledTB.unbalanced,eq:Math.abs(x.ledTB.dr-x.ledTB.cr)<0.01,bal:x.ledTB.bal};});
 eq('trial balance balanced',tb,{ok:true,unb:0,eq:true,bal:0});
 eq('reconciliation: every account matches the app',await app(x=>x.ledReconBad.map(r=>[r.name,r.book,r.app])),[]);
 eq('reconciliation covers cash, parties, workers, partners, stock, assets',await app(x=>{const n=x.ledRecon.map(r=>r.name);return ['خزنة: ','مصنع','سيد','ناقل','ورشة','عامل: رضا','شريك: أحمد','قرض: بنك','عهدة: سعيد','المخزون (الكمية × متوسط التكلفة)','مستخلص لسه ما اتصفاش','الأصول الثابتة بعد الإهلاك'].filter(k=>!n.some(v=>v.startsWith(k)));}),[]);
@@ -63,23 +63,24 @@ eq('cash flow ends at cash balance',await app(x=>{const cf=x.ledCF;return [cf.ok
 eq('cheque rows in party statement',await app(x=>x.partyRows('مصنع').filter(r=>r.ref&&r.ref.type==='chq').map(r=>[r.a,r.b])),[[0,3000],[0,1500],[1500,0]]);
 eq('accounts present',await app(x=>['sales','cogs','inv','pend','sortgain','pgoods','waste','wages','exp:كهربا','cashshort','wo','woearned','dep','assetgain','fa','accdep','opening','dist'].filter(k=>k!=='dist'&&!x.ledTB.rows.some(r=>r.key===k))),[]);
 // فترة: الرصيد أول الفترة + الحركة
-const per=await app(x=>{const d=n=>{const t=new Date();t.setDate(t.getDate()-n);return x.dateKey(t);};x.led.from=d(15);x.led.to='';const t=x.ledTB;const r={ok:x.ledOk,pl:Math.abs(x.ledPLCheck.diff)<0.01,bs:Math.abs(x.ledBS.diff)<0.01,rc:x.ledReconBad.length};x.led.from='';return r;});
+const per=await app(x=>{const d=n=>{const t=new Date();t.setDate(t.getDate()-n);return x.dateKey(t);};x.filter.from=d(15);x.filter.to='';const t=x.ledTB;const r={ok:x.ledOk,pl:Math.abs(x.ledPLCheck.diff)<0.01,bs:Math.abs(x.ledBS.diff)<0.01,rc:x.ledReconBad.length};x.setAll();return r;});
 eq('date range: balanced, P&L matches, BS balances',per,{ok:true,pl:true,bs:true,rc:0});
 // الميزان يكشف الغلط: رصيد خزنة اتلعب فيه من بره
 eq('tampered stock value is caught',await app(x=>{const m=x.materials.find(m=>m.Name==='نحاس');const old=m.Avg_Cost;m.Avg_Cost=x.num(old)+50;x.data={...x.data};const bad=x.ledReconBad.map(r=>r.name);m.Avg_Cost=old;x.data={...x.data};return bad;}),['المخزون (الكمية × متوسط التكلفة)']);
 // الواجهة
-await app(x=>x.go('reports'));await p.waitForTimeout(200);
-await p.click('.rp-grid button.rp-led');await p.waitForTimeout(300);
-eq('modal open, balanced banner',await p.locator('.lg-status.ok:visible').count(),1);
-await p.click('.lg-g:has-text("العملاء والموردين")');await p.waitForTimeout(150);
-eq('group expands to parties',await p.locator('.lg-r:visible').count()>=4,true);
-await p.click('.lg-r:has-text("مصنع")');await p.waitForTimeout(150);
-eq('account ledger rows',await app(x=>[x.led.acc,x.ledAccRows.length>=5,x.ledAccRows[x.ledAccRows.length-1].bal===x.round(x.partyBalance('مصنع'))]),['party:مصنع',true,true]);
-await p.click('.lg-acc button:has-text("رجوع")');
-for(const [t,s] of [['التدفقات النقدية','.lg-cf .lg-chk.ok'],['قائمة الدخل','.lg-net'],['الميزانية','.lg-bs .lg-chk.ok'],['المطابقة','.lg-status.ok']]){await p.click('.lg-tabs button:has-text("'+t+'")');await p.waitForTimeout(150);eq('tab '+t,await p.locator(s+':visible').count(),1);}
+const V=require('./helpers/view')(p);
+await V.reports('ميزان المراجعة');
+eq('report open, balanced banner',[await app(x=>[x.vw.act,x.vw.type]),await p.locator('.lg-status.ok:visible').count()],[['ledtb','kanban'],1]);
+await p.locator('.o-view .o-card-t:visible',{hasText:/^العملاء والموردين$/}).click();await p.waitForTimeout(250);
+eq('group expands to parties',await V.count()>=4,true);
+await V.rec('مصنع').locator('.o-card-t').click();await p.waitForTimeout(250);
+eq('account ledger rows',await app(x=>{const R=DO.last.rows.map(z=>z.r);return [x.vw.act,x.vw.acc,R.length>=5,R.reduce((a,z)=>z.i>a.i?z:a).bal===x.round(x.partyBalance('مصنع'))];}),['ledacc','party:مصنع',true,true]);
+await p.goBack();await p.waitForTimeout(250);await p.goBack();await p.waitForTimeout(250);
+eq('back twice: groups again',await app(x=>[x.vw.act,x.vw.fv.length]),['ledtb',0]);
+for(const [t,act,s] of [['التدفقات النقدية','ledcf','.lg-chk.ok'],['قائمة الدخل','ledpl','.lg-chk.ok'],['الميزانية','ledbs','.lg-chk.ok'],['المطابقة','ledrc','.lg-status.ok']]){await p.click('.o-segs button:has-text("'+t+'")');await p.waitForTimeout(200);eq('tab '+t,[await app(x=>x.vw.act),await p.locator('.o-view '+s+':visible').count(),await V.count()>0],[act,1,true]);}
 await p.screenshot({path:require('os').tmpdir()+'/ledger.png'});
-await app(x=>{x.led.show=false;x.user.role='worker';x.data.limited=true;x.go('reports');});await p.waitForTimeout(150);
-eq('worker: no ledger card',await p.locator('.rp-led:visible').count(),0);
+await app(x=>{x.go('home');x.user.role='worker';x.data.limited=true;});await p.waitForTimeout(150);
+eq('worker: no ledger in any menu, and it does not open',await app(x=>{const n=x.apps.flatMap(a=>DO.menuLeaves(a.menus).filter(m=>x.menuOk(m)&&/^led|^capital$|^trial$|^journal$/.test(m.act||''))).length;x.openLedgerReport();return [n,x.scr,x.nav.length];}),[0,'home',0]);
 eq('no errors',errs,[]);
 console.log(ok+' ok, '+fail+' failed');
 await b.close();srv.close();process.exit(fail?1:0);})();

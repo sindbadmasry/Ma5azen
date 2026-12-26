@@ -1,50 +1,44 @@
-    <!-- ===================== الرئيسية ===================== -->
-    <div x-show="currentTab === 'home'" class="space-y-4 hm">
-      <template x-if="canWrite">
-        <div class="space-y-3">
-          <button @click="openBook()" class="bk-home">
-            <span class="ic"><i class="fa-solid fa-book-open"></i></span>
-            <span class="flex-1 min-w-0"><b>سجّل دفتر النهارده</b><small>سطر ورا سطر — شراء وبيع ومصروفات</small></span>
-            <span x-show="bookPendingAll" class="pend" x-text="bookPendingAll + (bookPendingAll === 1 ? ' سطر مستني' : ' سطور مستنية')"></span>
-            <i class="fa-solid fa-chevron-left opacity-60"></i>
-          </button>
-          <div class="hm-acts">
-            <template x-for="q in homeActs" :key="q.label">
-              <button @click="q.run()" class="hm-act" :class="q.cls"><span class="ic"><i :class="q.icon"></i></span><span class="min-w-0"><b x-text="q.label"></b><small x-text="q.sub"></small></span></button>
-            </template>
-          </div>
-          <button @click="plusOpen = true" class="hm-all"><i class="fa-solid fa-grip"></i> كل العمليات — قبض وصرف ونقل وهالك وحضور <i class="fa-solid fa-chevron-left mr-auto opacity-50"></i></button>
-        </div>
-      </template>
-
-      <!-- النهارده -->
-      <div class="panel hm-today">
-        <div class="panel-h"><span><i class="fa-solid fa-sun ml-1 text-amber-600"></i> النهارده</span><span class="text-xs font-bold text-slate-400" x-text="dayLabel(today())"></span></div>
-        <div class="hm-tgrid">
-          <button @click="setToday(); txFilter = 'شراء'; go('moves')"><small>شراء</small><b class="text-emerald-600" x-text="fmt(homeToday.buy)"></b><em x-text="homeToday.buyN ? homeToday.buyN + ' فاتورة' + (homeToday.buyKg ? ' · ' + homeTons(homeToday.buyKg) : '') : 'لسه'"></em></button>
-          <button @click="setToday(); txFilter = 'بيع'; go('moves')"><small>بيع</small><b class="text-blue-600" x-text="fmt(homeToday.sell)"></b><em x-text="homeToday.sellN ? homeToday.sellN + ' فاتورة' + (homeToday.sellKg ? ' · ' + homeTons(homeToday.sellKg) : '') : 'لسه'"></em></button>
-          <button @click="setToday(); txFilter = 'exp'; go('moves')"><small>مصروفات</small><b class="text-rose-600" x-text="fmt(homeToday.exp)"></b><em x-text="homeToday.expN ? homeToday.expN + ' مصروف' : 'لسه'"></em></button>
-        </div>
-      </div>
-
-      <!-- آخر اللي سجلته -->
-      <div x-show="canWrite" class="panel">
-        <div class="panel-h"><span><i class="fa-solid fa-clock-rotate-left ml-1 text-slate-500"></i> آخر اللي سجلته</span><span x-show="!isAdmin" class="text-[11px] font-bold text-slate-400">المدير بيراجعها</span></div>
-        <template x-for="r in homeRecent" :key="r.k">
-          <button @click="homeOpen(r)" class="hm-row" :class="r.wait ? 'wait' : ''">
-            <span class="dot" :class="r.cls"></span>
-            <span class="flex-1 min-w-0"><b x-text="r.t"></b><small x-text="(r.s ? r.s + ' · ' : '') + homeWhen(r.date)"></small></span>
-            <span class="text-left shrink-0">
-              <b x-show="r.amt !== null && r.amt !== undefined" class="tabular-nums" x-text="fmt(r.amt)"></b>
-              <em x-show="r.wait" class="tag-wait">على الجهاز</em>
-              <em x-show="r.zero" class="tag-zero">سعر صفر</em>
-            </span>
-          </button>
+<!-- ===================== الرئيسية: التسجيل السريع، أرقام النهارده، وآخر اللي سجلته ===================== -->
+<div class="hm-a">
+  <template x-if="canWrite">
+    <section class="o-pn hm-reg">
+      <header class="o-pn-h"><h2>تسجيل</h2><button type="button" @click="plusOpen = true" class="o-lnk hm-all">كل العمليات</button></header>
+      <button type="button" @click="openBook()" class="o-btn o-pri o-lg bk-home"><i class="fa-solid fa-book-open"></i> سجّل دفتر النهارده <span x-show="bookPendingAll" class="pend" x-text="bookPendingAll + (bookPendingAll === 1 ? ' سطر مستني' : ' سطور مستنية')"></span></button>
+      <div class="hm-acts">
+        <template x-for="q in homeActs" :key="q.label">
+          <button type="button" @click="q.run()" class="hm-act" :class="q.cls"><span class="ic"><i :class="q.icon"></i></span><span class="t"><b x-text="q.label"></b><small x-text="q.sub"></small></span></button>
         </template>
-        <p x-show="!homeRecent.length" class="p-4 text-center text-sm font-bold text-slate-400">لسه ما سجلتش حاجة — ابدأ من الدفتر أو من الزراير اللي فوق</p>
       </div>
+    </section>
+  </template>
 
-      <button x-show="seeAll" @click="go('reports')" class="w-full panel px-4 py-3 font-black text-amber-700 flex justify-between items-center">
-        <span><i class="fa-solid fa-chart-line ml-1"></i> التقارير — الأرباح وحركة الأصناف والرسوم</span><i class="fa-solid fa-chevron-left"></i>
-      </button>
+  <!-- النهارده -->
+  <section class="o-pn hm-today">
+    <header class="o-pn-h"><h2>النهارده</h2><small x-text="dayLabel(today())"></small></header>
+    <div class="hm-tgrid">
+      <button type="button" @click="setToday(); txFilter = 'شراء'; go('moves')"><small>شراء</small><b x-text="fmt(homeToday.buy)"></b><em x-text="homeToday.buyN ? homeToday.buyN + ' فاتورة' + (homeToday.buyKg ? ' · ' + homeTons(homeToday.buyKg) : '') : 'لسه'"></em></button>
+      <button type="button" @click="setToday(); txFilter = 'بيع'; go('moves')"><small>بيع</small><b x-text="fmt(homeToday.sell)"></b><em x-text="homeToday.sellN ? homeToday.sellN + ' فاتورة' + (homeToday.sellKg ? ' · ' + homeTons(homeToday.sellKg) : '') : 'لسه'"></em></button>
+      <button type="button" @click="setToday(); txFilter = 'exp'; go('moves')"><small>مصروفات</small><b x-text="fmt(homeToday.exp)"></b><em x-text="homeToday.expN ? homeToday.expN + ' مصروف' : 'لسه'"></em></button>
     </div>
+    <template x-if="seeAll">
+      <div class="hm-week viz"><h3>المبيعات والمشتريات في آخر 7 أيام</h3>
+        <div data-ch="week" x-init="graphSize($el)" x-html="graphHtml('week', homeWeek, { h: 210, type: 'bar', none: 'مفيش بيع ولا شراء في آخر 7 أيام' })" @mousemove="vwHover($event)" @mouseleave="chartTip.show = false" @focusin="vwHover($event)" @focusout="chartTip.show = false"></div></div>
+    </template>
+  </section>
+</div>
+
+<!-- آخر اللي سجلته -->
+<section x-show="canWrite" class="o-pn hm-b">
+  <header class="o-pn-h"><h2>آخر اللي سجلته</h2><small x-show="!isAdmin">المدير بيراجعها</small></header>
+  <template x-for="r in homeRecent" :key="r.k">
+    <button type="button" @click="homeOpen(r)" class="hm-row" :class="r.wait ? 'wait' : ''">
+      <span class="t"><b x-text="r.t"></b><small x-text="(r.s ? r.s + ' · ' : '') + homeWhen(r.date)"></small></span>
+      <span class="v">
+        <b x-show="r.amt !== null && r.amt !== undefined" x-text="fmt(r.amt)"></b>
+        <em x-show="r.wait" class="o-badge ob-o tag-wait">على الجهاز</em>
+        <em x-show="r.zero" class="o-badge ob-r tag-zero">سعر صفر</em>
+      </span>
+    </button>
+  </template>
+  <p x-show="!homeRecent.length" class="o-none">لسه ما سجلتش حاجة. ابدأ من الدفتر أو من الزراير اللي فوق</p>
+</section>

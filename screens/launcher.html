@@ -1,0 +1,22 @@
+<!-- ===================== شاشة التطبيقات ===================== -->
+<div x-show="launcher" x-cloak class="o-home">
+  <div class="o-home-in">
+    <div class="o-home-top">
+      <div class="min-w-0">
+        <h1 x-text="'أهلاً ' + (user.username || '')"></h1>
+        <p><span class="co-dot" :style="'background:' + coColor(company)"></span><span x-text="(company ? company.name : '') + ' · ' + roleName(user.role)"></span></p>
+      </div>
+      <button type="button" @click="(queue.length || failedQueue.length) && (queueModal = true)" class="sync-pill" :class="syncState.cls"><i class="fa-solid" :class="syncState.cls === 'ok' ? 'fa-circle-check' : (syncState.cls === 'bad' ? 'fa-triangle-exclamation' : 'fa-cloud-arrow-up')"></i> <span x-text="isOffline ? 'على الجهاز ده' : syncState.text"></span></button>
+    </div>
+    <label class="o-home-q"><i class="fa-solid fa-magnifying-glass"></i><input id="apq" type="search" x-model="apQ" @keydown.enter.prevent="appsFound[0] && openApp(appsFound[0])" placeholder="دوّر على تطبيق أو شاشة" aria-label="بحث في التطبيقات" autocomplete="off"></label>
+    <div class="o-apps">
+      <template x-for="a in appsFound" :key="a.id">
+        <button type="button" class="o-app" :data-app="a.id" @click="openApp(a)">
+          <span class="o-app-i" :style="'--a:' + a.c[0] + ';--b:' + a.c[1]"><i class="fa-solid" :class="a.icon"></i><em x-show="appBadge(a)" x-text="appBadge(a)"></em></span>
+          <b x-text="a.name"></b>
+        </button>
+      </template>
+    </div>
+    <p x-show="!appsFound.length" class="o-none">مفيش تطبيق أو شاشة بالاسم ده</p>
+  </div>
+</div>

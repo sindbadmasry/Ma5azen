@@ -24,7 +24,7 @@ window.KhordaParts.push(() => ({
         return o;
       });
     },
-    homeTons(kg) { return kg ? this.fmt(this.rnd(kg / 1000, 3)) + ' طن' : ''; },
+    homeTons(kg) { return kg ? this.qfmt(kg / 1000) + ' طن' : ''; },
     /* آخر اللي سجّله المستخدم نفسه (وفوقها اللي لسه مستني النت) */
     get homeRecent() {
       const me = String(this.user.username || '');
@@ -56,6 +56,6 @@ window.KhordaParts.push(() => ({
       if (!this.online) return { cls: 'off', text: this.queue.length ? this.queue.length + ' مستنيين النت' : 'مفيش نت — اللي هتسجله هيتحفظ على الجهاز' };
       if (this.queue.length) return { cls: 'wait', text: this.queue.length + ' بيتبعتوا دلوقتي' };
       if (this.failedQueue.length) return { cls: 'bad', text: this.failedQueue.length + ' اترفضوا — افتح وشوف' };
-      return { cls: 'ok', text: 'كله اتبعت' };
+      return { cls: 'ok', text: this.isOffline ? 'محفوظ على الجهاز' : 'كله اتبعت' };
     }
 }));

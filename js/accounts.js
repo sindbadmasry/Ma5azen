@@ -4,38 +4,30 @@ const r3 = v => Math.round(v * 1000) / 1000;
 window.KhordaParts.push(() => ({
   jrd: { show: false, name: '', from: '', to: '', preset: 'all', det: false, unit: 'طن' },
   wm: { show: false, id: '', period: '' },
-  dsc: { show: false, from: '', to: '', type: '', q: '' },
 
   /* ===================== تقرير الخصومات ===================== */
-  openDiscounts() {
-    if (this.limited) return;
-    this.dsc = { show: true, from: this.today().slice(0, 7) + '-01', to: this.today(), type: '', q: '' };
-  },
-  get discRows() {
-    const { from, to, type, q } = this.dsc;
-    if (!this.dsc.show) return [];
-    const s = String(q || '').trim().toLowerCase();
-    return this.transactions.filter(t => (this.num(t.Disc_Qty) || this.num(t.Disc_Amount)) && (!type || t.Type === type)).filter(t => {
-      const k = this.dateKey(t.Date);
-      return (!from || k >= from) && (!to || k <= to) && (!s || String(t.Party).toLowerCase().includes(s) || String(t.Material_Name).toLowerCase().includes(s));
-    }).map(t => {
+  /* كل سطر فاتورة عليه خصم وزن أو خصم مبلغ، وقيمة الوزن المخصوم بسعر السطر */
+  get discList() {
+    return memo('discList', this.data, () => this.transactions.filter(t => this.num(t.Disc_Qty) || this.num(t.Disc_Amount)).map(t => {
       const f = this.num(t.Pack_Factor) || 1, base = this.num(t.Unit_Price) / f, dq = this.num(t.Disc_Qty), da = this.num(t.Disc_Amount);
       return { t, date: this.dateKey(t.Date), type: t.Type, party: t.Party, mat: t.Material_Name, unit: this.unitOf(t.Material_ID), dq, dqv: this.round(dq * base), da, all: this.round(dq * base + da) };
-    }).sort((a, b) => b.date.localeCompare(a.date));
+    }).sort((a, b) => b.date.localeCompare(a.date)));
   },
-  get discSum() {
+  get discRows() { return this.discList.filter(r => this.inRange(r.date)); },
+  discTotals(rows) {
     const out = { 'شراء': { dq: 0, dqv: 0, da: 0, all: 0, n: 0 }, 'بيع': { dq: 0, dqv: 0, da: 0, all: 0, n: 0 } };
-    this.discRows.forEach(r => { const o = out[r.type]; if (!o) return; o.dq += r.dq; o.dqv += r.dqv; o.da += r.da; o.all += r.all; o.n++; });
+    rows.forEach(r => { const o = out[r.type]; if (!o) return; o.dq += r.dq; o.dqv += r.dqv; o.da += r.da; o.all += r.all; o.n++; });
     Object.values(out).forEach(o => ['dq', 'dqv', 'da', 'all'].forEach(k => { o[k] = this.round(o[k]); }));
     return out;
   },
-  printDiscounts() {
-    const e = s => this.escape(s), S = this.discSum, d = this.dsc;
-    const rows = this.discRows.map(r => `<tr><td>${e(this.fmtDate(r.date))}</td><td>${e(r.type)}</td><td>${e(r.party)}</td><td>${e(r.mat)}</td><td>${r.dq ? this.fmt(r.dq) + ' ' + e(r.unit) : '—'}</td><td>${r.dq ? this.fmt(r.dqv) : '—'}</td><td>${r.da ? this.fmt(r.da) : '—'}</td><td>${this.fmt(r.all)}</td></tr>`).join('');
-    const sum = t => `<tr><td>${t === 'شراء' ? 'خصومات الشراء (لينا)' : 'خصومات البيع (علينا)'}</td><td>${S[t].n}</td><td>${this.fmt(S[t].dq)}</td><td>${this.fmt(S[t].dqv)}</td><td>${this.fmt(S[t].da)}</td><td>${this.fmt(S[t].all)}</td></tr>`;
-    this.printHtml('تقرير الخصومات', `${this.printHeader()}<h3>تقرير الخصومات</h3><p class="muted">${e(d.from ? 'من ' + this.fmtDate(d.from) : 'من البداية')} — ${e(d.to ? 'لحد ' + this.fmtDate(d.to) : 'لحد النهارده')}${d.type ? ' · ' + e(d.type) : ''}${d.q ? ' · ' + e(d.q) : ''}</p>
-      <table><tr><th></th><th>عدد</th><th>خصم وزن</th><th>قيمته</th><th>خصم مبلغ</th><th>الإجمالي</th></tr>${sum('شراء')}${sum('بيع')}</table>
-      <h3>التفاصيل</h3><table><tr><th>التاريخ</th><th>النوع</th><th>الطرف</th><th>الصنف</th><th>خصم وزن</th><th>قيمته</th><th>خصم مبلغ</th><th>الإجمالي</th></tr>${rows || '<tr><td colspan="8">مفيش خصومات</td></tr>'}</table>`);
+  printDiscounts(rows) {
+    const R = rows || this.discRows, S = this.discTotals(R), line = (l, o) => [l, o.n, o.dq, o.dqv, o.da, o.all];
+    this.printHtml('تقرير الخصومات', this.docHtml({
+      title: 'تقرير الخصومات', info: [['الفترة', this.docRange(this.filter.from, this.filter.to)]],
+      tables: [{ head: ['', 'عدد', 'خصم وزن', 'قيمته', 'خصم مبلغ', 'الإجمالي'], cls: ['r', 'n', 'n', 'n', 'n', 'n'], rows: [line('خصومات الشراء (لينا)', S['شراء']), line('خصومات البيع (علينا)', S['بيع'])] },
+        { t: 'التفاصيل', none: 'مفيش خصومات', head: ['التاريخ', 'النوع', 'الطرف', 'الصنف', 'خصم وزن', 'قيمته', 'خصم مبلغ', 'الإجمالي'], cls: ['r', 'r', 'r', 'r', 'n', 'n', 'n', 'n'],
+          rows: R.map(r => [this.fmtDate(r.date), r.type, r.party, r.mat, r.dq ? this.fmt(r.dq) + ' ' + r.unit : '—', r.dq ? r.dqv : '—', r.da || '—', r.all]) }]
+    }));
   },
 
   /* ===================== جرد العميل / المورد ===================== */
@@ -62,7 +54,6 @@ window.KhordaParts.push(() => ({
     return { f: 1, u };
   },
   /* الكمية بـ3 أرقام عشرية (الطن) */
-  qfmt(v) { return this.num(v).toLocaleString('en-US', { maximumFractionDigits: 3 }); },
   jardLine(t) { const c = this.jardConv(this.unitOf(t.Material_ID)); return { qty: r3(this.num(t.Qty) * c.f), price: this.round(this.num(t.Unit_Price) / c.f), unit: c.u }; },
   get jard() {
     const { name, from, to } = this.jrd;
@@ -109,20 +100,15 @@ window.KhordaParts.push(() => ({
     return (from ? 'من ' + this.fmtDate(from) : 'من البداية') + ' — ' + (to ? 'لحد ' + this.fmtDate(to) : 'لحد النهارده');
   },
   printJard() {
-    const e = s => this.escape(s), j = this.jard, n = this.jrd.name;
-    const mats = j.mats.map(m => `<tr><td>${e(m.name)}</td><td>${e(m.type)}</td><td>${this.qfmt(m.qty)} ${e(m.unit)}</td><td>${this.fmt(m.total)}</td></tr>`).join('');
-    const det = this.jrd.det ? `<h3>التفاصيل</h3><table><tr><th>التاريخ</th><th>النوع</th><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr>${j.lines.map(t => `<tr><td>${e(this.fmtDate(t.Date))}</td><td>${e(t.Type)}</td><td>${e(t.Material_Name)}</td><td>${this.qfmt(this.jardLine(t).qty)} ${e(this.jardLine(t).unit)}</td><td>${this.fmt(this.jardLine(t).price)}</td><td>${this.fmt(t.Total)}</td></tr>`).join('')}</table>` : '';
-    const row = (k, v) => `<tr><td>${e(k)}</td><td>${v}</td></tr>`;
-    const body = `${this.printHeader()}<h3>جرد حساب: ${e(n)}</h3><p class="muted">${e(this.jardRange)} · الكميات بالـ${e(this.jrd.unit)}</p>
-      <table><tr><th>الصنف</th><th>النوع</th><th>الكمية</th><th>الإجمالي</th></tr>${mats || '<tr><td colspan="4">مفيش تعاملات في الفترة</td></tr>'}</table>${det}
-      <h3>الخلاصة</h3><table>
-      ${row('رصيد أول المدة', e(this.balanceText(j.open)))}
-      ${j.buy ? row('اشترينا منه', this.fmt(j.buy) + ' ج') : ''}${j.sell ? row('بعنا له', this.fmt(j.sell) + ' ج') : ''}
-      ${row('إجمالي التعاملات', this.fmt(j.total) + ' ج (' + j.count + ' فاتورة)')}
-      ${j.recv ? row('قبضنا منه (سندات)', this.fmt(j.recv) + ' ج') : ''}${j.paid ? row('صرفنا له (سندات)', this.fmt(j.paid) + ' ج') : ''}
-      ${j.other ? row('تسويات تانية', this.fmt(j.other)) : ''}
-      <tr><th>الرصيد آخر المدة</th><th>${e(this.jardState(j.end))} ${Math.abs(j.end) >= 0.01 ? this.fmt(Math.abs(j.end)) + ' ج' : ''}</th></tr></table>`;
-    this.printHtml('جرد حساب ' + n, body);
+    const j = this.jard, n = this.jrd.name, m = v => this.fmt(v) + ' ج';
+    this.printHtml('جرد حساب ' + n, this.docHtml({
+      title: 'جرد حساب', no: n, info: [['الفترة', this.docRange(this.jrd.from, this.jrd.to)], ['الكميات بالـ', this.jrd.unit], ['عدد الفواتير', j.count]],
+      tables: [{ none: 'مفيش تعاملات في الفترة', head: ['الصنف', 'النوع', 'الكمية', 'الإجمالي'], cls: ['r', 'r', 'n', 'n'], rows: j.mats.map(x => [x.name, x.type, this.qfmt(x.qty) + ' ' + x.unit, x.total]) },
+        this.jrd.det && { t: 'التفاصيل', head: ['التاريخ', 'النوع', 'الصنف', 'الكمية', 'السعر', 'الإجمالي'], cls: ['r', 'r', 'r', 'n', 'n', 'n'], rows: j.lines.map(t => { const l = this.jardLine(t); return [this.fmtDate(t.Date), t.Type, t.Material_Name, this.qfmt(l.qty) + ' ' + l.unit, l.price, this.num(t.Total)]; }) }],
+      tot: [['رصيد أول المدة', this.balanceText(j.open)], j.buy && ['اشترينا منه', m(j.buy)], j.sell && ['بعنا له', m(j.sell)], ['إجمالي التعاملات', m(j.total)],
+        j.recv && ['قبضنا منه (سندات)', m(j.recv)], j.paid && ['صرفنا له (سندات)', m(j.paid)], j.other && ['تسويات تانية', m(j.other)],
+        ['الرصيد آخر المدة', this.jardState(j.end) + (Math.abs(j.end) >= 0.01 ? ' ' + m(Math.abs(j.end)) : ''), 't']]
+    }));
   },
   waJard() {
     const j = this.jard, n = this.jrd.name;
@@ -223,12 +209,11 @@ window.KhordaParts.push(() => ({
   },
   printWorkerMonth() {
     const m = this.wmData; if (!m) return;
-    const e = s => this.escape(s), row = (k, v) => `<tr><td>${e(k)}</td><td>${v}</td></tr>`;
-    const body = `${this.printHeader()}<h3>حساب ${e(m.w.Name)} — ${e(this.periodLabel(m.period))}</h3><p class="muted">${e(this.shortRange(m.period))} · حضور ${this.fmt(m.days)} يوم</p>
-      <table>${row('رصيد قبل الفترة', e(this.workerText(m.before)))}${row('الأجر المستحق (' + m.how + ')', this.fmt(m.gross))}${row('حوافز', '+ ' + this.fmt(m.inc))}${row('خصومات', '− ' + this.fmt(m.ded))}${row('سلف', '− ' + this.fmt(m.adv))}${row('اتصرف من الراتب', '− ' + this.fmt(m.paid))}
-      <tr><th>الباقي</th><th>${e(this.workerText(m.remain))}</th></tr></table>
-      ${m.items.length ? `<h3>الحركات</h3><table><tr><th>التاريخ</th><th>البيان</th><th>المبلغ</th></tr>${m.items.map(t => `<tr><td>${e(this.fmtDate(t.Date))}</td><td>${e(this.wmRowText(t))}</td><td>${this.fmt(t.Type === 'راتب' ? t.Amount : t.Amount)}</td></tr>`).join('')}</table>` : ''}
-      <p style="margin-top:30px">توقيع العامل: ..................</p>`;
-    this.printHtml('حساب ' + m.w.Name, body);
+    this.printHtml('حساب ' + m.w.Name, this.docHtml({
+      title: 'كشف مرتب', no: this.periodLabel(m.period), party: { l: 'العامل', n: m.w.Name, x: [m.w.Job, m.w.Phone && 'ت: \u200e' + m.w.Phone] }, info: [['الفترة', this.shortRange(m.period)], ['الحضور', this.fmt(m.days) + ' يوم'], ['الأجر', m.how]],
+      tables: [{ head: ['البند', 'المبلغ'], cls: ['r', 'n'], rows: [['رصيد قبل الفترة', this.workerText(m.before)], ['الأجر المستحق', m.gross], ['حوافز', '+' + this.fmt(m.inc)], ['خصومات', '-' + this.fmt(m.ded)], ['سلف', '-' + this.fmt(m.adv)], ['اتصرف من الراتب', '-' + this.fmt(m.paid)], { k: 't', c: ['الباقي', this.workerText(m.remain)] }] },
+        m.items.length && { t: 'الحركات', head: ['التاريخ', 'البيان', 'المبلغ'], cls: ['r', 'r', 'n'], rows: m.items.map(t => [this.fmtDate(t.Date), this.wmRowText(t), this.num(t.Amount)]) }],
+      sign: ['توقيع العامل', 'المعتمد']
+    }));
   }
 }));

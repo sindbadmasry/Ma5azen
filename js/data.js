@@ -2,7 +2,9 @@ window.KhordaParts.push(() => ({
     /* ---------- أدوات ---------- */
     num(v) { const n = Number(v); return isNaN(n) ? 0 : n; },
     round(n) { return Math.round(this.num(n) * 100) / 100; },
-    fmt(v) { return this.num(v).toLocaleString('en-US', { maximumFractionDigits: 2 }); },
+    fmt(v) { return NUM_FMT.format(this.num(v)); },
+    /* رقم الكمية: لحد 3 أرقام عشرية، فالوزن بالطن بيظهر بالكيلو بالظبط (الفلوس رقمين بس) */
+    qfmt(v) { return QTY_FMT.format(this.num(v)); },
     pad(n) { return String(n).padStart(2, '0'); },
     today() { const d = new Date(); return d.getFullYear() + '-' + this.pad(d.getMonth() + 1) + '-' + this.pad(d.getDate()); },
     thisMonth() { return this.today().slice(0, 7); },
@@ -26,7 +28,10 @@ window.KhordaParts.push(() => ({
       this.toast.timer = setTimeout(() => this.toast.show = false, 3500);
     },
     confirmAction(message, fn, ok) { this.confirmBox = { show: true, message, fn, ok: ok || '' }; },
+    /* سؤال عادي (تسجيل/نقل) بلون التطبيق، والأحمر للحذف والإيقاف بس */
+    get confirmCalm() { const t = this.confirmBox.ok || ''; return !!t && !/حذف|شيل|سيب|إيقاف|أرشف|انقل|امسح|استرجاع/.test(t); },
     runConfirm() { const fn = this.confirmBox.fn; this.confirmBox.show = false; if (fn) fn(); },
+    cancelConfirm() { const no = this.confirmBox.no; this.confirmBox.show = false; if (no) no(); },
     escape(s) { return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); },
     dateParam(d) { return d === this.today() ? '' : d; },
     /* عند التعديل: لو اليوم لم يتغير نحتفظ بالوقت الأصلي */
@@ -46,23 +51,18 @@ window.KhordaParts.push(() => ({
       return res;
     },
     async callApiRaw(action, data = {}, url, opts = {}) {
-      if (!url && this.isCloud) {
-        if (!this.cloudReady) return { success: false, error: 'إعدادات Firebase غير موجودة على هذا الجهاز. افتح رابط الدعوة مرة أخرى' };
-        try {
-          const res = await this.cloudEngine().request({ action, data, token: this.token, ref: opts.ref || '', withData: !!opts.withData, fresh: !!opts.fresh });
-          this.online = !(res && res.offline);
-          if (res && res.authError) { this.notify(res.error, 'error'); this.logout(); }
-          return res;
-        } catch (e) { return { success: false, error: 'خطأ في الاتصال بـ Firebase: ' + (e.message || e) }; }
-      }
-      if (!url && this.isOffline) {
-        try {
-          const res = await KhordaLocal.engine(this.company.id).request({ action, data, token: this.token, ref: opts.ref || '', withData: !!opts.withData });
-          if (res && res.authError) { this.notify(res.error, 'error'); this.logout(); }
-          return res;
-        } catch (e) { return { success: false, error: 'خطأ في قاعدة البيانات المحلية: ' + (e.message || e) }; }
-      }
-      return { success: false, error: 'هذه الشركة على نظام Google Sheets القديم وتم إلغاؤه. استخدم شركة أوفلاين أو أونلاين (Firebase)' };
+      const c = this.company;
+      if (!c || (c.mode !== 'cloud' && c.mode !== 'offline')) return { success: false, error: 'مفيش شركة مفتوحة' };
+      const cloud = c.mode === 'cloud';
+      if (cloud && !this.cloudReady) return { success: false, error: 'إعدادات Firebase غير موجودة على هذا الجهاز' };
+      try {
+        const res = await this.engineOf(c).request({ action, data, token: this.token, ref: opts.ref || '', withData: !!opts.withData, fresh: !!opts.fresh });
+        // البيانات متعلّم عليها شركتها: لو الشركة اتقفلت قبل ما ترجع ما تتعرضش مكان غيرها
+        [res, res && res.data].forEach(x => { if (x && typeof x === 'object') Object.defineProperty(x, '__co', { value: c.id, configurable: true }); });
+        if (cloud) this.online = !(res && res.offline);
+        if (res && res.authError && this.company && this.company.id === c.id) { this.notify(res.error, 'error'); this.logout(); }
+        return res;
+      } catch (e) { return { success: false, error: (cloud ? 'خطأ في الاتصال بـ Firebase: ' : 'خطأ في قاعدة البيانات المحلية: ') + (e.message || e) }; }
     },
     uuid() { return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10); },
     /* opts.queue: لو انقطع الإنترنت تُحفظ العملية على الجهاز وتُرسل لاحقاً (للإضافات فقط) */
@@ -89,17 +89,25 @@ window.KhordaParts.push(() => ({
     async flushQueue() {
       if (this.flushing || (this.readMode && this.readMode.on) || !this.queue.length || !this.isLoggedIn || this.isOffline) return;
       this.flushing = true;
+      const id = this.company.id, here = () => !!this.company && this.company.id === id;
       let sent = 0, failed = 0;
-      while (this.queue.length) {
+      while (here() && this.queue.length) {
         const it = this.queue[0];
         const res = await this.callApi(it.action, it.data, null, { ref: it.ref });
         if (!res || res.offline || res.authError) break;
+        if (!here()) {
+          // اتنقل لشركة تانية في النص: طابور الشركة دي محفوظ لوحده
+          const q = JSON.parse(this.storageGet(QUEUE_KEY + ':' + id) || '[]').filter(x => x.ref !== it.ref);
+          this.storageSet(QUEUE_KEY + ':' + id, JSON.stringify(q));
+          if (!res.success) this.storageSet(FAILED_KEY + ':' + id, JSON.stringify(JSON.parse(this.storageGet(FAILED_KEY + ':' + id) || '[]').concat([{ ...it, error: res.error || 'خطأ' }])));
+          break;
+        }
         this.queue.shift();
         if (res.success) sent++; else { failed++; this.failedQueue.push({ ...it, error: res.error || 'خطأ' }); }
         this.saveQueue();
       }
       this.flushing = false;
-      if (sent || failed) {
+      if ((sent || failed) && here()) {
         this.notify(failed ? 'تم إرسال ' + sent + ' عملية، و' + failed + ' عملية رفضها الخادم' : 'تم إرسال ' + sent + ' عملية محفوظة', failed ? 'error' : 'ok');
         await this.fetchData();
       }
@@ -113,29 +121,23 @@ window.KhordaParts.push(() => ({
 
     /* ---------- الدخول ---------- */
     async login() {
+      const f = this.loginForm;
       if (!this.company) return;
-      if (!this.isOffline && !this.isCloud) return this.notify('نظام Google Sheets القديم تم إلغاؤه. احذف هذه الشركة من الجهاز وأنشئ شركة جديدة واسترجع فيها نسخة احتياطية', 'error');
-      if (!this.loginForm.username || !this.loginForm.password) return this.notify('أدخل اسم المستخدم وكلمة المرور', 'error');
+      if (!f.username || !f.password) return this.notify('أدخل اسم المستخدم وكلمة المرور', 'error');
       this.loading = true;
-      const res = await this.callApi('login', this.loginForm);
+      const res = await this.callApi('login', f);
       this.loading = false;
-      if (res && res.success) {
-        this.user = res.user; this.token = res.token; this.isLoggedIn = true; this.currentTab = 'home';
-        this.storageSet(this.ck(SESSION_KEY), JSON.stringify({ user: res.user, token: res.token }));
-        this.loginForm.password = '';
-        await this.fetchData();
-        this.flushQueue();
-        this.afterLogin();
-      } else {
-        this.notify(res && res.error || 'خطأ في تسجيل الدخول', 'error');
-      }
+      if (!res || !res.success) return this.notify(res && res.error || 'خطأ في تسجيل الدخول', 'error');
+      this.saveSession(this.company.id, res.user, res.token);
+      this.loginForm.password = '';
+      await this.selectCompany(this.company);
     },
     logout() {
       if (this.isCloud && this.cloudReady) { try { this.cloudEngine().logout(); } catch (e) {} }
-      this.storageRemove(this.ck(SESSION_KEY));
+      if (this.company) this.dropSession(this.company.id);
+      this.closeForms();
       this.isLoggedIn = false; this.token = ''; this.user = { username: '', role: '' };
-      this.data = EMPTY_DATA();
-      this.storageRemove(this.ck(CACHE_KEY));
+      this.data = EMPTY_DATA(); this.navReset();
     },
     /* fresh: زرار التحديث — يقرأ من السيرفر مباشرة بدل نسخة الذاكرة */
     async fetchData(fresh) {
@@ -149,14 +151,22 @@ window.KhordaParts.push(() => ({
       else if (res && !res.authError && res.error !== 'no url') this.notify(res.error || 'تعذر تحميل البيانات', 'error');
     },
     applyData(res, cache = true) {
+      if (res && res.__co && this.company && res.__co !== this.company.id) return;
       if (this.readMode && this.readMode.on) cache = false;
       this.data = Object.assign(EMPTY_DATA(), res);
       this.refreshUsage();
-      this.settingsForm = { Shop_Name: this.setting('Shop_Name', ''), Shop_Phone: this.setting('Shop_Phone', '') };
       if (this.defaultWh && !this.whById(this.defaultWh)) this.defaultWh = '';
-      const shop = String(this.setting('Shop_Name', '') || '').trim();
-      if (shop && this.company && this.company.name !== shop) { this.company.name = shop; const c = this.companies.find(x => x.id === this.company.id); if (c) c.name = shop; this.saveCompanies(); }
+      if (!(this.readMode && this.readMode.on)) this.syncCompany();
       if (cache && !this.isOffline) { try { localStorage.setItem(this.ck(CACHE_KEY), JSON.stringify({ user: this.user.username, data: res })); } catch (e) {} }
+    },
+
+    /* اسم الشركة ولونها في قايمة الشركات من إعداداتها */
+    syncCompany() {
+      const c = this.company; if (!c) return;
+      const name = String(this.setting('Shop_Name', '') || '').trim() || c.name, color = Number(this.setting('Shop_Color', c.color)) || 0;
+      if (name === c.name && color === (Number(c.color) || 0)) return;
+      c.name = name; c.color = color;
+      this.saveCompanies();
     },
 
     /* ---------- مراجع ---------- */
@@ -239,17 +249,25 @@ window.KhordaParts.push(() => ({
       try { const l = typeof m.Packages === 'string' ? JSON.parse(m.Packages) : m.Packages; return Array.isArray(l) ? l : []; } catch (e) { return []; }
     },
     packOf(m, name) { return this.packs(m).find(p => p.Name === name); },
-    /* "253 قطعة" → "25 كرتونة + 3" بأكبر عبوة */
+    /* عبوة «طن = 1000 كجم» لصنف بالكيلو هي نفس وحدة العرض: الكمية مابتتكتبش بيها مرة تانية */
+    isTonPack(name, factor, unit) { return this.kgU(unit) && this.num(factor) === 1000 && /^(ال)?طن$|^ton$/i.test(String(name || '').trim()); },
+    /* العبوات اللي بتظهر وتتختار: من غير عبوة الطن، إلا لو السطر متسجل بيها (keep) أو ليها سعر مش موجود في الصنف نفسه.
+       سعر شرائها لو مختلف مابيتحسبش: الشراء بيحدّث سعر الصنف بس، فسعرها بيبقى قديم */
+    shownPacks(m, keep) {
+      const n = v => this.num(v), own = p => (n(p.Sell_Price) > 0 && Math.abs(n(p.Sell_Price) - n(m.Sell_Price) * 1000) > 0.01) || (n(p.Buy_Price) > 0 && !n(m.Buy_Price));
+      return this.packs(m).filter(p => p.Name === keep || !this.isTonPack(p.Name, p.Factor, m.Unit) || own(p));
+    },
+    /* "253 قطعة" → "25 كرتونة + 3 قطعة" بأكبر عبوة */
     packText(m, qty) {
-      const ps = this.packs(m).filter(p => this.num(p.Factor) > 1).sort((a, b) => b.Factor - a.Factor);
+      const ps = this.packs(m).filter(p => this.num(p.Factor) > 1 && !this.isTonPack(p.Name, p.Factor, m.Unit)).sort((a, b) => b.Factor - a.Factor);
       if (!ps.length) return '';
       const p = ps[0], f = this.num(p.Factor);
       const whole = Math.trunc(qty / f), rest = this.round(qty - whole * f);
-      return this.fmt(whole) + ' ' + p.Name + (rest ? ' + ' + this.fmt(rest) : '');
+      return this.fmt(whole) + ' ' + p.Name + (rest ? ' + ' + this.fmt(rest) + ' ' + (m.Unit || '') : '');
     },
     /* كل الكميات بتتعرض بالطن للأصناف اللي بالكيلو (التخزين بيفضل بالكيلو) */
     kgU(u) { return /كجم|كيلو|kg/i.test(String(u || '')); },
-    qtyT(q, unit) { return this.kgU(unit) ? this.fmt(this.rnd(this.num(q) / 1000, 3)) + ' طن' : this.fmt(q) + ' ' + (unit || ''); },
+    qtyT(q, unit) { return this.qfmt(this.numT(q, unit)) + ' ' + this.unitT(unit); },
     /* وحدة الصنف من رقمه أو من اسمه (سجل التعديلات بيحفظ الاسم بس) */
     unitOfRec(o) { o = o || {}; return (o.Material_ID && this.unitOf(o.Material_ID)) || ((this.materials.find(m => String(m.Name).trim() === String(o.Material_Name || '').trim()) || {}).Unit || ''); },
     unitT(unit) { return this.kgU(unit) ? 'طن' : (unit || ''); },
@@ -259,12 +277,12 @@ window.KhordaParts.push(() => ({
     txPrice(t) { return !t.Pack_Name && this.kgU(this.unitOf(t.Material_ID)) ? this.rnd(this.num(t.Unit_Price) * 1000, 2) : this.num(t.Unit_Price); },
     txQtyText(t) {
       const unit = this.unitOf(t.Material_ID);
-      if (t.Pack_Name) return this.fmt(t.Pack_Qty) + ' ' + t.Pack_Name + ' (' + this.qtyT(t.Qty, unit) + ')';
+      if (t.Pack_Name && !this.isTonPack(t.Pack_Name, t.Pack_Factor, unit)) return this.fmt(t.Pack_Qty) + ' ' + t.Pack_Name + ' (' + this.qtyT(t.Qty, unit) + ')';
       return this.qtyT(t.Qty, unit);
     },
     moveQtyText(m, q) {
       const unit = this.unitOf(m.Material_ID), f = this.num(m.Pack_Factor);
-      if (m.Pack_Name && f) return this.fmt(this.num(q) / f) + ' ' + m.Pack_Name + ' (' + this.qtyT(q, unit) + ')';
+      if (m.Pack_Name && f && !this.isTonPack(m.Pack_Name, f, unit)) return this.fmt(this.num(q) / f) + ' ' + m.Pack_Name + ' (' + this.qtyT(q, unit) + ')';
       return this.qtyT(q, unit);
     },
 

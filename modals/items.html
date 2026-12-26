@@ -1,142 +1,127 @@
-<!-- ===================== نافذة الصنف ===================== -->
-<div x-show="matModal.show" x-cloak class="page-modal fixed inset-0 z-[500] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4">
-  <div class="bg-white w-full max-w-lg rounded-t-lg sm:rounded-lg max-h-[96vh] overflow-y-auto custom-scrollbar inv-sheet mf">
-    <div class="pm-head inv-head">
-      <button @click="matModal.show = false" class="inv-x" title="إغلاق"><i class="fa-solid fa-xmark"></i></button>
-      <h3 class="font-black text-xl flex-1 min-w-0 truncate" x-text="matForm.ID ? 'تعديل ' + (matForm.Name || 'صنف') : 'صنف جديد'"></h3>
-    </div>
-    <div class="pm-body inv-body mf-body">
-      <div class="grid grid-cols-2 gap-2">
-        <div><label class="lbl" for="mf-name">الاسم</label><input id="mf-name" type="text" x-model="matForm.Name" placeholder="نحاس أحمر، خردة..." class="inp inp-lg" :class="matIss('name').some(x => x.lvl === 'err') ? 'inp-bad' : ''" autocomplete="off"></div>
-        <div><label class="lbl" for="mf-cat">التصنيف</label><input id="mf-cat" type="text" x-model="matForm.Category" list="matCatList" placeholder="حديد، نحاس..." class="inp inp-lg" autocomplete="off"></div>
-      </div>
-      <template x-for="x in matIss('name')" :key="x.t"><p class="wbox" :class="x.lvl === 'err' ? 'wb-err' : 'wb-warn'"><i class="fa-solid" :class="x.lvl === 'err' ? 'fa-circle-exclamation' : 'fa-triangle-exclamation'"></i><span x-text="x.t"></span></p></template>
+<!-- ===================== الصنف (صفحة نموذج) ===================== -->
+<div x-show="matModal.show" x-cloak class="o-page top mf" role="region" :aria-label="matForm.ID ? 'تعديل صنف' : 'صنف جديد'">
+  <div class="o-cp">
+    <div class="o-cp-1 pm-head"><button type="button" @click="matModal.show = false" class="o-ico o-back" title="رجوع من غير حفظ" aria-label="رجوع من غير حفظ"><i class="fa-solid fa-arrow-right"></i></button><nav class="o-bc" aria-label="المسار"><span><button type="button" @click="matModal.show = false" x-text="backTitle"></button></span><h3 class="last"><b x-text="matForm.ID ? 'تعديل ' + (matForm.Name || 'صنف') : 'صنف جديد'"></b></h3></nav></div>
+  </div>
+  <div class="o-fbar">
+    <button type="button" @click="saveMaterial()" class="o-btn o-pri btn-save" :class="matIssues.some(x => x.lvl === 'err') ? 'dim' : ''" x-text="matForm.ID ? 'حفظ التعديل' : 'حفظ الصنف'"></button>
+    <button type="button" @click="matModal.show = false" class="o-btn">إلغاء</button>
+    <ol class="o-steps" aria-hidden="true"><li :class="matForm.ID ? 'done' : 'cur'">جديد</li><li :class="matForm.ID ? 'cur' : ''">متسجّل</li></ol>
+  </div>
+  <div class="o-page-b">
+    <div class="o-sheet nar mf-body">
+      <div class="o-title"><div class="flex-1 min-w-0"><label class="lbl" for="mf-name">اسم الصنف</label><input id="mf-name" type="text" x-model="matForm.Name" placeholder="نحاس أحمر، خردة..." class="inp o-big-in" :class="matIss('name').some(x => x.lvl === 'err') ? 'inp-bad' : ''" autocomplete="off"></div></div>
+      <template x-for="x in matIss('name')" :key="x.t"><p class="o-al wbox" :class="x.lvl === 'err' ? 'r wb-err' : 'a wb-warn'"><i class="fa-solid" :class="x.lvl === 'err' ? 'fa-circle-exclamation' : 'fa-triangle-exclamation'"></i><span x-text="x.t"></span></p></template>
 
-      <!-- الوحدة: اختيار مش كتابة -->
-      <div>
-        <label class="lbl">بيتوزن ويتخزن بـ</label>
-        <div class="tseg tseg-full mf-units">
-          <button type="button" @click="matForm.uk = 'كجم'" :class="matForm.uk === 'كجم' ? 'on' : ''">كيلو</button>
-          <button type="button" @click="matForm.uk = 'طن'" :class="matForm.uk === 'طن' ? 'on' : ''">طن</button>
-          <button type="button" @click="matForm.uk = 'قطعة'" :class="matForm.uk === 'قطعة' ? 'on' : ''">قطعة</button>
-          <button type="button" @click="matForm.uk = 'x'; $nextTick(() => $refs.mfUx && $refs.mfUx.focus())" :class="matForm.uk === 'x' ? 'on' : ''">وحدة تانية</button>
+      <div class="o-g c2 mf-top">
+        <div>
+          <div class="o-fl"><label class="lbl" for="mf-cat">التصنيف</label><input id="mf-cat" type="text" x-model="matForm.Category" list="matCatList" placeholder="حديد، نحاس..." class="inp" autocomplete="off"></div>
+          <div class="o-fl"><span class="lbl">بيتوزن ويتخزن بـ</span><div>
+            <div class="o-rd mf-units" role="radiogroup" aria-label="وحدة الصنف">
+              <button type="button" role="radio" :aria-checked="matForm.uk === 'كجم'" @click="matForm.uk = 'كجم'" :class="matForm.uk === 'كجم' ? 'on' : ''">كيلو</button>
+              <button type="button" role="radio" :aria-checked="matForm.uk === 'طن'" @click="matForm.uk = 'طن'" :class="matForm.uk === 'طن' ? 'on' : ''">طن</button>
+              <button type="button" role="radio" :aria-checked="matForm.uk === 'قطعة'" @click="matForm.uk = 'قطعة'" :class="matForm.uk === 'قطعة' ? 'on' : ''">قطعة</button>
+              <button type="button" role="radio" :aria-checked="matForm.uk === 'x'" @click="matForm.uk = 'x'; $nextTick(() => $refs.mfUx && $refs.mfUx.focus())" :class="matForm.uk === 'x' ? 'on' : ''">وحدة تانية</button>
+            </div>
+            <input x-show="matForm.uk === 'x'" x-ref="mfUx" type="text" x-model="matForm.ux" placeholder="اسم الوحدة: لتر، متر، لفة..." class="inp" autocomplete="off" aria-label="اسم الوحدة">
+          </div></div>
         </div>
-        <input x-show="matForm.uk === 'x'" x-ref="mfUx" type="text" x-model="matForm.ux" placeholder="اسم الوحدة: لتر، متر، لفة..." class="inp mt-2" autocomplete="off">
+        <div>
+          <div class="o-fl"><label class="lbl" for="mf-buy">سعر الشراء المعتاد</label><div><input id="mf-buy" type="number" step="any" inputmode="decimal" x-model="matForm.Buy_Price" class="inp" placeholder="0"><small class="o-hint mf-hint" x-text="matPriceHint(matForm.Buy_Price)"></small></div></div>
+          <div class="o-fl" x-show="!matForm.For_Sorting"><label class="lbl" for="mf-sell">سعر البيع المعتاد</label><div><input id="mf-sell" type="number" step="any" inputmode="decimal" x-model="matForm.Sell_Price" class="inp" placeholder="0"><small class="o-hint mf-hint" x-text="matPriceHint(matForm.Sell_Price)"></small></div></div>
+        </div>
       </div>
-      <div x-show="matForm.bad" class="wbox wb-warn">
+
+      <div x-show="matForm.bad" class="o-al a wbox wb-warn">
         <i class="fa-solid fa-wand-magic-sparkles"></i>
-        <span class="flex-1" x-text="matForm.bad ? 'الوحدة كانت مكتوبة «' + matForm.bad.raw + '» — بقت «' + (matUnit || '؟') + '».' + (matForm.bad.n ? ' لو ' + fmt(matForm.bad.n) + ' ده وزن عبوة (شيكارة مثلاً) ضيفها تحت.' : '') : ''"></span>
-        <button type="button" x-show="matForm.bad && matForm.bad.n && !matForm.Packages.some(p => num(p.Factor) === matForm.bad.n)" @click="matAddPack(matForm.bad.n)" class="mini-use" x-text="matForm.bad ? '+ عبوة ' + fmt(matForm.bad.n) + ' ' + matUnit : ''"></button>
+        <span x-text="matForm.bad ? 'الوحدة كانت مكتوبة «' + matForm.bad.raw + '» — بقت «' + (matUnit || '؟') + '».' + (matForm.bad.n ? ' لو ' + fmt(matForm.bad.n) + ' ده وزن عبوة (شيكارة مثلاً) ضيفها تحت.' : '') : ''"></span>
+        <button type="button" x-show="matForm.bad && matForm.bad.n && !matForm.Packages.some(p => num(p.Factor) === matForm.bad.n)" @click="matAddPack(matForm.bad.n)" class="o-btn" x-text="matForm.bad ? '+ عبوة ' + fmt(matForm.bad.n) + ' ' + matUnit : ''"></button>
       </div>
       <template x-for="x in matIss('unit')" :key="x.t">
-        <div class="wbox flex-col items-stretch" :class="x.lvl === 'err' ? 'wb-err' : 'wb-warn'">
-          <p class="flex gap-2"><i class="fa-solid fa-triangle-exclamation mt-1"></i><span x-text="x.t"></span></p>
-          <label x-show="x.ack" class="ack-row mt-1" :class="matForm.unitOk ? 'ok' : ''"><input type="checkbox" x-model="matForm.unitOk" class="w-4 h-4"> <span x-text="'الكميات المتسجلة أصلاً ' + matBi(matUnit) + ' (الوحدة كانت غلط)'"></span></label>
+        <div class="o-al wbox mf-unit-al" :class="x.lvl === 'err' ? 'r wb-err' : 'a wb-warn'">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+          <div class="flex-1 min-w-0"><p x-text="x.t"></p>
+            <label x-show="x.ack" class="o-ck ack-row" :class="matForm.unitOk ? 'ok' : ''"><input type="checkbox" x-model="matForm.unitOk"> <span x-text="'الكميات المتسجلة أصلاً ' + matBi(matUnit) + ' (الوحدة كانت غلط)'"></span></label></div>
         </div>
       </template>
+      <template x-for="x in matIss('price')" :key="x.t"><p class="o-al a wbox wb-warn"><i class="fa-solid fa-triangle-exclamation"></i><span x-text="x.t"></span><button type="button" x-show="x.fix" @click="x.fix && x.fix.fn()" class="o-btn" x-text="x.fix ? x.fix.label : ''"></button></p></template>
 
-      <!-- العبوات -->
-      <div class="mf-packs">
-        <p class="mf-ph"><b>العبوات</b> <small>اختياري — شيكارة، كرتونة، ربطة...</small></p>
+      <div class="o-tabs" role="tablist">
+        <button type="button" role="tab" :aria-selected="!matForm.more" @click="matForm.more = false" :class="matForm.more ? '' : 'on'">العبوات <span x-show="matForm.Packages.length" class="o-badge" x-text="matForm.Packages.length"></span></button>
+        <button type="button" role="tab" :aria-selected="!!matForm.more" @click="matForm.more = true" class="fold-h" :class="matForm.more ? 'on' : ''">إعدادات تانية <small x-text="matMoreText"></small></button>
+      </div>
+
+      <!-- العبوات: شيكارة، كرتونة، ربطة... -->
+      <div class="o-tabp mf-packs" x-show="!matForm.more">
+        <div class="mf-lh"><span>العبوة</span><span>فيها كام</span><span>سعر شراء العبوة</span><span>سعر بيع العبوة</span><span></span></div>
         <template x-for="(p, i) in matForm.Packages" :key="i">
           <div class="mf-pk">
-            <div class="mf-pr">
-              <input type="text" x-model="p.Name" :data-pk="i" placeholder="شيكارة" class="inp" autocomplete="off">
-              <span class="eq">=</span>
-              <input type="number" step="any" x-model="p.Factor" placeholder="170" class="inp n">
-              <span class="u" x-text="matUnit || 'وحدة'"></span>
-              <button type="button" @click="matForm.Packages.splice(i, 1)" class="mf-del" title="شيل العبوة"><i class="fa-solid fa-trash"></i></button>
-            </div>
-            <template x-for="x in matIss('pack', i)" :key="x.t"><p class="mf-pi" :class="x.lvl === 'err' ? 'text-rose-700' : 'text-amber-800'"><i class="fa-solid fa-triangle-exclamation"></i> <span x-text="x.t"></span></p></template>
-            <button type="button" x-show="!p.open" @click="p.open = true" class="mf-lnk">+ سعر خاص للعبوة</button>
-            <div x-show="p.open" class="grid grid-cols-2 gap-2">
-              <label class="mf-pp"><small x-text="'شراء ال' + (String(p.Name || '').trim() || 'عبوة')"></small><input type="number" step="any" x-model="p.Buy_Price" :placeholder="matPackPh(p, 'Buy_Price')" class="inp"></label>
-              <label class="mf-pp"><small x-text="'بيع ال' + (String(p.Name || '').trim() || 'عبوة')"></small><input type="number" step="any" x-model="p.Sell_Price" :placeholder="matPackPh(p, 'Sell_Price')" class="inp"></label>
-            </div>
+            <label class="a"><small>العبوة</small><input type="text" x-model="p.Name" :data-pk="i" placeholder="شيكارة" class="inp" autocomplete="off"></label>
+            <label class="b"><small>فيها كام</small><span class="o-in"><input type="number" step="any" inputmode="decimal" x-model="p.Factor" placeholder="170" class="inp n"><span class="o-u" x-text="matUnit || 'وحدة'"></span></span></label>
+            <label><small x-text="'شراء ال' + (String(p.Name || '').trim() || 'عبوة')"></small><input type="number" step="any" inputmode="decimal" x-model="p.Buy_Price" :placeholder="matPackPh(p, 'Buy_Price')" class="inp"></label>
+            <label><small x-text="'بيع ال' + (String(p.Name || '').trim() || 'عبوة')"></small><input type="number" step="any" inputmode="decimal" x-model="p.Sell_Price" :placeholder="matPackPh(p, 'Sell_Price')" class="inp"></label>
+            <button type="button" @click="matForm.Packages.splice(i, 1)" class="o-ico" title="شيل العبوة" aria-label="شيل العبوة"><i class="fa-solid fa-trash"></i></button>
+            <template x-for="x in matIss('pack', i)" :key="x.t"><small class="o-hint mf-pi" :class="x.lvl === 'err' ? 'bad' : 'warn'"><i class="fa-solid fa-triangle-exclamation"></i> <span x-text="x.t"></span></small></template>
           </div>
         </template>
-        <div x-show="matForm.uk === 'كجم'" class="mf-pr ro"><span class="nm">طن</span><span class="eq">=</span><span class="nm n">1,000</span><span class="u">كجم</span><span class="mf-ready">جاهزة</span></div>
-        <button type="button" @click="matAddPack()" class="add-dash w-full"><i class="fa-solid fa-plus ml-1"></i> <span x-text="matForm.Packages.length ? 'عبوة تانية' : 'عبوة'"></span></button>
+        <div x-show="matForm.uk === 'كجم'" class="mf-pk mf-pr ro"><span class="a">طن</span><span class="b">1,000 كجم</span><span class="o-badge ob-g">جاهزة</span></div>
+        <button type="button" @click="matAddPack()" class="o-lnk add-dash" x-text="matForm.Packages.length ? 'إضافة عبوة تانية' : 'إضافة عبوة'"></button>
+        <p x-show="!matForm.Packages.length" class="o-hint">اختياري — لو بتشتري أو بتبيع بالشيكارة أو الكرتونة أو الربطة.</p>
       </div>
 
-      <!-- الأسعار -->
-      <div class="grid grid-cols-2 gap-2">
-        <div><label class="lbl" for="mf-buy">سعر الشراء المعتاد</label><input id="mf-buy" type="number" step="any" x-model="matForm.Buy_Price" class="inp inp-lg" placeholder="0"><p class="mf-hint" x-text="matPriceHint(matForm.Buy_Price)"></p></div>
-        <div x-show="!matForm.For_Sorting"><label class="lbl" for="mf-sell">سعر البيع المعتاد</label><input id="mf-sell" type="number" step="any" x-model="matForm.Sell_Price" class="inp inp-lg" placeholder="0"><p class="mf-hint" x-text="matPriceHint(matForm.Sell_Price)"></p></div>
+      <div x-show="matForm.more" class="o-tabp fold-b">
+        <label x-show="matForm.ID && (materialById(matForm.ID) || {}).For_Sorting === 'نعم'" class="o-ck mf-chk" :class="matForm.For_Sorting ? 'on' : ''"><input type="checkbox" x-model="matForm.For_Sorting"><span><b>خلطة للفرز</b><small>بضاعة مخلوطة بتتفرز لأصناف. رصيدها = اللي لسه ما اتفرزش.</small></span></label>
+        <div class="o-g c2">
+          <div class="o-fl" x-show="!matForm.For_Sorting && sortSources.length"><label class="lbl" for="mf-ex">سعر الاستخلاص</label><div><input id="mf-ex" type="number" step="any" inputmode="decimal" x-model="matForm.Extract_Price" class="inp" placeholder="لو بيطلع من فرز"><small class="o-hint mf-hint" x-text="matPriceHint(matForm.Extract_Price)"></small></div></div>
+          <div class="o-fl"><label class="lbl" for="mf-min">أقل رصيد</label><div><div class="o-in"><input id="mf-min" type="number" step="any" inputmode="decimal" x-model="matForm.Min_Stock" class="inp" placeholder="0"><span class="o-u" x-text="matQU"></span></div><small class="o-hint">نبّهني لما الرصيد يقل عن كده</small></div></div>
+          <div class="o-fl" x-show="!matForm.ID"><label class="lbl" for="mf-stock">موجود دلوقتي</label><div class="o-in"><input id="mf-stock" type="number" step="any" inputmode="decimal" x-model="matForm.Stock" class="inp" placeholder="0"><span class="o-u" x-text="matQU"></span></div></div>
+          <div class="o-fl" x-show="!matForm.ID && num(matForm.Stock) !== 0"><label class="lbl" for="mf-wh">في مخزن</label><select id="mf-wh" x-model="matForm.Warehouse_ID" class="inp"><template x-for="w in warehouses" :key="w.ID"><option :value="w.ID" x-text="w.Name" :selected="w.ID === matForm.Warehouse_ID"></option></template></select></div>
+          <div class="o-fl"><label class="lbl" for="matform-notes">ملاحظات</label><input id="matform-notes" type="text" x-model="matForm.Notes" class="inp"></div>
+        </div>
+        <p x-show="matForm.ID" class="o-hint">لتعديل الرصيد استخدم «جرد» من المخازن.</p>
       </div>
-      <template x-for="x in matIss('price')" :key="x.t"><p class="wbox wb-warn"><i class="fa-solid fa-triangle-exclamation"></i><span class="flex-1" x-text="x.t"></span><button type="button" x-show="x.fix" @click="x.fix && x.fix.fn()" class="mini-use" x-text="x.fix ? x.fix.label : ''"></button></p></template>
 
       <!-- هيتسجل إزاي -->
-      <div class="review-box">
-        <p class="rv-h"><i class="fa-solid fa-clipboard-check ml-1"></i> الصنف هيتسجل كده</p>
-        <p class="rv-t" x-html="matSummary"></p>
-      </div>
-
-      <!-- إعدادات تانية -->
-      <div class="fold">
-        <button type="button" @click="matForm.more = !matForm.more" class="fold-h"><i class="fa-solid fa-sliders text-slate-400"></i><span class="flex-1 text-right">إعدادات تانية</span><small x-text="matMoreText"></small><i class="fa-solid text-slate-400" :class="matForm.more ? 'fa-chevron-up' : 'fa-chevron-down'"></i></button>
-        <div x-show="matForm.more" class="fold-b space-y-3">
-          <label x-show="matForm.ID && (materialById(matForm.ID) || {}).For_Sorting === 'نعم'" class="mf-chk" :class="matForm.For_Sorting ? 'on' : ''"><input type="checkbox" x-model="matForm.For_Sorting" class="w-4 h-4 accent-teal-600"><span><b><i class="fa-solid fa-filter ml-1"></i> خلطة للفرز</b><small>بضاعة مخلوطة بتتفرز لأصناف. رصيدها = اللي لسه ما اتفرزش.</small></span></label>
-          <div x-show="!matForm.For_Sorting && sortSources.length"><label class="lbl">سعر الاستخلاص (لو بيطلع من فرز)</label><input type="number" step="any" x-model="matForm.Extract_Price" class="inp" placeholder="0"><p class="mf-hint" x-text="matPriceHint(matForm.Extract_Price)"></p></div>
-          <div><label class="lbl">نبّهني لما الرصيد يقل عن</label><input type="number" step="any" x-model="matForm.Min_Stock" class="inp" placeholder="0"><p class="mf-hint" x-text="matQU"></p></div>
-          <div x-show="!matForm.ID" class="grid grid-cols-2 gap-2">
-            <div><label class="lbl">موجود دلوقتي</label><input type="number" step="any" x-model="matForm.Stock" class="inp" placeholder="0"><p class="mf-hint" x-text="matQU"></p></div>
-            <div x-show="num(matForm.Stock) !== 0"><label class="lbl">في مخزن</label><select x-model="matForm.Warehouse_ID" class="inp"><template x-for="w in warehouses" :key="w.ID"><option :value="w.ID" x-text="w.Name" :selected="w.ID === matForm.Warehouse_ID"></option></template></select></div>
-          </div>
-          <p x-show="matForm.ID" class="mf-hint">لتعديل الرصيد استخدم «جرد» من المخازن.</p>
-          <div><label class="lbl">ملاحظات</label><input type="text" x-model="matForm.Notes" class="inp"></div>
-        </div>
-      </div>
-
-      <div class="save-row one">
-        <button @click="saveMaterial()" class="btn-save bg-emerald-600" :class="matIssues.some(x => x.lvl === 'err') ? 'opacity-50' : ''"><i class="fa-solid fa-floppy-disk"></i> <span x-text="matForm.ID ? 'حفظ التعديل' : 'حفظ الصنف'"></span></button>
-      </div>
+      <div class="review-box"><p class="rv-h">الصنف هيتسجل كده</p><p class="rv-t" x-html="matSummary"></p></div>
     </div>
   </div>
 </div>
 
-<!-- ===================== نافذة المخزن ===================== -->
-<div x-show="whModal.show" x-cloak class="fixed inset-0 z-[500] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-  <div class="bg-white w-full max-w-md rounded-lg p-6">
-    <h3 class="font-black text-xl mb-4" x-text="whForm.ID ? 'تعديل مخزن' : 'مخزن جديد'"></h3>
-    <div class="space-y-3">
-      <div><label class="lbl">اسم المخزن</label><input type="text" x-model="whForm.Name" placeholder="مخزن الطريق الدائري..." class="inp"></div>
-      <div><label class="lbl">المكان / العنوان</label><input type="text" x-model="whForm.Location" class="inp"></div>
-      <template x-if="!whForm.ID">
-        <div class="space-y-2">
-          <label class="flex items-center gap-2 text-xs font-black cursor-pointer"><input type="checkbox" x-model="whForm.createCashbox" class="w-4 h-4 accent-amber-600"> إنشاء خزنة خاصة بهذا المخزن</label>
-          <div x-show="whForm.createCashbox"><label class="lbl">رصيد افتتاحي للخزنة</label><input type="number" step="any" x-model="whForm.Opening_Balance" class="inp"></div>
-        </div>
-      </template>
-      <div><label class="lbl">ملاحظات</label><input type="text" x-model="whForm.Notes" class="inp"></div>
-      <div class="flex gap-2">
-        <button @click="whModal.show = false" class="flex-1 py-3 bg-slate-100 rounded-2xl font-black">إلغاء</button>
-        <button @click="saveWarehouse()" class="flex-1 py-3 bg-amber-600 text-white rounded-2xl font-black">حفظ</button>
+<!-- ===================== المخزن ===================== -->
+<div x-show="whModal.show" x-cloak class="o-dlg-bg" x-effect="dlgFx($el, whModal.show)">
+  <div class="o-dlg" role="dialog" aria-modal="true" :aria-label="whForm.ID ? 'تعديل مخزن' : 'مخزن جديد'">
+    <header><h3 x-text="whForm.ID ? 'تعديل مخزن' : 'مخزن جديد'"></h3><button type="button" data-x @click="whModal.show = false" class="o-ico" title="إغلاق" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
+    <div class="o-dlg-b">
+      <div class="o-g">
+        <div class="o-fl"><label class="lbl" for="whform-name">اسم المخزن</label><input id="whform-name" type="text" x-model="whForm.Name" placeholder="مخزن الطريق الدائري..." class="inp"></div>
+        <div class="o-fl"><label class="lbl" for="whform-location">المكان / العنوان</label><input id="whform-location" type="text" x-model="whForm.Location" class="inp"></div>
+        <template x-if="!whForm.ID"><div class="o-fl"><span class="lbl">الخزنة</span><label class="o-ck"><input type="checkbox" x-model="whForm.createCashbox"><span>إنشاء خزنة خاصة بهذا المخزن</span></label></div></template>
+        <template x-if="!whForm.ID && whForm.createCashbox"><div class="o-fl"><label class="lbl" for="whform-opening_balance">رصيد افتتاحي للخزنة</label><div class="o-in"><input id="whform-opening_balance" type="number" step="any" inputmode="decimal" x-model="whForm.Opening_Balance" class="inp"><span class="o-u">ج</span></div></div></template>
+        <div class="o-fl"><label class="lbl" for="whform-notes">ملاحظات</label><input id="whform-notes" type="text" x-model="whForm.Notes" class="inp"></div>
       </div>
     </div>
+    <footer>
+      <button type="button" @click="saveWarehouse()" class="o-btn o-pri">حفظ</button>
+      <button type="button" @click="whModal.show = false" class="o-btn">إلغاء</button>
+    </footer>
   </div>
 </div>
 
-<!-- ===================== نافذة الخزنة ===================== -->
-<div x-show="cbModal.show" x-cloak class="fixed inset-0 z-[500] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-  <div class="bg-white w-full max-w-md rounded-lg p-6">
-    <h3 class="font-black text-xl mb-4" x-text="cbForm.ID ? 'تعديل خزنة' : 'خزنة جديدة'"></h3>
-    <div class="space-y-3">
-      <div><label class="lbl">اسم الخزنة</label><input type="text" x-model="cbForm.Name" class="inp"></div>
-      <div x-show="!cbForm.isGeneral">
-        <label class="lbl">تابعة لمخزن</label>
-        <select x-model="cbForm.Warehouse_ID" class="inp">
-          <option value="">خزنة مستقلة</option>
-          <template x-for="w in warehouses" :key="w.ID"><option :value="w.ID" x-text="w.Name"></option></template>
-        </select>
-      </div>
-      <div><label class="lbl">الرصيد الافتتاحي</label><input type="number" step="any" x-model="cbForm.Opening_Balance" class="inp"></div>
-      <div><label class="lbl">ملاحظات</label><input type="text" x-model="cbForm.Notes" class="inp"></div>
-      <div class="flex gap-2">
-        <button @click="cbModal.show = false" class="flex-1 py-3 bg-slate-100 rounded-2xl font-black">إلغاء</button>
-        <button @click="saveCashbox()" class="flex-1 py-3 bg-amber-600 text-white rounded-2xl font-black">حفظ</button>
+<!-- ===================== الخزنة ===================== -->
+<div x-show="cbModal.show" x-cloak class="o-dlg-bg" x-effect="dlgFx($el, cbModal.show)">
+  <div class="o-dlg" role="dialog" aria-modal="true" :aria-label="cbForm.ID ? 'تعديل خزنة' : 'خزنة جديدة'">
+    <header><h3 x-text="cbForm.ID ? 'تعديل خزنة' : 'خزنة جديدة'"></h3><button type="button" data-x @click="cbModal.show = false" class="o-ico" title="إغلاق" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
+    <div class="o-dlg-b">
+      <div class="o-g">
+        <div class="o-fl"><label class="lbl" for="cbform-name">اسم الخزنة</label><input id="cbform-name" type="text" x-model="cbForm.Name" class="inp"></div>
+        <div class="o-fl" x-show="!cbForm.isGeneral"><label class="lbl" for="cb-wh">تابعة لمخزن</label><select id="cb-wh" x-model="cbForm.Warehouse_ID" class="inp"><option value="">خزنة مستقلة</option><template x-for="w in warehouses" :key="w.ID"><option :value="w.ID" x-text="w.Name"></option></template></select></div>
+        <div class="o-fl"><label class="lbl" for="cbform-opening_balance">الرصيد الافتتاحي</label><div class="o-in"><input id="cbform-opening_balance" type="number" step="any" inputmode="decimal" x-model="cbForm.Opening_Balance" class="inp"><span class="o-u">ج</span></div></div>
+        <div class="o-fl"><label class="lbl" for="cbform-notes">ملاحظات</label><input id="cbform-notes" type="text" x-model="cbForm.Notes" class="inp"></div>
       </div>
     </div>
+    <footer>
+      <button type="button" @click="saveCashbox()" class="o-btn o-pri">حفظ</button>
+      <button type="button" @click="cbModal.show = false" class="o-btn">إلغاء</button>
+    </footer>
   </div>
 </div>
-

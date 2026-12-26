@@ -1,77 +1,62 @@
-<!-- ===================== نافذة العميل/المورد ===================== -->
-<div x-show="partyModal.show" x-cloak class="fixed inset-0 z-[500] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-  <div class="bg-white w-full max-w-md rounded-lg p-6">
-    <h3 class="font-black text-xl mb-4" x-text="partyForm.ID ? 'تعديل البيانات' : 'إضافة عميل / مورد'"></h3>
-    <div class="space-y-3">
-      <div><label class="lbl">الاسم</label><input type="text" x-model="partyForm.Name" class="inp"></div>
-      <div><label class="lbl">الهاتف</label><input type="tel" x-model="partyForm.Phone" class="inp"></div>
-      <div><label class="lbl">النوع</label><select x-model="partyForm.Kind" class="inp"><option>مورد</option><option>عميل</option><option>مورد وعميل</option></select></div>
-      <div x-show="isAdmin">
-        <label class="lbl">رصيد افتتاحي (من قبل البرنامج)</label>
-        <div class="flex gap-2">
-          <input type="number" step="any" min="0" x-model="partyForm.OB" class="inp flex-1" id="party-ob" placeholder="0">
-          <button type="button" @click="partyForm.OB_Side = 'عليه'" class="px-3 rounded-xl text-sm font-black border-2" :class="partyForm.OB_Side === 'عليه' ? 'border-emerald-500 bg-emerald-50 text-emerald-700' : 'border-slate-100 text-slate-500'">عليه</button>
-          <button type="button" @click="partyForm.OB_Side = 'له'" class="px-3 rounded-xl text-sm font-black border-2" :class="partyForm.OB_Side === 'له' ? 'border-rose-500 bg-rose-50 text-rose-700' : 'border-slate-100 text-slate-500'">له</button>
-        </div>
-        <p class="text-[10px] font-bold text-slate-400 mt-1">«عليه» = فلوس لينا عنده ، «له» = فلوس ليه عندنا. بيظهر أول سطر في كشف حسابه. لو اعتمدت بداية رأس المال قبل كده، اعتمدها تاني بعد ما تسجل الأرصدة.</p>
+<!-- ===================== العميل / المورد ===================== -->
+<div x-show="partyModal.show" x-cloak class="o-dlg-bg" x-effect="dlgFx($el, partyModal.show)">
+  <div class="o-dlg" role="dialog" aria-modal="true" :aria-label="partyForm.ID ? 'تعديل البيانات' : 'إضافة عميل / مورد'">
+    <header><h3 x-text="partyForm.ID ? 'تعديل البيانات' : 'إضافة عميل / مورد'"></h3><button type="button" data-x @click="partyModal.show = false" class="o-ico" title="إغلاق" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
+    <div class="o-dlg-b">
+      <div class="o-g">
+        <div class="o-fl"><label class="lbl" for="partyform-name">الاسم</label><input id="partyform-name" type="text" x-model="partyForm.Name" class="inp"></div>
+        <div class="o-fl"><label class="lbl" for="party-kind">النوع</label><select id="party-kind" x-model="partyForm.Kind" class="inp"><option>مورد</option><option>عميل</option><option>مورد وعميل</option></select></div>
+        <div class="o-fl"><label class="lbl" for="party-tel">الهاتف</label><input id="party-tel" type="tel" x-model="partyForm.Phone" class="inp"></div>
+        <div class="o-fl" x-show="isAdmin"><label class="lbl" for="party-ob">رصيد افتتاحي</label><div>
+          <div class="o-in"><input type="number" step="any" min="0" inputmode="decimal" x-model="partyForm.OB" class="inp" id="party-ob" placeholder="0"><div class="o-sw sm" role="group" aria-label="الرصيد عليه ولا له"><button type="button" @click="partyForm.OB_Side = 'عليه'" :aria-pressed="partyForm.OB_Side === 'عليه'" :class="partyForm.OB_Side === 'عليه' ? 'on' : ''">عليه</button><button type="button" @click="partyForm.OB_Side = 'له'" :aria-pressed="partyForm.OB_Side === 'له'" :class="partyForm.OB_Side === 'له' ? 'on' : ''">له</button></div></div>
+          <small class="o-hint">من قبل البرنامج: «عليه» = فلوس لينا عنده، «له» = فلوس ليه عندنا. بيظهر أول سطر في كشف حسابه. لو اعتمدت بداية رأس المال قبل كده، اعتمدها تاني بعد ما تسجل الأرصدة.</small></div></div>
+        <div class="o-fl" x-show="isAdmin && partyForm.Kind !== 'مورد'"><label class="lbl" for="party-limit">حد الائتمان</label><div><input type="number" step="any" min="0" inputmode="decimal" x-model="partyForm.Credit_Limit" class="inp" id="party-limit" placeholder="من غير حد"><small class="o-hint">أقصى مبلغ يبقى عليه: لو فاتورة بيع هتعدّيه البرنامج بينبّه قبل الحفظ، وبيظهر في التنبيهات.</small></div></div>
+        <div class="o-fl" x-show="taxOn"><label class="lbl" for="party-taxno">رقم التسجيل الضريبي</label><input type="text" x-model="partyForm.Tax_No" class="inp" id="party-taxno" placeholder="اختياري — بيظهر في الفاتورة الضريبية"></div>
+        <div class="o-fl"><label class="lbl" for="partyform-notes">ملاحظات</label><input id="partyform-notes" type="text" x-model="partyForm.Notes" class="inp"></div>
       </div>
-      <div x-show="taxOn"><label class="lbl">رقم التسجيل الضريبي</label><input type="text" x-model="partyForm.Tax_No" class="inp" id="party-taxno" placeholder="اختياري — بيظهر في الفاتورة الضريبية"></div>
-      <div x-show="isAdmin && partyForm.Kind !== 'مورد'">
-        <label class="lbl">حد الائتمان (أقصى مبلغ يبقى عليه)</label>
-        <input type="number" step="any" min="0" x-model="partyForm.Credit_Limit" class="inp" id="party-limit" placeholder="من غير حد">
-        <p class="text-[10px] font-bold text-slate-400 mt-1">لو فاتورة بيع هتخلّي اللي عليه أكتر من كده، البرنامج بينبّه قبل الحفظ، وبيظهر في التنبيهات.</p>
-      </div>
-      <div><label class="lbl">ملاحظات</label><input type="text" x-model="partyForm.Notes" class="inp"></div>
-      <div class="flex gap-2">
-        <button @click="partyModal.show = false" class="flex-1 py-3 bg-slate-100 rounded-2xl font-black">إلغاء</button>
-        <button @click="saveParty()" class="flex-1 py-3 bg-amber-600 text-white rounded-2xl font-black">حفظ</button>
+    </div>
+    <footer>
+      <button type="button" @click="saveParty()" class="o-btn o-pri">حفظ</button>
+      <button type="button" @click="partyModal.show = false" class="o-btn">إلغاء</button>
+    </footer>
+  </div>
+</div>
+
+<!-- ===================== كشف الحساب (صفحة تقرير) ===================== -->
+<div x-show="ledger.show" x-cloak class="o-page up" role="region" :aria-label="ledgerTitle">
+  <div class="o-cp">
+    <div class="o-cp-1"><button type="button" data-x @click="ledger.show = false" class="o-ico o-back" title="رجوع" aria-label="رجوع"><i class="fa-solid fa-arrow-right"></i></button><nav class="o-bc" aria-label="المسار"><span><button type="button" @click="ledger.show = false" x-text="backTitle"></button></span><span class="last"><b x-text="ledgerTitle"></b></span></nav></div>
+    <div class="o-cp-3">
+      <button type="button" @click="printLedger()" class="o-btn" title="طباعة"><i class="fa-solid fa-print"></i><span class="o-hm">طباعة</span></button>
+      <button type="button" @click="asPdf(() => printLedger())" class="o-btn" title="مشاركة PDF"><i class="fa-solid fa-file-pdf"></i><span class="o-hm">PDF</span></button>
+      <button type="button" @click="exportLedger()" class="o-btn" title="تصدير Excel"><i class="fa-solid fa-file-excel"></i><span class="o-hm">Excel</span></button>
+    </div>
+  </div>
+  <div class="o-page-b">
+    <div class="o-rep">
+      <div class="o-rep-h"><h2 x-text="ledgerTitle"></h2><p class="o-rep-bal"><small>الرصيد</small> <b x-text="ledgerBalanceText(ledgerFinal)"></b></p></div>
+      <div class="o-rtw">
+        <table class="o-rt stk">
+          <thead><tr><th class="w1">التاريخ</th><th>البيان</th><th class="n" x-text="ledgerCols[0]"></th><th class="n" x-text="ledgerCols[1]"></th><th class="n">الرصيد</th><th x-show="isAdmin" class="w1"></th></tr></thead>
+          <tbody>
+            <template x-for="(r, i) in ledgerRows" :key="i">
+              <tr :class="r.opening ? 'l1' : ''">
+                <td class="w1" x-text="r.opening ? '—' : fmtDate(r.date)"></td>
+                <td class="hd" x-text="r.desc"></td>
+                <td class="n" :class="r.a ? '' : 'e'" :data-l="ledgerCols[0]" x-text="r.a ? fmt(r.a) : ''"></td>
+                <td class="n" :class="r.b ? '' : 'e'" :data-l="ledgerCols[1]" x-text="r.b ? fmt(r.b) : ''"></td>
+                <td class="n" data-l="الرصيد" x-text="ledgerBalanceText(r.balance)"></td>
+                <td x-show="isAdmin" class="w1 ac"><template x-if="r.ref"><span class="o-acts">
+                  <button type="button" @click="openEdit(r.ref)" class="o-ico" title="تعديل" aria-label="تعديل"><i class="fa-solid fa-pen"></i></button>
+                  <button type="button" x-show="r.ref.type !== 'tax'" @click="confirmDelete(deleteActionOf(r.ref.type), r.ref.rec.ID, 'حذف هذه الحركة؟')" class="o-ico" title="حذف" aria-label="حذف"><i class="fa-solid fa-trash"></i></button>
+                </span></template></td>
+              </tr>
+            </template>
+            <tr x-show="!ledgerRows.length"><td colspan="6" class="o-none">لا توجد حركات</td></tr>
+          </tbody>
+          <tfoot x-show="ledgerRows.length"><tr><td colspan="2" class="hd">الإجمالي</td><td class="n" :data-l="ledgerCols[0]" x-text="fmt(ledgerRows.reduce((s, r) => s + num(r.a), 0))"></td><td class="n" :data-l="ledgerCols[1]" x-text="fmt(ledgerRows.reduce((s, r) => s + num(r.b), 0))"></td><td class="n" data-l="الرصيد" x-text="ledgerBalanceText(ledgerFinal)"></td><td x-show="isAdmin"></td></tr></tfoot>
+        </table>
       </div>
     </div>
   </div>
 </div>
-
-<!-- ===================== كشف الحساب ===================== -->
-<div x-show="ledger.show" x-cloak class="fixed inset-0 z-[500] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4">
-  <div class="bg-white w-full max-w-2xl rounded-t-lg sm:rounded-lg p-6 max-h-[92vh] flex flex-col">
-    <div class="flex justify-between items-center mb-3">
-      <div>
-        <h3 class="font-black text-xl" x-text="ledgerTitle"></h3>
-        <p class="text-xs font-black text-amber-700" x-text="'الرصيد: ' + ledgerBalanceText(ledgerFinal)"></p>
-      </div>
-      <div class="flex gap-2">
-        <button @click="printLedger()" class="p-2 bg-slate-100 rounded-xl text-slate-600"><i class="fa-solid fa-print"></i></button>
-                <button @click="asPdf(() => printLedger())" class="p-2 bg-rose-50 rounded-xl text-rose-700" title="مشاركة PDF"><i class="fa-solid fa-file-pdf"></i></button>
-        <button @click="exportLedger()" class="p-2 bg-emerald-50 rounded-xl text-emerald-700" title="تصدير Excel"><i class="fa-solid fa-file-excel"></i></button>
-        <button @click="ledger.show = false" class="p-2 text-slate-400 text-xl"><i class="fa-solid fa-xmark"></i></button>
-      </div>
-    </div>
-    <div class="overflow-auto custom-scrollbar flex-1">
-      <table class="w-full text-xs">
-        <thead class="bg-slate-50 text-slate-500 sticky top-0">
-          <tr><th class="p-2 text-right">التاريخ</th><th class="p-2 text-right">البيان</th><th class="p-2" x-text="ledgerCols[0]"></th><th class="p-2" x-text="ledgerCols[1]"></th><th class="p-2">الرصيد</th><th x-show="isAdmin" class="p-2"></th></tr>
-        </thead>
-        <tbody>
-          <template x-for="(r, i) in ledgerRows" :key="i">
-            <tr class="border-t font-bold">
-              <td class="p-2 whitespace-nowrap" x-text="r.opening ? '—' : fmtDate(r.date)"></td>
-              <td class="p-2" x-text="r.desc"></td>
-              <td class="p-2 text-center text-emerald-600" x-text="r.a ? fmt(r.a) : ''"></td>
-              <td class="p-2 text-center text-rose-600" x-text="r.b ? fmt(r.b) : ''"></td>
-              <td class="p-2 text-center tabular-nums whitespace-nowrap" x-text="ledgerBalanceText(r.balance)"></td>
-              <td x-show="isAdmin" class="p-2 whitespace-nowrap">
-                <template x-if="r.ref">
-                  <span class="flex gap-2">
-                    <button @click="openEdit(r.ref)" class="text-slate-400 hover:text-amber-600"><i class="fa-solid fa-pen"></i></button>
-                    <button x-show="r.ref.type !== 'tax'" @click="confirmDelete(deleteActionOf(r.ref.type), r.ref.rec.ID, 'حذف هذه الحركة؟')" class="text-slate-400 hover:text-rose-600"><i class="fa-solid fa-trash"></i></button>
-                  </span>
-                </template>
-              </td>
-            </tr>
-          </template>
-          <tr x-show="!ledgerRows.length"><td colspan="6" class="p-4 text-center text-slate-400">لا توجد حركات</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </div>
-</div>
-

@@ -7,14 +7,14 @@ let ok=0,fail=0;const eq=(n,a,b)=>{const p=JSON.stringify(a)===JSON.stringify(b)
  await app(async x=>{x.openWizard('offline');x.wizard.name='ورشة';x.wizard.pass='1234';x.wizard.pass2='1234';await x.createOffline();});await p.waitForTimeout(800);
  eq('week starts Saturday',await app(x=>[x.weekStart('2026-12-01'),x.weekStart('2026-11-28'),x.weekStart('2026-12-04'),x.periodLabel('W2026-11-28')]),['2026-11-28','2026-11-28','2026-11-28','أسبوع 11/28 إلى 12/04']);
  // add weekly worker via UI
- await p.click('nav.bottombar >> text=الحسابات');await p.click('.acc-hub >> text=العمال');await p.click('button:has-text("إضافة عامل")');
+ await p.click('nav.bottombar >> text=الحسابات');await p.click('.acc-hub >> text=العمال');await p.click('.o-new > button');
  const wm=p.locator('div[x-show="workerModal.show"]');await wm.locator('input[type=text]').nth(0).fill('سعيد');
  await wm.locator('button:has-text("راتب أسبوعي")').click();
  eq('rate label weekly',await wm.locator('label:has-text("الراتب الأسبوعي")').count(),1);
  await wm.locator('input[type=number]').nth(0).fill('1200');await wm.locator('button:has-text("حفظ")').click();await p.waitForTimeout(600);
  const w=await app(x=>x.workers.find(w=>w.Name==='سعيد'));
  eq('weekly worker saved',[w.Pay_Type,w.Rate],['أسبوعي',1200]);
- eq('card label',(await p.locator('div.bg-white.p-4:has(span:text-is("سعيد"))').first().innerText()).includes('أسبوعي 1,200'),true);
+ eq('card label',(await p.locator('.o-card:has-text("سعيد")').first().innerText()).replace(/\s+/g,' ').includes('أسبوعي 1,200'),true);
  // loan 200 + 5 attendance days in the week of 2026-11-28
  await app(async (x,id)=>{await x.callApi('saveWorkerTx',{Worker_ID:id,Type:'سلفة',Amount:200});for(const d of ['2026-11-28','2026-11-29','2026-11-30','2026-12-01','2026-12-02'])await x.callApi('saveAttendance',{Day:d,items:[{Worker_ID:id,Status:'حاضر'}]});await x.callApi('saveAttendance',{Day:'2026-12-05',items:[{Worker_ID:id,Status:'حاضر'}]});await x.fetchData();},w.ID);
  eq('attendance in week (excludes next week day)',await app((x,id)=>x.attendanceDaysIn(id,'W2026-11-28'),w.ID),5);

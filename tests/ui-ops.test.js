@@ -24,19 +24,19 @@ const ids=await app(async x=>{const A=async(a,d)=>{const r=await x.callApi(a,d);
  await A('saveInvoice',{Type:'بيع',Date:d(20),Warehouse_ID:'WH-MAIN',Party:'النور',lines:[{Material_ID:fe,Qty:5000,Unit_Price:14}]});
  await A('saveWriteOff',{Party:'الصيني',Type:'خصم مسموح',Amount:1000,Date:d(0)}).catch(()=>{});
  await x.fetchData();return {own,ext};});
-const vr=await app(x=>{x.veh.from='';x.veh.to='';return x.vehicleReport.rows.map(r=>[r.name,r.trips,r.tons,r.cost,r.perTon]);});
+const vr=await app(x=>{x.setAll();return x.vehicleReport.rows.map(r=>[r.name,r.trips,r.tons,r.cost,r.perTon]);});
 eq('vehicle report rows',vr,[['ربع نقل',1,19,3000,157.89],['عربية محمود',1,10,2000,200],['على المورد / العميل',1,5,0,0]]);
-eq('own vs external per ton',await app(x=>{x.veh.from='';return x.vehicleReport.rows.find(r=>r.name==='ربع نقل').vsExt;}),-42.11);
+eq('own vs external per ton',await app(x=>{return x.vehicleReport.rows.find(r=>r.name==='ربع نقل').vsExt;}),-42.11);
 eq('external transport on carrier account',await app(x=>x.partyBalance('محمود الناقل')),-2000);
 // اختيار العربية في الفاتورة بيملا الناقل
 await app(x=>{x.openTxModal('شراء');});await W(200);
-await p.selectOption('.inv-veh select',ids.ext);await W(100);
+await p.click('.inv-t-tab');await p.selectOption('.inv-veh select',ids.ext);await W(100);
 eq('picking external vehicle fills carrier',await app(x=>[x.invForm.Vehicle_ID,x.invForm.T.on,x.invForm.T.Party,x.invForm.T.Pay,x.invForm.Truck_No]),[ids.ext,true,'محمود الناقل','credit','م ح 9']);
 await app(x=>{x.invModal.show=false;});
 // ربحية العملاء
-const pc=await app(x=>{x.prof.from='';x.prof.to='';x.prof.tab='c';return x.profitRows.map(r=>[r.name,r.total,r.net,r.days]);});
+const pc=await app(x=>{return x.profitList('c').map(r=>[r.name,r.total,r.net,r.days]);});
 eq('customer profit + collection days',pc.map(r=>[r[0],r[1],r[3]]),[['النور',70000,0],['الصيني',120000,30]]);
-const ps=await app(x=>{x.prof.tab='s';return x.profitRows.map(r=>[r.name,r.tons,r.idx,r.impurity,r.trTon]);});
+const ps=await app(x=>{return x.profitList('s').map(r=>[r.name,r.tons,r.idx,r.impurity,r.trTon]);});
 eq('supplier evaluation',ps,[['حسن',19,3.46,5,0],['سيد',10,-5.95,0,200],['علي',5,-1.24,0,0]]);
 // الميزانية
 await app(async x=>{x.openBudgets();x.editBudgets();x.bud.edit=[{cat:'سولار',v:2500},{cat:'أكل',v:1000}];await x.saveBudgets();x.bud.show=false;});
@@ -45,10 +45,15 @@ await app(async x=>{await x.callApi('saveExpense',{Category:'سولار',Amount:
 eq('budget rows this month',await app(x=>x.budgetNow.filter(r=>r.budget).map(r=>[r.cat,r.spent,r.pct])),[['سولار',2600,104],['أكل',850,85]]);
 eq('budget alerts',await app(x=>x.alerts.filter(a=>a.k.startsWith('bud')).map(a=>a.k)),['budover','budnear']);
 eq('expense form warns over budget',await app(x=>{x.openExpenseModal();x.expForm.Category='أكل';x.expForm.Amount=200;const n=x.expBudgetNote;x.expModal.show=false;return /هيعدّي ميزانية «أكل»/.test(n);}),true);
-await app(x=>{x.go('reports');});await W(200);
-eq('report cards',await p.locator('.rp-prof:visible, .rp-bud:visible, .rp-veh:visible').count(),3);
-await p.click('.rp-veh');await W(200);await app(x=>{x.veh.from='';});await W(150);
-eq('vehicle modal table',await p.locator('.veh-t tbody tr:visible').count()>=3,true);
+const V=require('./helpers/view')(p);
+await V.reports();
+eq('report cards',await p.locator('.o-view .o-card-t').allTextContents().then(l=>['ربحية العملاء','تقييم الموردين','ميزانية المصروفات','تقرير النقل'].filter(n=>!l.includes(n))),[]);
+eq('budget card shows what passed its budget',await V.rec('ميزانية المصروفات').locator('.o-card-side').textContent(),'1 بند عدّى');
+await V.reports('تقرير النقل');
+eq('vehicle report screen',[await V.count(),await app(x=>DO.last.rows.map(z=>z.r.name))],[3,['ربع نقل','عربية محمود','على المورد / العميل']]);
+await V.reports('ربحية العملاء');eq('customer profit screen',(await app(x=>DO.last.rows.map(z=>z.r.name))).sort(),['الصيني','النور']);
+await p.click('.o-segs button:has-text("تقييم الموردين")');await W(200);
+eq('suppliers beside it, back still goes to the reports',[(await app(x=>DO.last.rows.map(z=>z.r.name))).sort(),(await p.goBack(),await W(300),await app(x=>x.vw.act))],[['حسن','سيد','علي'],'reports']);
 eq('no errors',errs,[]);
 console.log(ok+' ok, '+fail+' failed');
 await b.close();srv.close();process.exit(fail?1:0);})();

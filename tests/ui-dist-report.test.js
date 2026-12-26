@@ -21,19 +21,21 @@ const ids=await app(async x=>{
 eq('distributed',[ids.d1,ids.d2],[true,true]);
 await app(x=>x.go('cash'));await p.waitForTimeout(300);
 await p.locator('button:has-text("تقرير التوزيع")').first().click();await p.waitForTimeout(300);
-const M=p.locator('div[x-show="distReport"]');
-eq('report open',await M.isVisible(),true);
+const M=p.locator('.o-vw');
+eq('report open',[await M.isVisible(),await app(x=>x.vw.act)],[true,'distrep']);
 const t=await app(x=>{const t=x.distTotals;return {total:t.total,count:t.count,und:t.undProfit,parts:t.parts.map(p=>[p.name,p.profits,p.withdrawals,p.balance]),batches:t.batches.map(b=>[b.from,b.to,b.profit,b.rows.map(r=>r.amount),!!b.last,b.changed])}});
 eq('totals',[t.total,t.count],[1500,2]);
 eq('undistributed (today sale 300)',t.und,300);
 eq('partners',t.parts,[['أحمد',900,200,700],['محمود',600,0,600]]);
 eq('batches newest first',t.batches,[['2026-11-16','2026-11-30',500,[300,200],true,0],['2026-11-01','2026-11-15',1000,[600,400],false,0]]);
 eq('cards shown',await M.locator('text=لم يوزع بعد').count()>0,true);
-eq('one delete button (last only)',await M.locator('button[title="حذف التوزيع"]:visible').count(),1);
+eq('a card per batch, newest first, with each share',await M.locator('.o-card:visible').evaluateAll(l=>l.map(c=>[c.querySelector('.o-card-t').textContent,[...c.querySelectorAll('.o-card-l b')].map(b=>b.textContent),c.querySelector('.o-card-v').textContent])),[['2026-11-16 ← 2026-11-30',['300','200'],'500'],['2026-11-01 ← 2026-11-15',['600','400'],'1,000']]);
+const del=()=>M.locator('.o-card button:visible').filter({hasText:'حذف التوزيع'});
+eq('one delete button (last only)',[await del().count(),await M.locator('.o-card:visible').first().locator('button',{hasText:'حذف التوزيع'}).count()],[1,1]);
 // تعديل بعد التوزيع يظهر تنبيه
 await app(async x=>{const inv=x.invoices.find(i=>x.dateKey(i.Date)==='2026-11-20');await x.callApi('deleteInvoice',{id:inv.ID});await x.fetchData();});await p.waitForTimeout(300);
 eq('changed warning',await app(x=>x.distTotals.batches[0].changed),-500);
-eq('warning visible',await M.locator('p:visible:has-text("اتعدلت بعد التوزيع")').count(),1);
+eq('warning visible',[await M.locator('.o-card .o-badge:visible',{hasText:'اتعدلت بعد التوزيع'}).count(),await M.locator('.o-card:visible').first().innerText().then(t=>t.includes('فرق -500'))],[1,true]);
 // حذف توزيع قديم مرفوض من السيرفر
 const old=await app(async x=>{const b=x.distTotals.batches[1];return (await x.callApi('deletePartnerTx',{id:b.firstId})).error||'';});
 eq('older batch delete refused',/آخر توزيع/.test(old),true);
@@ -46,11 +48,11 @@ eq('excel partner row',book['الشركاء'][4].slice(0,6),['أحمد',60,900,2
 eq('excel batch row',book['التوزيعات'][4].slice(0,6),['2026-11-16','2026-11-30',book['التوزيعات'][4][2],500,300,200]);
 // واتساب
 await app(x=>{window.__wa=[];window.open=u=>{window.__wa.push(u);return null;};});
-await M.locator('button[title="واتساب"]').click();
+await M.locator('.o-bar button:visible',{hasText:'واتساب'}).click();
 const wa=await p.evaluate(()=>decodeURIComponent(window.__wa[0]||''));
 eq('wa text',[wa.includes('تقرير توزيع الأرباح'),wa.includes('أحمد (60%)'),wa.includes('إجمالي الموزع: 1,500')],[true,true,true]);
 // حذف آخر توزيع من التقرير
-await M.locator('button[title="حذف التوزيع"]:visible').click();await p.waitForTimeout(200);
+await del().click();await p.waitForTimeout(200);
 await p.locator('button:has-text("تأكيد"):visible, button:has-text("نعم"):visible').first().click();await p.waitForTimeout(600);
 eq('last batch deleted',await app(x=>[x.distTotals.count,x.lastDistributed]),[1,'2026-11-15']);
 eq('no errors',errs,[]);

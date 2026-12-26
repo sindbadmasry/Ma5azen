@@ -1,6 +1,5 @@
 window.KhordaParts.push(() => ({
     sortF: { show: false, into: '', fromAdd: '', ton: false, ID: '', Source_ID: '', Warehouse_ID: '', Date: '', Notes: '', Waste_Qty: '', outputs: [] },
-    sortR: { show: false, from: '', to: '', src: '', wh: '' },
     /* ---------- الفرز القديم بالدفعات (للقراءة فقط) ---------- */
     get sortBatches() {
       return memo('sorts', this.data.Sorts, () => {
@@ -44,7 +43,7 @@ window.KhordaParts.push(() => ({
     sortKgU(u) { return this.convQty(1, u, 'كجم') === 1; },
     sortK(u) { return this.sortF.ton && this.sortKgU(u) ? 1000 : 1; },
     sortU(u) { return this.sortK(u) === 1000 ? 'طن' : (u || ''); },
-    sortQ(v, u) { return this.fmt(this.rnd(this.num(v) / this.sortK(u), 3)) + ' ' + this.sortU(u); },
+    sortQ(v, u) { return this.qfmt(this.num(v) / this.sortK(u)) + ' ' + this.sortU(u); },
     sortPer(v, u) { return this.fmt(this.rnd(this.num(v) * this.sortK(u), 4)) + ' لل' + this.sortU(u); },
     setSortTon(on, remember = true) {
       const f = this.sortF;
@@ -165,16 +164,12 @@ window.KhordaParts.push(() => ({
     },
 
     /* ===================== تقرير الفرز ===================== */
-    openSortRep() { this.sortR = { show: true, from: this.today().slice(0, 7) + '-01', to: this.today(), src: '', wh: '' }; },
-    get sortRepBatches() {
-      const r = this.sortR;
-      if (!r.show) return [];
-      return this.sortBatches.filter(b => { const k = this.dateKey(b.Date); return (!r.from || k >= r.from) && (!r.to || k <= r.to) && (!r.src || b.raw.Material_ID === r.src) && (!r.wh || b.Warehouse_ID === r.wh); })
-        .slice().sort(this.byDateDesc);
-    },
-    get sortRepSum() {
+    openSortRep() { this.openRep('sortrep'); },
+    get sortRepBatches() { return this.sortBatches.filter(b => this.inRange(b.Date) && this.inWh(b.Warehouse_ID)).sort(this.byDateDesc); },
+    /* ملخص عمليات فرز: لكل أصل اتفرز منه كام، وطلع منه إيه، والهالك */
+    sortRepOf(list) {
       const map = {};
-      this.sortRepBatches.forEach(b => {
+      list.forEach(b => {
         const id = b.raw.Material_ID, s = map[id] || (map[id] = { id, name: b.raw.Material_Name, unit: this.unitOf(id), n: 0, qty: 0, value: 0, waste: 0, wasteCost: 0, outs: {} });
         s.n++; s.qty += this.num(b.raw.Qty); s.value += this.num(b.raw.Value); s.waste += this.num(b.wasteQty); s.wasteCost += this.num(b.raw.Value) - b.outputValue;
         b.outputs.forEach(o => { const x = s.outs[o.Material_ID] || (s.outs[o.Material_ID] = { name: o.Material_Name, unit: this.unitOf(o.Material_ID), qty: 0, value: 0 }); x.qty += this.num(o.Qty); x.value += this.num(o.Value); });
@@ -184,13 +179,15 @@ window.KhordaParts.push(() => ({
         .sort((a, b) => b.qty - a.qty);
     },
     sortBatchPrice(o) { return this.num(o.Qty) ? this.round(this.num(o.Value) / this.num(o.Qty)) : 0; },
-    printSortRep() {
-      const e = s => this.escape(s), r = this.sortR;
-      const sums = this.sortRepSum.map(s => `<h3>${e(s.name)}</h3><p class="muted">${s.n} عملية · اتفرز ${e(this.qtyT(s.qty, s.unit))} بقيمة ${this.fmt(s.value)} · هالك ${e(this.qtyT(s.waste, s.unit))} (${s.wastePct}%) بقيمة ${this.fmt(s.wasteCost)}</p>
-        <table><tr><th>الناتج</th><th>الكمية</th><th>النسبة</th><th>متوسط السعر</th><th>القيمة</th></tr>${s.outs.map(o => `<tr><td>${e(o.name)}</td><td>${e(this.qtyT(o.qty, o.unit))}</td><td>${o.pct === null ? '—' : o.pct + '%'}</td><td>${e(this.perT(o.price, o.unit))}</td><td>${this.fmt(o.value)}</td></tr>`).join('')}</table>`).join('');
-      const det = this.sortRepBatches.map(b => `<tr><td>${e(this.fmtDate(b.Date))}</td><td>${e(b.raw.Material_Name)} ${e(this.qtyT(b.raw.Qty, this.unitOf(b.raw.Material_ID)))}</td><td>${b.outputs.map(o => e(o.Material_Name) + ' ' + e(this.qtyT(o.Qty, this.unitOf(o.Material_ID))) + ' × ' + e(this.perT(this.sortBatchPrice(o), this.unitOf(o.Material_ID)))).join('<br>')}</td><td>${e(this.qtyT(b.wasteQty, this.unitOf(b.raw.Material_ID)))}</td><td>${e(this.whName(b.Warehouse_ID))}</td></tr>`).join('');
-      this.printHtml('تقرير الفرز', `${this.printHeader()}<h3>تقرير الفرز</h3><p class="muted">${e(r.from ? 'من ' + this.fmtDate(r.from) : 'من البداية')} — ${e(r.to ? 'لحد ' + this.fmtDate(r.to) : 'لحد النهارده')}</p>${sums || '<p>مفيش عمليات فرز</p>'}
-        <h3>العمليات</h3><table><tr><th>التاريخ</th><th>الأصل</th><th>النواتج</th><th>هالك</th><th>المخزن</th></tr>${det}</table>`);
+    printSortRep(list) {
+      const L = (list || this.sortRepBatches).slice().sort(this.byDateDesc), U = id => this.unitOf(id);
+      this.printHtml('تقرير الفرز', this.docHtml({
+        title: 'تقرير الفرز', info: [['الفترة', this.docRange(this.filter.from, this.filter.to)], ['عدد العمليات', L.length]],
+        tables: this.sortRepOf(L).map(s => ({ t: s.name, note: s.n + ' عملية · اتفرز ' + this.qtyT(s.qty, s.unit) + ' بقيمة ' + this.fmt(s.value) + ' · هالك ' + this.qtyT(s.waste, s.unit) + ' (' + s.wastePct + '%) بقيمة ' + this.fmt(s.wasteCost),
+          head: ['الناتج', 'الكمية', 'النسبة', 'متوسط السعر', 'القيمة'], cls: ['r', 'n', 'n', 'n', 'n'], rows: s.outs.map(o => [o.name, this.qtyT(o.qty, o.unit), o.pct === null ? '—' : o.pct + '%', this.perT(o.price, o.unit), o.value]) }))
+          .concat([{ t: 'العمليات', none: 'مفيش عمليات فرز', head: ['التاريخ', 'الأصل', 'النواتج', 'هالك', 'المخزن'], cls: ['r', 'r', 'r', 'n', 'r'],
+            rows: L.map(b => [this.fmtDate(b.Date), b.raw.Material_Name + ' ' + this.qtyT(b.raw.Qty, U(b.raw.Material_ID)), { html: b.outputs.map(o => this.escape(o.Material_Name + ' ' + this.qtyT(o.Qty, U(o.Material_ID)) + ' × ' + this.perT(this.sortBatchPrice(o), U(o.Material_ID)))).join('<br>') }, this.qtyT(b.wasteQty, U(b.raw.Material_ID)), this.whName(b.Warehouse_ID)]) }])
+      }));
     },
 
     /* ---------- الفرز المستمر: خلطة مخصصة للفرز ← استخلاص ← تصفية ---------- */
@@ -298,7 +295,7 @@ window.KhordaParts.push(() => ({
     stPct(s) { return this.num(s.Qty) ? Math.round(this.num(s.Out_Qty) / this.num(s.Qty) * 1000) / 10 : 0; },
 
     /* ---------- كشف الفرز (لكل خلطة، حسب الفترة المختارة) ---------- */
-    openSortReport(srcId) { this.srep = { show: true, id: srcId || (this.sortSources[0] || {}).ID || '' }; },
+    openSortReport(srcId) { this.openRep('srcrep', srcId ? { rec: this.company.id + '|' + srcId } : null); },
     sortReportOf(srcId) {
       const src = this.materialById(srcId) || {}, inR = d => this.inRange(d);
       const lines = this.transactions.filter(t => String(t.Material_ID) === String(srcId) && inR(t.Date));
@@ -320,5 +317,15 @@ window.KhordaParts.push(() => ({
         gain: this.round(sum(ex, r => r.Gain) + sum(sts, s => s.Gain))
       };
     },
-    get sortReport() { return this.sortReportOf(this.srep.id); },
+    printSortReport(id) {
+      const r = this.sortReportOf(id), u = r.unit, q = v => this.qtyT(v, u), both = (a, b) => [q(a), b];
+      this.printHtml('كشف فرز ' + r.name, this.docHtml({
+        title: 'كشف فرز', no: r.name, info: [['الفترة', this.docRange(this.filter.from, this.filter.to)], ['نسبة الاستخراج', r.stQty ? r.pct + '%' : 'بعد أول تصفية'], ['الهالك', r.stQty && r.wastePct + '%'], [r.gain >= 0 ? 'مكسب الفرز' : 'خسارة الفرز', this.fmt(Math.abs(r.gain)) + ' ج']],
+        tables: [{ head: ['البيان', 'الكمية', 'القيمة'], cls: ['r', 'n', 'n'], rows: [['مشتريات'].concat(both(r.buyQty, r.buyValue)), ['المستخلص (' + r.exCount + ' عملية)', '—', r.exValue], r.sellQty && ['بيع خلطة زي ما هي'].concat(both(r.sellQty, r.sellValue)),
+          ['لسه ما اتصفاش'].concat(both(r.remQty, r.remValue)), ['مستخلص من آخر تصفية'].concat(both(r.pending.qty, r.pending.value)), { k: 't', c: [{ t: 'لسه ما رجعش', s: 2 }, Math.max(r.remValue - r.pending.value + r.pending.gain, 0)] }].filter(Boolean) },
+          { t: 'الأصناف المستخلصة', none: 'مفيش استخلاص في الفترة دي', head: ['الصنف', 'الكمية', 'القيمة'], cls: ['r', 'n', 'n'], rows: r.outputs.map(o => [o.name, this.qtyT(o.qty, o.unit), this.round(o.value)]) },
+          { t: 'التصفيات', none: 'مفيش تصفيات في الفترة دي', head: ['التاريخ', 'اتفرز', 'مستخلص', 'استخراج', 'هالك', 'التكلفة', 'القيمة', 'مكسب / خسارة'], cls: ['r', 'n', 'n', 'n', 'n', 'n', 'n', 'n'],
+            rows: r.settlements.map(s => [this.fmtDate(s.Date), q(s.Qty), q(s.Out_Qty), this.stPct(s) + '%', q(this.num(s.Qty) - this.num(s.Out_Qty)), this.num(s.Cost), this.num(s.Out_Value), this.num(s.Gain)]) }]
+      }));
+    }
 }));

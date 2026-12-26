@@ -1,7 +1,6 @@
 /* الضرايب والفاتورة الإلكترونية (بيتفتحوا ويتقفلوا من الإعدادات) + صلاحيات الموظف بالتفصيل */
 window.KhordaParts.push(() => ({
   TAX_PARTY: 'مصلحة الضرائب',
-  taxR: { show: false, from: '', to: '' },
   permEd: null,
 
   get taxOn() { return this.setting('Tax_On', '') === 'نعم'; },
@@ -25,37 +24,45 @@ window.KhordaParts.push(() => ({
   },
   async taxSave(key, val, msg) { return this.secSave(key, val, msg); },
 
-  /* ---------- إقرار القيمة المضافة ---------- */
-  openTaxReport() { const m = this.thisMonth(); this.taxR = { show: true, from: m + '-01', to: '' }; },
+  /* ---------- إقرار القيمة المضافة للفترة المختارة ---------- */
+  openTaxReport() { this.openRep('taxes'); },
   get taxReport() {
-    const { from, to } = this.taxR, inR = d => { const k = this.dateKey(d); return (!from || k >= from) && (!to || k <= to); };
-    const T = (this.data.Taxes || []).filter(t => inR(t.Date));
+    const inR = d => this.inRange(d), T = (this.data.Taxes || []).filter(t => inR(t.Date));
     const sum = (k, f) => this.round(T.filter(t => t.Kind === k).reduce((s, t) => s + this.num(t[f]), 0));
     const out = sum('مبيعات', 'Amount'), inp = sum('مشتريات', 'Amount');
     const paidAuth = this.round((this.data.Payments || []).filter(p => String(p.Party).trim() === this.TAX_PARTY && inR(p.Date)).reduce((s, p) => s + (p.Type === 'صرف' ? 1 : -1) * this.num(p.Amount), 0));
-    return { out, outBase: sum('مبيعات', 'Base'), inp, inpBase: sum('مشتريات', 'Base'), net: this.round(out - inp), paidAuth, bal: this.round(-this.partyBalance(this.TAX_PARTY)),
+    return { out, outBase: sum('مبيعات', 'Base'), inp, inpBase: sum('مشتريات', 'Base'), net: this.round(out - inp), paidAuth, bal: this.round(-this.partyBalance(this.TAX_PARTY)) || 0,
       rows: T.slice().sort((a, b) => this.dateKey(a.Date).localeCompare(this.dateKey(b.Date))) };
   },
-  exportTaxReport() {
-    const R = this.taxReport;
+  printTaxReport(rows) {
+    const R = this.taxReport, L = rows || R.rows;
+    this.printHtml('إقرار القيمة المضافة', this.docHtml({
+      title: 'إقرار القيمة المضافة', info: [['الفترة', this.docRange(this.filter.from, this.filter.to)], ['عدد الفواتير', L.length]],
+      tables: [{ head: ['البيان', 'القيمة', 'الضريبة'], cls: ['r', 'n', 'n'], rows: [['ضريبة المبيعات', R.outBase, R.out], ['(−) ضريبة المشتريات', R.inpBase, R.inp], { k: 't', c: [{ t: R.net >= 0 ? 'المطلوب توريده عن الفترة' : 'رصيد دائن لصالح الشركة', s: 2 }, Math.abs(R.net)] },
+        [{ t: 'اللي اتورد للمصلحة في الفترة', s: 2 }, R.paidAuth], [{ t: (R.bal < 0 ? 'للشركة عند المصلحة' : 'على الشركة للمصلحة') + ' دلوقتي (كل الفترات)', s: 2 }, Math.abs(R.bal)]] },
+        { t: 'الفواتير', none: 'مفيش فواتير ضريبية في الفترة دي', head: ['التاريخ', 'النوع', 'الطرف', 'رقم التسجيل', 'القيمة', 'الضريبة'], cls: ['r', 'r', 'r', 'r', 'n', 'n'], rows: L.map(t => [this.dateKey(t.Date), t.Kind, t.Party, this.partyTaxNo(t.Party) || '—', this.num(t.Base), this.num(t.Amount)]) }],
+      notes: ['الأرقام دي للمراجعة؛ الإقرار الرسمي بيتقدم على بوابة مصلحة الضرائب.']
+    }));
+  },
+  exportTaxReport(list) {
+    const R = this.taxReport, L = list || R.rows;
     this.exportExcel('vat', [{ name: 'الإقرار', head: ['البند', 'قيمة المبيعات/المشتريات', 'الضريبة'], rows: [['ضريبة المبيعات (مستحقة)', R.outBase, R.out], ['ضريبة المشتريات (تخصم)', R.inpBase, R.inp], ['الصافي المطلوب توريده', '', R.net], ['اللي اتورد للمصلحة في الفترة', '', R.paidAuth]] },
-      { name: 'الفواتير', head: ['التاريخ', 'النوع', 'الطرف', 'رقم التسجيل', 'الفاتورة', 'القيمة', 'النسبة %', 'الضريبة'], rows: R.rows.map(t => [this.dateKey(t.Date), t.Kind, t.Party, this.partyTaxNo(t.Party), t.Ref_ID, this.num(t.Base), this.num(t.Rate), this.num(t.Amount)]) }],
-      'إقرار القيمة المضافة ' + (this.taxR.from || '') + ' — ' + (this.taxR.to || this.today()));
+      { name: 'الفواتير', head: ['التاريخ', 'النوع', 'الطرف', 'رقم التسجيل', 'الفاتورة', 'القيمة', 'النسبة %', 'الضريبة'], rows: L.map(t => [this.dateKey(t.Date), t.Kind, t.Party, this.partyTaxNo(t.Party), t.Ref_ID, this.num(t.Base), this.num(t.Rate), this.num(t.Amount)]) }],
+      'إقرار القيمة المضافة ' + (this.filter.from || '') + ' — ' + (this.filter.to || this.today()));
   },
   partyTaxNo(n) { const p = (this.data.Parties || []).find(x => String(x.Name).trim() === String(n).trim()); return p ? p.Tax_No || '' : ''; },
 
   /* ---------- الفاتورة الضريبية والإلكترونية ---------- */
   printTaxInvoice(inv) {
-    const e = s => this.escape(s), t = this.invTaxRec(inv.ID), tax = t ? this.num(t.Amount) : 0, gross = this.round(inv.Total + tax);
-    const rows = inv.lines.map((l, i) => `<tr><td>${i + 1}</td><td>${e(l.Material_Name)}</td><td>${e(this.txQtyText(l))}</td><td>${this.fmt(l.Total)}</td><td>${t ? this.fmt(this.round(this.num(l.Total) * this.num(t.Rate) / 100)) : 0}</td><td>${this.fmt(this.round(this.num(l.Total) * (1 + (t ? this.num(t.Rate) : 0) / 100)))}</td></tr>`).join('');
-    const me = this.setting('Tax_No', ''), them = this.partyTaxNo(inv.Party);
-    const body = `${this.printHeader()}<h3>فاتورة ضريبية — ${e(inv.Type)}</h3>
-      <p class="muted">رقم: ${e(inv.ID)} — التاريخ: ${e(this.fmtDate(inv.Date, true))}${me ? ' — رقم التسجيل الضريبي: ' + e(me) : ''}</p>
-      <p><b>${inv.Type === 'شراء' ? 'المورد' : 'العميل'}:</b> ${e(inv.Party)}${them ? ` — <b>رقم التسجيل:</b> ${e(them)}` : ''}${inv.Truck_No ? ` — <b>العربية:</b> ${e(inv.Truck_No)}` : ''}${inv.Driver ? ` — <b>السواق:</b> ${e(inv.Driver)}` : ''}</p>
-      <table><tr><th>#</th><th>الصنف</th><th>الكمية</th><th>القيمة قبل الضريبة</th><th>الضريبة</th><th>الإجمالي</th></tr>${rows}</table>
-      <p>الإجمالي قبل الضريبة: ${this.fmt(inv.Total)} ج</p><p>ضريبة القيمة المضافة ${t ? this.num(t.Rate) + '%' : ''}: ${this.fmt(tax)} ج</p>
-      <p class="total">الإجمالي شامل الضريبة: ${this.fmt(gross)} ج</p>`;
-    this.printHtml('فاتورة ضريبية ' + inv.ID, body);
+    const t = this.invTaxRec(inv.ID), rate = t ? this.num(t.Rate) : 0, tax = t ? this.num(t.Amount) : 0, g = v => this.fmt(v) + ' ج';
+    this.printHtml('فاتورة ضريبية ' + inv.ID, this.docHtml({
+      title: 'فاتورة ضريبية — ' + inv.Type, no: inv.ID, party: this.docParty(inv.Type === 'شراء' ? 'المورد' : 'العميل', inv.Party, this.partyTaxNo(inv.Party)),
+      info: [['التاريخ', this.fmtDate(inv.Date, true)], ['رقم العربية', inv.Truck_No], ['السواق', inv.Driver]],
+      tables: [{ head: ['#', 'الصنف', 'الكمية', 'القيمة قبل الضريبة', 'الضريبة', 'الإجمالي'], cls: ['x', 'r', 'n', 'n', 'n', 'n'],
+        rows: inv.lines.map((l, i) => [i + 1, l.Material_Name, this.txQtyText(l), this.num(l.Total), this.round(this.num(l.Total) * rate / 100), this.round(this.num(l.Total) * (1 + rate / 100))]) }],
+      tot: [['الإجمالي قبل الضريبة', g(inv.Total)], ['ضريبة القيمة المضافة ' + (t ? rate + '%' : ''), g(tax)], ['الإجمالي شامل الضريبة', g(this.round(inv.Total + tax)), 't']],
+      notes: [inv.Notes && { html: '<b>ملاحظات:</b> ' + this.escape(inv.Notes) }]
+    }));
   },
   /* ملف الفاتورة بصيغة منظومة الفاتورة الإلكترونية (قبل التوقيع). الإرسال الفعلي محتاج بيانات التسجيل وشهادة التوقيع */
   eInvoiceDoc(inv) {
@@ -63,9 +70,10 @@ window.KhordaParts.push(() => ({
     const issuer = { type: 'B', id: this.setting('Tax_No', ''), name: this.shopName, address: { country: 'EG', governate: this.setting('ETA_Gov', ''), regionCity: this.setting('ETA_City', ''), street: this.setting('ETA_Street', ''), buildingNumber: this.setting('ETA_Building', ''), branchID: '0' } };
     const party = { type: this.partyTaxNo(inv.Party) ? 'B' : 'P', id: this.partyTaxNo(inv.Party), name: inv.Party, address: { country: 'EG', governate: '', regionCity: '', street: '', buildingNumber: '' } };
     const lines = inv.lines.map(l => {
-      const qty = this.kgU(this.unitOf(l.Material_ID)) && !l.Pack_Name ? r5(this.num(l.Qty) / 1000) : this.num(l.Pack_Name ? l.Pack_Qty : l.Qty), total = r5(this.num(l.Total)), tax = r5(total * rate / 100);
+      const u = this.unitOf(l.Material_ID), ton = this.kgU(u) && (!l.Pack_Name || this.isTonPack(l.Pack_Name, l.Pack_Factor, u));
+      const qty = ton ? r5(this.num(l.Qty) / 1000) : this.num(l.Pack_Name ? l.Pack_Qty : l.Qty), total = r5(this.num(l.Total)), tax = r5(total * rate / 100);
       const m = this.materialById(l.Material_ID) || {};
-      return { description: l.Material_Name, itemType: 'EGS', itemCode: m.ETA_Code || ('EG-' + (this.setting('Tax_No', '') || '0') + '-' + l.Material_ID), unitType: this.kgU(this.unitOf(l.Material_ID)) && !l.Pack_Name ? 'TNE' : 'EA', quantity: qty,
+      return { description: l.Material_Name, itemType: 'EGS', itemCode: m.ETA_Code || ('EG-' + (this.setting('Tax_No', '') || '0') + '-' + l.Material_ID), unitType: ton ? 'TNE' : 'EA', quantity: qty,
         internalCode: String(l.Material_ID), salesTotal: total, total: r5(total + tax), valueDifference: 0, totalTaxableFees: 0, netTotal: total, itemsDiscount: 0,
         unitValue: { currencySold: 'EGP', amountEGP: qty ? r5(total / qty) : 0 }, discount: { rate: 0, amount: 0 }, taxableItems: rate ? [{ taxType: 'T1', amount: tax, subType: 'V009', rate }] : [] };
     });

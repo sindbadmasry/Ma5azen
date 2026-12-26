@@ -6,13 +6,13 @@ const app=(fn,...a)=>p.evaluate(([f,a])=>{const x=document.body._x_dataStack[0];
 await p.goto('http://127.0.0.1:5196/index.html');await p.waitForFunction(()=>document.body._x_dataStack&&document.body._x_dataStack[0],null,{timeout:20000});await p.waitForTimeout(300);
 await app(async x=>{x.openWizard('offline');Object.assign(x.wizard,{name:'خردة',pass:'1234',pass2:'1234'});await x.createOffline();});await p.waitForTimeout(400);
 const cu=await app(async x=>{const r=await x.callApi('saveMaterial',{Name:'نحاس',Unit:'كجم',Buy_Price:100,Sell_Price:120});await x.callApi('saveWarehouse',{Name:'مخزن 2'});await x.fetchData();return r.id;});
-await app(x=>x.currentTab='home');await p.click('.hm-act:has-text("شراء")');await p.waitForTimeout(300);
+await app(x=>x.go('home'));await p.click('.hm-act:has-text("شراء")');await p.waitForTimeout(300);
 const im=p.locator('div[x-show="invModal.show"]');
 await im.locator('#inv-party').fill('مورد');
 await im.locator('div.line-card select').first().selectOption(cu);
 await im.locator('div.line-card input[type=number]:visible').nth(0).fill('2');
 eq('transport section hidden by default',await im.locator('select[x-model="invForm.T.Mode"]').isVisible(),false);
-await im.locator('input[x-model="invForm.T.on"]').check();
+await im.locator('.inv-t-tab').click();await im.locator('input[x-model="invForm.T.on"]').check();
 await im.locator('select[x-model="invForm.T.Mode"]').selectOption('ton');
 await im.locator('input[x-model="invForm.T.Rate"]').fill('400');
 eq('live amount',await im.locator('p:has-text("الكمية: 2 طن")').textContent().then(t=>t.includes('2 طن')&&t.includes('800')),true);
@@ -31,7 +31,7 @@ await app(x=>{x.invModal.show=false;const i=x.invoices[0];x.openInvoice(i.Type,n
 eq('edit form restored',await app(x=>[x.invForm.T.on,x.invForm.T.Mode,Number(x.invForm.T.Rate),x.invForm.T.Pay,x.invForm.T.In_Cost]),[true,'ton',400,'credit',true]);
 await app(x=>x.invModal.show=false);
 // transfer
-await app(x=>x.currentTab='stock');await app(x=>x.openMoveModal('نقل'));await p.waitForTimeout(300);
+await app(x=>x.go('stock'));await app(x=>x.openMoveModal('نقل'));await p.waitForTimeout(300);
 const mm=p.locator('div[x-show="moveModal.show"]');
 await mm.locator('select').nth(0).selectOption(cu).catch(()=>{});
 await app((x,m)=>{x.moveForm.Material_ID=m;x.moveForm.To_Warehouse=x.warehouses[1].ID;x.moveForm.Qty_Sent=0.5;},cu);
@@ -43,7 +43,7 @@ eq('transfer expense',await app(x=>x.data.Expenses.filter(e=>e.Ref_ID&&e.Ref_ID.
 eq('in P&L',await app(x=>x.profitStats('','','').expenses),150);
 eq('cashbox shows it',await app(x=>x.cashboxRows(x.warehouses[0].Cashbox_ID).some(r=>r.b===150)),true);
 // expenses screen: linked tag, no delete
-await app(x=>{x.txFilter='exp';x.currentTab='moves';});await p.waitForTimeout(300);
+await app(x=>x.go('exp'));await p.waitForTimeout(300);
 eq('expense list tags',await p.locator('text=على تكلفة البضاعة').count()>0,true);
 await p.screenshot({path:require('os').tmpdir()+'/tr_exp.png',fullPage:true});
 // delete transfer removes expense

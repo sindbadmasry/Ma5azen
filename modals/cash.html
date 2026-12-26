@@ -1,155 +1,110 @@
-<!-- ===================== نافذة تحويل نقدية ===================== -->
-<div x-show="ctModal.show" x-cloak class="fixed inset-0 z-[500] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-  <div class="bg-white w-full max-w-md rounded-lg p-6">
-    <h3 class="font-black text-xl mb-4" x-text="ctForm.ID ? 'تعديل تحويل' : 'تحويل بين الخزائن'"></h3>
-    <div class="space-y-3">
-      <div class="grid grid-cols-2 gap-2">
-        <div>
-          <label class="lbl">من خزنة</label>
-          <select x-model="ctForm.From_Cashbox" class="inp text-sm"><template x-for="c in cashboxes" :key="c.ID"><option :value="c.ID" x-text="c.Name"></option></template></select>
-        </div>
-        <div>
-          <label class="lbl">إلى خزنة</label>
-          <select x-model="ctForm.To_Cashbox" class="inp text-sm">
-            <option value="">-- اختر --</option>
-            <template x-for="c in cashboxes.filter(x => x.ID !== ctForm.From_Cashbox)" :key="c.ID"><option :value="c.ID" x-text="c.Name"></option></template>
-          </select>
-        </div>
-      </div>
-      <p x-show="isAdmin && ctForm.From_Cashbox" class="text-[11px] font-black text-slate-500" x-text="'رصيد الخزنة المحوِّلة: ' + fmt(cashboxBalance(ctForm.From_Cashbox))"></p>
-      <div class="grid grid-cols-2 gap-2">
-        <div><label class="lbl">المبلغ</label><input type="number" step="any" x-model="ctForm.Amount" class="inp"></div>
-        <div><label class="lbl">التاريخ</label><input type="date" x-model="ctForm.Date" :class="dateCls(ctForm.Date)" class="inp"><small x-show="ctForm.Date && ctForm.Date !== today()" class="date-note" x-text="relDay(ctForm.Date) + ' — ' + dayLabel(ctForm.Date)"></small></div>
-      </div>
-      <div><label class="lbl">ملاحظات</label><input type="text" x-model="ctForm.Notes" class="inp"></div>
-      <div class="flex gap-2">
-        <button @click="ctModal.show = false" class="flex-1 py-3 bg-slate-100 rounded-2xl font-black">إلغاء</button>
-        <button @click="saveCashTransfer()" class="flex-1 py-3 bg-amber-600 text-white rounded-2xl font-black" x-text="ctForm.ID ? 'حفظ التعديل' : 'تحويل'"></button>
+<!-- ===================== تحويل بين الخزائن ===================== -->
+<div x-show="ctModal.show" x-cloak class="o-dlg-bg" x-effect="dlgFx($el, ctModal.show)">
+  <div class="o-dlg" role="dialog" aria-modal="true" :aria-label="ctForm.ID ? 'تعديل تحويل' : 'تحويل بين الخزائن'">
+    <header><h3 x-text="ctForm.ID ? 'تعديل تحويل' : 'تحويل بين الخزائن'"></h3><button type="button" data-x @click="ctModal.show = false" class="o-ico" title="إغلاق" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
+    <div class="o-dlg-b">
+      <div class="o-g">
+        <div class="o-fl"><label class="lbl" for="ct-from">من خزنة</label><div><select id="ct-from" x-model="ctForm.From_Cashbox" class="inp"><template x-for="c in cashboxes" :key="c.ID"><option :value="c.ID" x-text="c.Name"></option></template></select><small x-show="isAdmin && ctForm.From_Cashbox" class="o-hint" x-text="'رصيد الخزنة المحوِّلة: ' + fmt(cashboxBalance(ctForm.From_Cashbox))"></small></div></div>
+        <div class="o-fl"><label class="lbl" for="ct-to">إلى خزنة</label><select id="ct-to" x-model="ctForm.To_Cashbox" class="inp"><option value="">-- اختر --</option><template x-for="c in cashboxes.filter(x => x.ID !== ctForm.From_Cashbox)" :key="c.ID"><option :value="c.ID" x-text="c.Name"></option></template></select></div>
+        <div class="o-fl"><label class="lbl" for="ctform-amount">المبلغ</label><div class="o-in"><input id="ctform-amount" type="number" step="any" inputmode="decimal" x-model="ctForm.Amount" class="inp"><span class="o-u">ج</span></div></div>
+        <div class="o-fl"><label class="lbl" for="ctform-date">التاريخ</label><div><input id="ctform-date" type="date" x-model="ctForm.Date" :class="dateCls(ctForm.Date)" class="inp"><small x-show="ctForm.Date && ctForm.Date !== today()" class="date-note" x-text="relDay(ctForm.Date) + ' — ' + dayLabel(ctForm.Date)"></small></div></div>
+        <div class="o-fl"><label class="lbl" for="ctform-notes">ملاحظات</label><input id="ctform-notes" type="text" x-model="ctForm.Notes" class="inp"></div>
       </div>
     </div>
+    <footer>
+      <button type="button" @click="saveCashTransfer()" class="o-btn o-pri" x-text="ctForm.ID ? 'حفظ التعديل' : 'تحويل'"></button>
+      <button type="button" @click="ctModal.show = false" class="o-btn">إلغاء</button>
+    </footer>
   </div>
 </div>
 
-<!-- ===================== نافذة السلفة ===================== -->
-<div x-show="advModal.show" x-cloak class="fixed inset-0 z-[500] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-  <div class="bg-white w-full max-w-md rounded-lg p-6">
-    <h3 class="font-black text-xl mb-1" x-text="(advForm.ID ? 'تعديل: ' : '') + (advForm.Type === 'صرف' ? 'صرف سلفة (عهدة)' : 'رد سلفة')"></h3>
-    <p class="text-[11px] font-bold text-slate-400 mb-4" x-text="advForm.Type === 'صرف' ? 'المبلغ يخرج من الخزنة ويصبح التزاماً على المستلم' : 'المحاسب يرجع المتبقي من السلفة للخزنة'"></p>
-    <div class="space-y-3">
-      <div class="flex gap-2">
-        <button x-show="isAdmin" @click="advForm.Type = 'صرف'" :class="advForm.Type === 'صرف' ? 'bg-amber-600 text-white' : 'bg-slate-100'" class="flex-1 p-2 rounded-xl font-black text-sm">صرف</button>
-        <button @click="advForm.Type = 'رد'" :class="advForm.Type === 'رد' ? 'bg-emerald-600 text-white' : 'bg-slate-100'" class="flex-1 p-2 rounded-xl font-black text-sm">رد</button>
-      </div>
-      <div><label class="lbl">المحاسب / المستلم</label><input type="text" x-model="advForm.Holder" list="holdersList" class="inp"></div>
-      <p x-show="advForm.Holder" class="text-[11px] font-black text-slate-500" x-text="'الرصيد الحالي: ' + holderText(holderBalance(advForm.Holder))"></p>
-      <div>
-        <label class="lbl" x-text="advForm.Type === 'صرف' ? 'من خزنة' : 'إلى خزنة'"></label>
-        <select x-model="advForm.Cashbox_ID" class="inp"><template x-for="c in cashboxes" :key="c.ID"><option :value="c.ID" x-text="c.Name"></option></template></select>
-      </div>
-      <div class="grid grid-cols-2 gap-2">
-        <div><label class="lbl">المبلغ</label><input type="number" step="any" x-model="advForm.Amount" class="inp"></div>
-        <div><label class="lbl">التاريخ</label><input type="date" x-model="advForm.Date" :class="dateCls(advForm.Date)" class="inp"><small x-show="advForm.Date && advForm.Date !== today()" class="date-note" x-text="relDay(advForm.Date) + ' — ' + dayLabel(advForm.Date)"></small></div>
-      </div>
-      <div><label class="lbl">الغرض / ملاحظات</label><input type="text" x-model="advForm.Notes" class="inp"></div>
-      <div class="flex gap-2">
-        <button @click="advModal.show = false" class="flex-1 py-3 bg-slate-100 rounded-2xl font-black">إلغاء</button>
-        <button @click="saveAdvance()" class="flex-1 py-3 bg-amber-600 text-white rounded-2xl font-black">حفظ</button>
+<!-- ===================== السلفة (عهدة) ===================== -->
+<div x-show="advModal.show" x-cloak class="o-dlg-bg" x-effect="dlgFx($el, advModal.show)">
+  <div class="o-dlg" role="dialog" aria-modal="true" :aria-label="(advForm.ID ? 'تعديل: ' : '') + (advForm.Type === 'صرف' ? 'صرف سلفة (عهدة)' : 'رد سلفة')">
+    <header><h3 x-text="(advForm.ID ? 'تعديل: ' : '') + (advForm.Type === 'صرف' ? 'صرف سلفة (عهدة)' : 'رد سلفة')"></h3><button type="button" data-x @click="advModal.show = false" class="o-ico" title="إغلاق" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
+    <div class="o-dlg-b">
+      <div class="o-g">
+        <div class="o-fl"><span class="lbl">النوع</span><div>
+          <div class="o-rd" role="radiogroup" aria-label="نوع السلفة"><button type="button" role="radio" x-show="isAdmin" @click="advForm.Type = 'صرف'" :aria-checked="advForm.Type === 'صرف'" :class="advForm.Type === 'صرف' ? 'on' : ''">صرف</button><button type="button" role="radio" @click="advForm.Type = 'رد'" :aria-checked="advForm.Type === 'رد'" :class="advForm.Type === 'رد' ? 'on' : ''">رد</button></div>
+          <small class="o-hint" x-text="advForm.Type === 'صرف' ? 'المبلغ يخرج من الخزنة ويصبح التزاماً على المستلم' : 'المحاسب يرجع المتبقي من السلفة للخزنة'"></small></div></div>
+        <div class="o-fl"><label class="lbl" for="adv-h">المحاسب / المستلم</label><div><input id="adv-h" type="text" x-model="advForm.Holder" list="holdersList" class="inp"><small x-show="advForm.Holder" class="o-hint" x-text="'الرصيد الحالي: ' + holderText(holderBalance(advForm.Holder))"></small></div></div>
+        <div class="o-fl"><label class="lbl" for="adv-cb" x-text="advForm.Type === 'صرف' ? 'من خزنة' : 'إلى خزنة'"></label><select id="adv-cb" x-model="advForm.Cashbox_ID" class="inp"><template x-for="c in cashboxes" :key="c.ID"><option :value="c.ID" x-text="c.Name"></option></template></select></div>
+        <div class="o-fl"><label class="lbl" for="advform-amount">المبلغ</label><div class="o-in"><input id="advform-amount" type="number" step="any" inputmode="decimal" x-model="advForm.Amount" class="inp"><span class="o-u">ج</span></div></div>
+        <div class="o-fl"><label class="lbl" for="advform-date">التاريخ</label><div><input id="advform-date" type="date" x-model="advForm.Date" :class="dateCls(advForm.Date)" class="inp"><small x-show="advForm.Date && advForm.Date !== today()" class="date-note" x-text="relDay(advForm.Date) + ' — ' + dayLabel(advForm.Date)"></small></div></div>
+        <div class="o-fl"><label class="lbl" for="advform-notes">الغرض / ملاحظات</label><input id="advform-notes" type="text" x-model="advForm.Notes" class="inp"></div>
       </div>
     </div>
+    <footer>
+      <button type="button" @click="saveAdvance()" class="o-btn o-pri">حفظ</button>
+      <button type="button" @click="advModal.show = false" class="o-btn">إلغاء</button>
+    </footer>
   </div>
 </div>
 
-<!-- ===================== نافذة السند ===================== -->
-<div x-show="payModal.show" x-cloak class="fixed inset-0 z-[500] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-  <div class="bg-white w-full max-w-md rounded-lg p-6">
-    <h3 class="font-black text-xl mb-1" x-text="(payForm.ID ? 'تعديل: ' : '') + (payForm.Type === 'قبض' ? 'سند قبض (استلام نقدية)' : 'سند صرف (دفع نقدية)')"></h3>
-    <p class="text-[11px] font-bold text-slate-400 mb-4" x-text="payForm.Type === 'قبض' ? 'استلام مبلغ من عميل/مورد' : 'دفع مبلغ لمورد/عميل'"></p>
-    <div class="space-y-3">
-      <div class="flex gap-2">
-        <button @click="setPayType('قبض')" :class="payForm.Type === 'قبض' ? 'bg-emerald-600 text-white' : 'bg-slate-100'" class="flex-1 p-2 rounded-xl font-black text-sm">قبض</button>
-        <button @click="setPayType('صرف')" :class="payForm.Type === 'صرف' ? 'bg-rose-600 text-white' : 'bg-slate-100'" class="flex-1 p-2 rounded-xl font-black text-sm">صرف</button>
-      </div>
-      <div><label class="lbl">الاسم</label><input type="text" x-model="payForm.Party" list="partiesList" class="inp"></div>
-      <p x-show="payForm.Party" class="text-[11px] font-black text-slate-500" x-text="'الرصيد الحالي: ' + balanceText(partyBalance(payForm.Party))"></p>
-      <div>
-        <label class="lbl" x-text="payForm.Type === 'قبض' ? 'الاستلام في' : 'الدفع من'"></label>
-        <select x-model="payForm.Source" class="inp"><template x-for="o in moneyOptions(payForm.Type === 'صرف', payForm.Type === 'صرف' ? 'pay' : 'get')" :key="o.v"><option :value="o.v" x-text="o.n"></option></template></select>
-      </div>
-      <div class="grid grid-cols-2 gap-2">
-        <div><label class="lbl">المبلغ</label><input type="number" step="any" x-model="payForm.Amount" class="inp"></div>
-        <div><label class="lbl">التاريخ</label><input type="date" x-model="payForm.Date" :class="dateCls(payForm.Date)" class="inp"><small x-show="payForm.Date && payForm.Date !== today()" class="date-note" x-text="relDay(payForm.Date) + ' — ' + dayLabel(payForm.Date)"></small></div>
-      </div>
-      <div><label class="lbl">ملاحظات</label><input type="text" x-model="payForm.Notes" class="inp"></div>
-      <div class="flex gap-2">
-        <button @click="payModal.show = false" class="flex-1 py-3 bg-slate-100 rounded-2xl font-black">إلغاء</button>
-        <button @click="savePayment()" class="flex-1 py-3 bg-amber-600 text-white rounded-2xl font-black">حفظ</button>
+<!-- ===================== سند قبض / صرف ===================== -->
+<div x-show="payModal.show" x-cloak class="o-dlg-bg" x-effect="dlgFx($el, payModal.show)">
+  <div class="o-dlg" role="dialog" aria-modal="true" :aria-label="(payForm.ID ? 'تعديل: ' : '') + (payForm.Type === 'قبض' ? 'سند قبض (استلام نقدية)' : 'سند صرف (دفع نقدية)')">
+    <header><h3 x-text="(payForm.ID ? 'تعديل: ' : '') + (payForm.Type === 'قبض' ? 'سند قبض (استلام نقدية)' : 'سند صرف (دفع نقدية)')"></h3><button type="button" data-x @click="payModal.show = false" class="o-ico" title="إغلاق" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
+    <div class="o-dlg-b">
+      <div class="o-g">
+        <div class="o-fl"><span class="lbl">نوع السند</span><div>
+          <div class="o-rd" role="radiogroup" aria-label="نوع السند"><button type="button" role="radio" @click="setPayType('قبض')" :aria-checked="payForm.Type === 'قبض'" :class="payForm.Type === 'قبض' ? 'on' : ''">قبض</button><button type="button" role="radio" @click="setPayType('صرف')" :aria-checked="payForm.Type === 'صرف'" :class="payForm.Type === 'صرف' ? 'on' : ''">صرف</button></div>
+          <small class="o-hint" x-text="payForm.Type === 'قبض' ? 'استلام مبلغ من عميل/مورد' : 'دفع مبلغ لمورد/عميل'"></small></div></div>
+        <div class="o-fl"><label class="lbl" for="pay-p">الاسم</label><div><input id="pay-p" type="text" x-model="payForm.Party" list="partiesList" class="inp"><small x-show="payForm.Party" class="o-hint" x-text="'الرصيد الحالي: ' + balanceText(partyBalance(payForm.Party))"></small></div></div>
+        <div class="o-fl"><label class="lbl" for="payform-amount">المبلغ</label><div class="o-in"><input id="payform-amount" type="number" step="any" inputmode="decimal" x-model="payForm.Amount" class="inp"><span class="o-u">ج</span></div></div>
+        <div class="o-fl"><label class="lbl" for="pay-src" x-text="payForm.Type === 'قبض' ? 'الاستلام في' : 'الدفع من'"></label><select id="pay-src" x-model="payForm.Source" class="inp"><template x-for="o in moneyOptions(payForm.Type === 'صرف', payForm.Type === 'صرف' ? 'pay' : 'get')" :key="o.v"><option :value="o.v" x-text="o.n"></option></template></select></div>
+        <div class="o-fl"><label class="lbl" for="payform-date">التاريخ</label><div><input id="payform-date" type="date" x-model="payForm.Date" :class="dateCls(payForm.Date)" class="inp"><small x-show="payForm.Date && payForm.Date !== today()" class="date-note" x-text="relDay(payForm.Date) + ' — ' + dayLabel(payForm.Date)"></small></div></div>
+        <div class="o-fl"><label class="lbl" for="payform-notes">ملاحظات</label><input id="payform-notes" type="text" x-model="payForm.Notes" class="inp"></div>
       </div>
     </div>
+    <footer>
+      <button type="button" @click="savePayment()" class="o-btn o-pri">حفظ</button>
+      <button type="button" @click="payModal.show = false" class="o-btn">إلغاء</button>
+    </footer>
   </div>
 </div>
 
-<!-- ===================== نافذة المصروف ===================== -->
-<div x-show="expModal.show" x-cloak class="fixed inset-0 z-[500] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-  <div class="bg-white w-full max-w-md rounded-lg p-6 max-h-[92vh] overflow-y-auto">
-    <h3 class="font-black text-xl mb-4" x-text="expForm.ID ? 'تعديل مصروف' : 'تسجيل مصروف'"></h3>
-    <div class="space-y-3">
-      <div class="grid grid-cols-2 gap-2">
-        <div><label class="lbl">التصنيف</label><input type="text" x-model="expForm.Category" list="expCatList" placeholder="نقل، كهرباء، إيجار..." class="inp"></div>
-        <div><label class="lbl">البيان (اختياري)</label><input type="text" x-model="expForm.Description" placeholder="تفاصيل المصروف" class="inp"></div>
-      </div>
-      <div x-show="vehiclesOn"><label class="lbl">على عربية (سولار، سواق، صيانة...)</label>
-        <select x-model="expForm.Vehicle_ID" class="inp"><option value="">مش على عربية</option><template x-for="v in activeVehicles.filter(v => v.Owner === 'شركة')" :key="v.ID"><option :value="v.ID" :selected="v.ID === expForm.Vehicle_ID" x-text="v.Name"></option></template></select></div>
-      <p x-show="expBudgetNote" class="lg-chk bad exp-bud" x-text="expBudgetNote"></p>
-      <div>
-        <label class="lbl">الدفع من</label>
-        <select x-model="expForm.Source" class="inp"><template x-for="o in moneyOptions(true, 'pay')" :key="o.v"><option :value="o.v" x-text="o.n"></option></template></select>
-        <p x-show="String(expForm.Source).startsWith('ADV:')" class="text-[10px] font-black text-amber-700 mt-1">سيُخصم من سلفة المحاسب (تسوية للالتزام) ولن يؤثر على الخزائن</p>
-      </div>
-      <div x-show="String(expForm.Source).startsWith('ADV:')">
-        <label class="lbl">يُحمّل على مخزن</label>
-        <select x-model="expForm.Warehouse_ID" class="inp">
-          <option value="">عام (غير مرتبط بمخزن)</option>
-          <template x-for="w in warehouses" :key="w.ID"><option :value="w.ID" x-text="w.Name"></option></template>
-        </select>
-      </div>
-      <div class="grid grid-cols-2 gap-2">
-        <div><label class="lbl">المبلغ</label><input type="number" step="any" x-model="expForm.Amount" class="inp"></div>
-        <div><label class="lbl">التاريخ</label><input type="date" x-model="expForm.Date" :class="dateCls(expForm.Date)" class="inp"><small x-show="expForm.Date && expForm.Date !== today()" class="date-note" x-text="relDay(expForm.Date) + ' — ' + dayLabel(expForm.Date)"></small></div>
-      </div>
-      <div><label class="lbl">ملاحظات</label><input type="text" x-model="expForm.Notes" class="inp"></div>
-      <div class="flex gap-2">
-        <button @click="expModal.show = false" class="flex-1 py-3 bg-slate-100 rounded-2xl font-black">إلغاء</button>
-        <button @click="saveExpense()" class="flex-1 py-3 bg-amber-600 text-white rounded-2xl font-black">حفظ</button>
+<!-- ===================== المصروف ===================== -->
+<div x-show="expModal.show" x-cloak class="o-dlg-bg" x-effect="dlgFx($el, expModal.show)">
+  <div class="o-dlg" role="dialog" aria-modal="true" :aria-label="expForm.ID ? 'تعديل مصروف' : 'تسجيل مصروف'">
+    <header><h3 x-text="expForm.ID ? 'تعديل مصروف' : 'تسجيل مصروف'"></h3><button type="button" data-x @click="expModal.show = false" class="o-ico" title="إغلاق" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
+    <div class="o-dlg-b">
+      <p x-show="expBudgetNote" class="o-al a exp-bud"><i class="fa-solid fa-triangle-exclamation"></i><span x-text="expBudgetNote"></span></p>
+      <div class="o-g">
+        <div class="o-fl"><label class="lbl" for="exp-cat">التصنيف</label><input id="exp-cat" type="text" x-model="expForm.Category" list="expCatList" placeholder="نقل، كهرباء، إيجار..." class="inp"></div>
+        <div class="o-fl"><label class="lbl" for="expform-description">البيان</label><input id="expform-description" type="text" x-model="expForm.Description" placeholder="تفاصيل المصروف (اختياري)" class="inp"></div>
+        <div class="o-fl" x-show="vehiclesOn"><label class="lbl" for="exp-veh">العربية</label><div><select id="exp-veh" x-model="expForm.Vehicle_ID" class="inp"><option value="">مش على عربية</option><template x-for="v in activeVehicles.filter(v => v.Owner === 'شركة')" :key="v.ID"><option :value="v.ID" :selected="v.ID === expForm.Vehicle_ID" x-text="v.Name"></option></template></select><small class="o-hint">سولار، سواق، صيانة...</small></div></div>
+        <div class="o-fl"><label class="lbl" for="expform-amount">المبلغ</label><div class="o-in"><input id="expform-amount" type="number" step="any" inputmode="decimal" x-model="expForm.Amount" class="inp"><span class="o-u">ج</span></div></div>
+        <div class="o-fl"><label class="lbl" for="exp-src">الدفع من</label><div><select id="exp-src" x-model="expForm.Source" class="inp"><template x-for="o in moneyOptions(true, 'pay')" :key="o.v"><option :value="o.v" x-text="o.n"></option></template></select><small x-show="String(expForm.Source).startsWith('ADV:')" class="o-hint warn">سيُخصم من سلفة المحاسب (تسوية للالتزام) ولن يؤثر على الخزائن</small></div></div>
+        <div class="o-fl" x-show="String(expForm.Source).startsWith('ADV:')"><label class="lbl" for="exp-wh">يُحمّل على مخزن</label><select id="exp-wh" x-model="expForm.Warehouse_ID" class="inp"><option value="">عام (غير مرتبط بمخزن)</option><template x-for="w in warehouses" :key="w.ID"><option :value="w.ID" x-text="w.Name"></option></template></select></div>
+        <div class="o-fl"><label class="lbl" for="expform-date">التاريخ</label><div><input id="expform-date" type="date" x-model="expForm.Date" :class="dateCls(expForm.Date)" class="inp"><small x-show="expForm.Date && expForm.Date !== today()" class="date-note" x-text="relDay(expForm.Date) + ' — ' + dayLabel(expForm.Date)"></small></div></div>
+        <div class="o-fl"><label class="lbl" for="expform-notes">ملاحظات</label><input id="expform-notes" type="text" x-model="expForm.Notes" class="inp"></div>
       </div>
     </div>
+    <footer>
+      <button type="button" @click="saveExpense()" class="o-btn o-pri">حفظ</button>
+      <button type="button" @click="expModal.show = false" class="o-btn">إلغاء</button>
+    </footer>
   </div>
 </div>
 
 <!-- ===================== تحويل بين حسابين ===================== -->
-<div x-show="ptModal.show" x-cloak class="fixed inset-0 z-[500] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-  <div class="bg-white w-full max-w-md rounded-lg p-6">
-    <h3 class="font-black text-xl mb-1" x-text="ptForm.ID ? 'تعديل تحويل بين حسابين' : 'تحويل بين حسابين'"></h3>
-    <p class="text-[11px] font-bold text-slate-500 mb-4">مثلاً عميل دفع لمورد عنّا مباشرة: المحوِّل يصبح <b>له</b> والمحوَّل إليه <b>عليه</b>، بدون أي حركة في الخزائن.</p>
-    <div class="space-y-3">
-      <div>
-        <label class="lbl">من حساب (المحوِّل — يصبح له)</label>
-        <input type="text" list="partiesList" x-model="ptForm.From_Party" class="inp" placeholder="اسم العميل أو المورد">
-        <p x-show="seeAll && ptForm.From_Party" class="text-[11px] font-black text-slate-500 mt-1" x-text="'رصيده الحالي: ' + balanceText(partyBalance(ptForm.From_Party))"></p>
-      </div>
-      <div>
-        <label class="lbl">إلى حساب (المحوَّل إليه — يصبح عليه)</label>
-        <input type="text" list="partiesList" x-model="ptForm.To_Party" class="inp" placeholder="اسم العميل أو المورد">
-        <p x-show="seeAll && ptForm.To_Party" class="text-[11px] font-black text-slate-500 mt-1" x-text="'رصيده الحالي: ' + balanceText(partyBalance(ptForm.To_Party))"></p>
-      </div>
-      <div class="grid grid-cols-2 gap-2">
-        <div><label class="lbl">المبلغ</label><input type="number" step="any" x-model="ptForm.Amount" class="inp"></div>
-        <div><label class="lbl">التاريخ</label><input type="date" x-model="ptForm.Date" :class="dateCls(ptForm.Date)" class="inp"><small x-show="ptForm.Date && ptForm.Date !== today()" class="date-note" x-text="relDay(ptForm.Date) + ' — ' + dayLabel(ptForm.Date)"></small></div>
-      </div>
-      <div><label class="lbl">ملاحظات</label><input type="text" x-model="ptForm.Notes" class="inp"></div>
-      <div class="flex gap-2">
-        <button @click="ptModal.show = false" class="flex-1 py-3 bg-slate-100 rounded-2xl font-black">إلغاء</button>
-        <button @click="savePartyTransfer()" class="flex-1 py-3 bg-amber-600 text-white rounded-2xl font-black" x-text="ptForm.ID ? 'حفظ التعديل' : 'تحويل'"></button>
+<div x-show="ptModal.show" x-cloak class="o-dlg-bg" x-effect="dlgFx($el, ptModal.show)">
+  <div class="o-dlg" role="dialog" aria-modal="true" :aria-label="ptForm.ID ? 'تعديل تحويل بين حسابين' : 'تحويل بين حسابين'">
+    <header><h3 x-text="ptForm.ID ? 'تعديل تحويل بين حسابين' : 'تحويل بين حسابين'"></h3><button type="button" data-x @click="ptModal.show = false" class="o-ico" title="إغلاق" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
+    <div class="o-dlg-b">
+      <p class="o-hint">مثلاً عميل دفع لمورد عنّا مباشرة: المحوِّل يصبح <b>له</b> والمحوَّل إليه <b>عليه</b>، بدون أي حركة في الخزائن.</p>
+      <div class="o-g">
+        <div class="o-fl"><label class="lbl" for="pt-from">من حساب</label><div><input id="pt-from" type="text" list="partiesList" x-model="ptForm.From_Party" class="inp" placeholder="اسم العميل أو المورد"><small class="o-hint" x-text="'المحوِّل — يصبح له' + (seeAll && ptForm.From_Party ? ' · رصيده الحالي: ' + balanceText(partyBalance(ptForm.From_Party)) : '')"></small></div></div>
+        <div class="o-fl"><label class="lbl" for="pt-to">إلى حساب</label><div><input id="pt-to" type="text" list="partiesList" x-model="ptForm.To_Party" class="inp" placeholder="اسم العميل أو المورد"><small class="o-hint" x-text="'المحوَّل إليه — يصبح عليه' + (seeAll && ptForm.To_Party ? ' · رصيده الحالي: ' + balanceText(partyBalance(ptForm.To_Party)) : '')"></small></div></div>
+        <div class="o-fl"><label class="lbl" for="ptform-amount">المبلغ</label><div class="o-in"><input id="ptform-amount" type="number" step="any" inputmode="decimal" x-model="ptForm.Amount" class="inp"><span class="o-u">ج</span></div></div>
+        <div class="o-fl"><label class="lbl" for="ptform-date">التاريخ</label><div><input id="ptform-date" type="date" x-model="ptForm.Date" :class="dateCls(ptForm.Date)" class="inp"><small x-show="ptForm.Date && ptForm.Date !== today()" class="date-note" x-text="relDay(ptForm.Date) + ' — ' + dayLabel(ptForm.Date)"></small></div></div>
+        <div class="o-fl"><label class="lbl" for="ptform-notes">ملاحظات</label><input id="ptform-notes" type="text" x-model="ptForm.Notes" class="inp"></div>
       </div>
     </div>
+    <footer>
+      <button type="button" @click="savePartyTransfer()" class="o-btn o-pri" x-text="ptForm.ID ? 'حفظ التعديل' : 'تحويل'"></button>
+      <button type="button" @click="ptModal.show = false" class="o-btn">إلغاء</button>
+    </footer>
   </div>
 </div>

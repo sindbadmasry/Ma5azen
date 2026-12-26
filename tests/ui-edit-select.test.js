@@ -18,7 +18,7 @@ const sel=s=>p.evaluate(s=>[...document.querySelectorAll(s)].filter(e=>e.offsetP
 for(const round of [1,2]){
  await app(x=>x.openEdit({type:'inv',rec:x.invoices[0]}));await p.waitForTimeout(400);
  eq('invoice items shown #'+round,(await sel('select[x-model="l.Material_ID"]')).map(t=>t.split(' (')[0]),['نحاس','خردة']);
- eq('invoice package shown #'+round,(await sel('select[x-model="l.Pack_Name"]')).map(t=>t.split(' (')[0]),['بالـشيكارة']);
+ eq('invoice package shown #'+round,(await sel('select[x-model="l.Pack_Name"]')).map(t=>t.split(' (')[0]),['شيكارة']);
  await app(x=>{x.invModal.show=false;});await p.waitForTimeout(200);
 }
 await app(x=>x.openEdit({type:'move',rec:x.data.StockMoves[0]}));await p.waitForTimeout(400);
@@ -27,7 +27,7 @@ eq('move package shown',(await sel('select[x-model="moveForm.Pack_Name"]')).map(
 await app(x=>{x.moveModal.show=false;});
 // تغيير الصنف من القائمة لسه شغال
 await app(x=>x.openEdit({type:'inv',rec:x.invoices[0]}));await p.waitForTimeout(300);
-await p.locator('select[x-model="l.Material_ID"]').first().selectOption({label:'خردة (متاح: 400 كجم)'}).catch(async()=>{const v=await app(x=>x.materials.find(m=>m.Name==='خردة').ID);await p.locator('select[x-model="l.Material_ID"]').first().selectOption(v);});
+await p.locator('select[x-model="l.Material_ID"]').first().selectOption({label:'خردة (متاح: 400 كجم)'},{timeout:500}).catch(async()=>{const v=await app(x=>x.materials.find(m=>m.Name==='خردة').ID);await p.locator('select[x-model="l.Material_ID"]').first().selectOption(v);});
 eq('change still works',await app(x=>x.materialById(x.invForm.lines[0].Material_ID).Name),'خردة');
 eq('no errors',errs,[]);
 console.log(ok+' ok, '+fail+' failed');

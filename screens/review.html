@@ -1,96 +1,91 @@
-    <!-- ===================== أعلى الرئيسية: الترحيب وحالة الإرسال، ثم كارت المراجعة (المدير والمراقب) ===================== -->
-    <div x-show="currentTab === 'home'" class="space-y-4 mb-4">
-      <!-- حالة الإرسال -->
-      <div class="hm-top">
-        <div class="min-w-0">
-          <p class="hm-hi" x-text="'أهلاً ' + (user.username || '')"></p>
-          <p class="hm-ctx" x-show="canWrite" x-text="'بتسجّل في ' + whName(workWh) + ' · ' + (entryDate === today() ? 'النهارده' : dayLabel(entryDate))"></p>
-        </div>
-        <button @click="(queue.length || failedQueue.length) && (queueModal = true)" class="sync-pill" :class="syncState.cls"><i class="fa-solid" :class="syncState.cls === 'ok' ? 'fa-circle-check' : (syncState.cls === 'bad' ? 'fa-triangle-exclamation' : 'fa-cloud-arrow-up')"></i> <span x-text="syncState.text"></span></button>
-      </div>
+<!-- ===================== أعلى الرئيسية: الترحيب وحالة الإرسال، وتحتهم المراجعة (المدير والمراقب) ===================== -->
+<div class="o-cp hm-top">
+  <div class="o-cp-1"><p class="o-ttl"><b x-text="'أهلاً ' + (user.username || '')"></b><small x-show="canWrite" x-text="'بتسجّل في ' + whName(workWh) + ' · ' + (entryDate === today() ? 'النهارده' : dayLabel(entryDate))"></small></p></div>
+  <div class="o-cp-3">
+    <button type="button" @click="(queue.length || failedQueue.length) && (queueModal = true)" class="sync-pill" :class="syncState.cls"><i class="fa-solid" :class="syncState.cls === 'ok' ? 'fa-circle-check' : (syncState.cls === 'bad' ? 'fa-triangle-exclamation' : 'fa-cloud-arrow-up')"></i> <span x-text="syncState.text"></span></button>
+    <button type="button" x-show="seeAll" @click="go('reports')" class="o-btn"><i class="fa-solid fa-chart-column"></i> التقارير</button>
+  </div>
+</div>
 
-      <div x-show="seeAll" x-effect="currentTab === 'home' && seeAll && data && revEnsureAudit()" class="rev rv-card" :class="revCard ? 'open' : ''">
-        <button @click="revToggle()" class="rv-head" :aria-expanded="revCard">
-          <span class="rv-ic"><i class="fa-solid fa-clipboard-check"></i></span>
-          <span class="flex-1 min-w-0">
-            <b>المراجعة</b>
-            <span class="rv-sum">
-              <em x-show="revAlerts.length" class="r" x-text="revAlerts.length + ' محتاج انتباه'"></em>
-              <em x-show="revItems.length" class="b" x-text="revItems.length + (revItems.length === 1 ? ' حركة جديدة' : ' حركات جديدة')"></em>
-              <em x-show="setupCard" class="a" x-text="'التجهيز ' + setupDoneCount + '/' + setupSteps.length"></em>
-              <em x-show="!revAlerts.length && !revItems.length && !setupCard" class="g">كله تمام</em>
-            </span>
-          </span>
-          <i class="fa-solid fa-chevron-down rv-chev"></i>
-        </button>
-        <div x-show="revCard" class="rv-body space-y-4">
-      <div class="rev-head">
-        <div class="min-w-0"><small x-text="revSubtitle"></small></div>
-        <button x-show="isAdmin && revItems.length" @click="revOkAll()" class="tbtn tbtn-ok"><i class="fa-solid fa-check-double"></i> راجعت الكل</button>
-      </div>
+<section x-show="seeAll" x-effect="currentTab === 'home' && seeAll && data && revEnsureAudit()" class="rev rv-card o-pn" :class="revCard ? 'open' : ''">
+  <button type="button" @click="revToggle()" class="rv-head" :aria-expanded="revCard">
+    <i class="fa-solid fa-clipboard-check rv-i"></i><b>المراجعة</b>
+    <span class="rv-sum">
+      <em x-show="revAlerts.length" class="o-badge ob-r" x-text="revAlerts.length + ' محتاج انتباه'"></em>
+      <em x-show="revItems.length" class="o-badge ob-b" x-text="revItems.length + (revItems.length === 1 ? ' حركة جديدة' : ' حركات جديدة')"></em>
+      <em x-show="setupCard" class="o-badge ob-o" x-text="'التجهيز ' + setupDoneCount + '/' + setupSteps.length"></em>
+      <em x-show="!revAlerts.length && !revItems.length && !setupCard" class="o-badge ob-g">كله تمام</em>
+    </span>
+    <i class="fa-solid fa-chevron-down rv-chev"></i>
+  </button>
+  <template x-if="revCard">
+    <div class="rv-body">
+      <div class="rv-bar"><small x-text="revSubtitle"></small><button type="button" x-show="isAdmin && revItems.length" @click="revOkAll()" class="o-btn o-pri">راجعت الكل</button></div>
 
       <!-- تجهيز الشركة: لحد ما الخطوات تخلص -->
       <template x-if="setupCard">
-        <button @click="openSetup()" class="su-home">
-          <span class="ic"><i class="fa-solid fa-list-check"></i></span>
-          <span class="flex-1 min-w-0"><b>تجهيز الشركة</b>
+        <button type="button" @click="openSetup()" class="su-home">
+          <i class="fa-solid fa-list-check"></i>
+          <span class="t"><b>تجهيز الشركة</b>
             <small x-text="'خلصت ' + setupDoneCount + ' من ' + setupSteps.length + (cashDips.length && !periodClosed ? ' · الخزنة بالسالب لحد ما تسجّل فلوس البداية' : '')"></small>
-            <span class="bar"><i :style="'width:' + setupPct + '%'"></i></span></span>
-          <span class="go">كمّل <i class="fa-solid fa-chevron-left"></i></span>
+            <span class="o-prog"><span><i :style="'width:' + setupPct + '%'"></i></span></span></span>
+          <span class="o-lnk">كمّل <i class="fa-solid fa-arrow-left"></i></span>
         </button>
       </template>
 
-      <div class="rev-kpis">
+      <div class="o-kpis rev-kpis">
         <template x-for="k in revKpis" :key="k.l">
-          <button @click="k.run()" class="rev-kpi"><small x-text="k.l"></small><b dir="ltr" :class="k.neg ? 'neg' : ''" x-text="fmtM(k.v)"></b><em x-show="k.note" x-text="k.note"></em></button>
+          <button type="button" @click="k.run()" class="o-kpi rev-kpi"><b :class="k.neg ? 'o-red' : ''" x-text="'\u200E' + fmtM(k.v)"></b><small x-text="k.l"></small><em x-show="k.note" class="o-red" x-text="k.note"></em></button>
         </template>
       </div>
 
-      <!-- محتاج انتباه -->
-      <div x-show="revAlerts.length" class="panel">
-        <div class="panel-h"><span><i class="fa-solid fa-bell ml-1 text-rose-600"></i> محتاج انتباه</span><span class="cnt" x-text="revAlerts.length"></span></div>
-        <template x-for="a in revAlertsShown" :key="a.key">
-          <div class="rev-row">
-            <span class="ricon" :class="a.lvl === 'r' ? 'c-r' : 'c-a'"><i class="fa-solid" :class="a.icon"></i></span>
-            <div class="flex-1 min-w-0"><b x-text="a.t"></b><small x-text="a.s"></small></div>
-            <div class="rev-acts">
-              <button x-show="a.act && (!a.act.edit || isAdmin)" @click="a.act && a.act.run()" class="mini" :class="a.lvl === 'r' ? 'mini-pri' : ''" x-text="a.act ? a.act.label : ''"></button>
-              <button x-show="isAdmin && !a.fixed" @click="revHide(a)" class="mini mini-ghost">تجاهل</button>
-            </div>
-          </div>
-        </template>
-        <button x-show="revAlerts.length > 4" @click="revAlertsOpen = !revAlertsOpen" class="rev-more" x-text="revAlertsOpen ? 'أقل' : 'اعرض الباقي (' + (revAlerts.length - 4) + ')'"></button>
-      </div>
-
-      <!-- آخر الحركات من آخر مراجعة -->
-      <div class="panel rev-feed">
-        <div class="panel-h"><span><i class="fa-solid fa-list-check ml-1 text-amber-600"></i> آخر الحركات</span><small class="text-slate-500" x-text="revItems.length ? revItems.length + ' من آخر مراجعة' : ''"></small></div>
-        <template x-for="it in revShown" :key="it.key">
-          <div class="feed" :class="it.deleted ? 'feed-del' : ''">
-            <span class="avs" x-text="revInitials(revWho(it))"></span>
-            <div class="flex-1 min-w-0">
-              <div class="who" x-text="revWho(it) + ' · ' + revWhen(it.last)"></div>
-              <div class="what"><i x-show="it.edits.length && !it.isNew" class="fa-solid fa-pen-to-square text-amber-700 ml-1"></i><i x-show="it.deleted" class="fa-solid fa-trash-can text-rose-600 ml-1"></i><span x-html="revWhat(it)"></span></div>
-              <template x-for="(df, k) in it.diff.slice(0, 8)" :key="k"><div class="diff"><span x-text="df.k + ':'"></span> <s x-text="df.a"></s> ← <ins x-text="df.b"></ins></div></template>
-              <div class="fx">
-                <template x-for="f in it.flags" :key="f.t"><span class="rbadge" :class="'rb-' + f.c" x-text="f.t"></span></template>
-                <span x-show="it.isNew && it.editCount" class="rbadge rb-a" x-text="'اتعدّلت ' + (it.editCount === 1 ? 'مرة' : it.editCount + ' مرات') + (it.editBy && it.editBy !== it.user ? ' (' + it.editBy + ')' : '')"></span>
-                <span class="flex-1"></span>
-                <button x-show="isAdmin" @click="revOk(it)" class="mini mini-ok"><i class="fa-solid fa-check"></i> تمام</button>
-                <button x-show="revCan(it)" @click="revOpen(it)" class="mini">افتح</button>
+      <div class="rv-cols">
+        <!-- محتاج انتباه -->
+        <section x-show="revAlerts.length">
+          <h3 class="o-sep">محتاج انتباه <small x-text="revAlerts.length"></small></h3>
+          <template x-for="a in revAlertsShown" :key="a.key">
+            <div class="rev-row">
+              <span class="o-li-i" :class="a.lvl === 'r' ? 'r' : 'a'"><i class="fa-solid" :class="a.icon"></i></span>
+              <div class="t"><b x-text="a.t"></b><small x-text="a.s"></small></div>
+              <div class="rev-acts">
+                <button type="button" x-show="a.act && (!a.act.edit || isAdmin)" @click="a.act && a.act.run()" class="o-btn o-sml" :class="a.lvl === 'r' ? 'o-pri' : 'o-out'" x-text="a.act ? a.act.label : ''"></button>
+                <button type="button" x-show="isAdmin && !a.fixed" @click="revHide(a)" class="o-btn o-sml o-out">تجاهل</button>
               </div>
             </div>
+          </template>
+          <button type="button" x-show="revAlerts.length > 4" @click="revAlertsOpen = !revAlertsOpen" class="o-lnk rev-more" x-text="revAlertsOpen ? 'أقل' : 'اعرض الباقي (' + (revAlerts.length - 4) + ')'"></button>
+        </section>
+
+        <!-- آخر الحركات من آخر مراجعة -->
+        <section class="rev-feed">
+          <h3 class="o-sep">آخر الحركات <small x-text="revItems.length ? revItems.length + ' من آخر مراجعة' : ''"></small></h3>
+          <template x-for="it in revShown" :key="it.key">
+            <div class="feed" :class="it.deleted ? 'feed-del' : ''">
+              <span class="o-av" :style="'--cc:' + DO.hue(revWho(it))" x-text="revInitials(revWho(it))"></span>
+              <div class="t">
+                <p class="who"><b x-text="revWho(it)"></b> <time x-text="revWhen(it.last)"></time></p>
+                <p class="what"><i x-show="it.edits.length && !it.isNew" class="fa-solid fa-pen o-muted" title="تعديل"></i><i x-show="it.deleted" class="fa-solid fa-trash-can o-red" title="حذف"></i> <span x-html="revWhat(it)"></span></p>
+                <template x-for="(df, k) in it.diff.slice(0, 8)" :key="k"><p class="diff"><s x-text="df.a"></s> <i class="fa-solid fa-arrow-left"></i> <ins x-text="df.b"></ins> <small x-text="'(' + df.k + ')'"></small></p></template>
+                <div class="fx">
+                  <template x-for="f in it.flags" :key="f.t"><span class="o-badge" :class="f.c === 'r' ? 'ob-r' : 'ob-o'" x-text="f.t"></span></template>
+                  <span x-show="it.isNew && it.editCount" class="o-badge ob-o" x-text="'اتعدّلت ' + (it.editCount === 1 ? 'مرة' : it.editCount + ' مرات') + (it.editBy && it.editBy !== it.user ? ' (' + it.editBy + ')' : '')"></span>
+                  <span class="o-fsp"></span>
+                  <span class="fx-b"><button type="button" x-show="revCan(it)" @click="revOpen(it)" class="o-btn o-sml o-out">افتح</button>
+                  <button type="button" x-show="isAdmin" @click="revOk(it)" class="o-btn o-sml o-out"><i class="fa-solid fa-check"></i> تمام</button></span>
+                </div>
+              </div>
+            </div>
+          </template>
+          <button type="button" x-show="revItems.length > revLimit" @click="revLimit += 25" class="o-lnk rev-more" x-text="'اعرض كمان (' + (revItems.length - revLimit) + ')'"></button>
+          <p x-show="!revItems.length" class="rev-empty o-none"><i class="fa-solid fa-circle-check o-green"></i> مفيش حركات جديدة من آخر مراجعة</p>
+          <div x-show="revFeed.quiet.length" class="rev-quiet">
+            <button type="button" @click="revQuietOpen = !revQuietOpen" class="o-lnk" x-text="(revQuietOpen ? 'إخفاء ' : 'اعرض ') + revFeed.quiet.length + ' حفظ من غير تغيير في البيانات'"></button>
+            <template x-if="revQuietOpen"><div>
+              <template x-for="q in revFeed.quiet" :key="q.key"><p><span x-text="q.user + ' · ' + revWhen(q.t) + (q.n > 1 ? ' (' + q.n + ' مرات)' : '') + ' — '"></span><span x-html="q.text"></span></p></template>
+            </div></template>
           </div>
-        </template>
-        <button x-show="revItems.length > revLimit" @click="revLimit += 25" class="rev-more" x-text="'اعرض كمان (' + (revItems.length - revLimit) + ')'"></button>
-        <p x-show="!revItems.length" class="rev-empty"><i class="fa-solid fa-circle-check ml-1"></i> مفيش حركات جديدة من آخر مراجعة</p>
-        <div x-show="revFeed.quiet.length" class="rev-quiet">
-          <button @click="revQuietOpen = !revQuietOpen"><i class="fa-solid fa-eye-slash"></i><span class="flex-1" x-text="revFeed.quiet.length + ' حفظ من غير تغيير في البيانات — مخفي'"></span><span class="mini" x-text="revQuietOpen ? 'إخفاء' : 'اعرض'"></span></button>
-          <template x-if="revQuietOpen"><div>
-            <template x-for="q in revFeed.quiet" :key="q.key"><p><span x-text="q.user + ' · ' + revWhen(q.t) + (q.n > 1 ? ' (' + q.n + ' مرات)' : '') + ' — '"></span><span x-html="q.text"></span></p></template>
-          </div></template>
-        </div>
+        </section>
       </div>
-        </div><!-- /rv-body -->
-      </div><!-- /rv-card -->
     </div>
+  </template>
+</section>

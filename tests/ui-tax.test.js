@@ -30,8 +30,9 @@ eq('supplier owed incl tax',r.sup,-228000);
 eq('authority: out 21000 - in 28000',r.auth,7000);
 eq('ledger still balanced + reconciled',await app(x=>{const L=x.ledgerTB||x.ledTB;return [x.ledReconBad?x.ledReconBad.length:0];}),[0]);
 eq('profit not touched by tax',await app(x=>x.round(x.invoices.find(i=>i.Type==='بيع').Total)),150000);
-const rep=await app(x=>{x.openTaxReport();x.taxR.from='';const R=x.taxReport;x.taxR.show=false;return [R.out,R.inp,R.net,R.bal];});
-eq('VAT return',rep,[21000,28000,-7000,-7000]);
+const rep=await app(x=>{x.openTaxReport();x.setAll();const R=x.taxReport;return [R.out,R.inp,R.net,R.bal];});
+eq('VAT return',rep,[21000,28000,-7000,-7000]);await W(250);
+eq('VAT screen: same numbers on top, a card per invoice',[await p.locator('.o-view .o-kpi').evaluateAll(l=>l.map(e=>e.querySelector('small').textContent+' '+e.querySelector('b').textContent)),await app(x=>[x.vw.act,DO.last.rows.length])],[['ضريبة المبيعات 21,000','ضريبة المشتريات 28,000','رصيد دائن لصالح الشركة 7,000','للشركة عند المصلحة دلوقتي 7,000'],['taxes',2]]);
 // تعديل الفاتورة بيحتفظ بالضريبة، وشيلها بيمسح السطر
 eq('edit keeps tax rate',await app((x,id)=>{const inv=x.invoices.find(i=>i.ID===id);x.openInvoice(inv.Type,null,inv);const v=x.invForm.Tax_Rate;x.invModal.show=false;return v;},r.buy),14);
 await app(async(x,id)=>{const inv=x.invoices.find(i=>i.ID===id);x.openInvoice(inv.Type,null,inv);x.invForm.Tax_Rate='';await x.saveInvoice();await x.fetchData();},r.buy);await W(300);
@@ -41,7 +42,7 @@ await app(async x=>{await x.taxSave('EInvoice_On','نعم');await x.taxSave('Tax
 const doc=await app((x,id)=>x.eInvoiceDoc(x.invoices.find(i=>i.ID===id)),r.sale);
 eq('e-invoice doc',[doc.issuer.id,doc.receiver.name,doc.invoiceLines[0].unitType,doc.invoiceLines[0].quantity,doc.totalSalesAmount,doc.taxTotals[0].amount,doc.totalAmount],['123456789','الصيني','TNE',0.5,150000,21000,171000]);
 await app(x=>x.go('moves'));await W(300);
-eq('e-invoice button visible',await p.locator('button:has-text("إلكترونية"):visible').count()>0,true);
+eq('e-invoice button visible',(await require('./helpers/view')(p).items('الصيني')).includes('فاتورة إلكترونية'),true);
 // الصلاحيات
 await app(async x=>{await x.callApi('addUser',{username:'samy',password:'1111',role:'worker',Warehouse_ID:'WH-MAIN'});await x.fetchData();x.editPerms('samy');x.permEd.deny=['buy','exp'];x.permEd.noPrice=true;await x.savePerms();});
 eq('perm summary',await app(x=>x.permSummary('samy')),'ممنوع من 2 · من غير أسعار');

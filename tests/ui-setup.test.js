@@ -15,7 +15,7 @@ const ids=await app(async x=>{const A=(a,d)=>x.callApi(a,d);
  await A('saveInvoice',{Type:'شراء',Warehouse_ID:'WH-MAIN',Party:'المورد الكبير',Date:'2026-12-02',lines:[{Material_ID:fe,Qty:250000,Unit_Price:16}]});
  await A('saveInvoice',{Type:'بيع',Warehouse_ID:'WH-MAIN',Party:'الصيني',Date:'2026-12-05',lines:[{Material_ID:fe,Qty:20000,Unit_Price:21}]});
  await A('saveWorker',{Name:'اشرف يوسف',Pay_Type:'شهري',Rate:10000});
- await x.fetchData();x.currentTab='home';
+ await x.fetchData();x.go('home');
  return {fe,al,k:x.warehouses.find(w=>w.Name==='الكسارة').ID,cb:x.data.Cashboxes.find(c=>c.Warehouse_ID==='WH-MAIN').ID};});
 await wait(600);
 

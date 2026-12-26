@@ -5,7 +5,11 @@ const APR_SHEETS = { Invoice: ['Transactions', 'Invoice_ID'], Transaction: ['Tra
   Warehouse: ['Warehouses'], Partner: ['Partners'], Asset: ['Assets'] };
 const FIELD_AR = { Date: 'التاريخ', Party: 'الطرف', Amount: 'المبلغ', Description: 'البيان', Category: 'البند', Type: 'النوع', Cashbox_ID: 'الخزنة', Notes: 'ملاحظات', Holder: 'صاحب العهدة',
   Qty: 'الكمية', Unit_Price: 'السعر', Paid: 'المدفوع', Name: 'الاسم', Buy_Price: 'سعر الشراء', Sell_Price: 'سعر البيع', Material_ID: 'الصنف', Warehouse_ID: 'المخزن', Gross: 'الإجمالي',
-  Opening_Balance: 'رصيد سابق', Partner_ID: 'الشريك', Advance_Holder: 'العهدة', From_Cashbox: 'من خزنة', To_Cashbox: 'إلى خزنة', From_Party: 'من', To_Party: 'إلى', Total: 'الإجمالي', Cost_Value: 'التكلفة' };
+  Opening_Balance: 'رصيد سابق', Partner_ID: 'الشريك', Advance_Holder: 'العهدة', From_Cashbox: 'من خزنة', To_Cashbox: 'إلى خزنة', From_Party: 'من', To_Party: 'إلى', Total: 'الإجمالي', Cost_Value: 'التكلفة',
+  Material_Name: 'الصنف', Unit: 'الوحدة', Phone: 'التليفون', Kind: 'النوع', Min_Stock: 'حد التنبيه', Extract_Price: 'سعر الاستخلاص', For_Sorting: 'خلطة للفرز', Packages: 'العبوات', Credit_Limit: 'حد الائتمان', Tax_No: 'الرقم الضريبي', Number: 'رقم الشيك', Bank: 'البنك',
+  Due_Date: 'الاستحقاق', Settle_Date: 'تاريخ الصرف', Status: 'الحالة', Direction: 'الاتجاه', From_Warehouse: 'من مخزن', To_Warehouse: 'إلى مخزن', Qty_Sent: 'المبعوت', Qty_Received: 'المستلم', Waste_Qty: 'الهالك', Truck_No: 'رقم العربية', Driver: 'السواق', Vehicle_ID: 'العربية', Plate: 'اللوحة', Owner: 'المالك',
+  Job: 'الوظيفة', Pay_Type: 'نظام الأجر', Rate: 'الأجر', Active: 'نشط', Worker_ID: 'العامل', Period: 'الفترة', Days: 'الأيام', Share: 'النسبة', Location: 'المكان', Role: 'الدور', Username: 'المستخدم', Credit: 'آجل', Disc_Qty: 'خصم الوزن', Disc_Amount: 'خصم القيمة', Pack_Name: 'العبوة', Pack_Qty: 'عدد العبوات', Tare: 'الفارغ', Cost: 'التكلفة', Life_Months: 'العمر بالشهور', Salvage: 'قيمة الخردة', Purchase_Date: 'تاريخ الشراء', Disposal_Date: 'تاريخ البيع', Disposal_Price: 'سعر البيع', Opening: 'قبل البرنامج' };
+const FIELD_TEXT = ['Phone', 'Number', 'Tax_No', 'Truck_No', 'Plate', 'Name', 'Username', 'Notes', 'Period', 'Bank', 'Driver'];
 
 window.KhordaParts.push(() => ({
   sec: { show: false, tab: 'alerts', note: '' },
@@ -46,9 +50,13 @@ window.KhordaParts.push(() => ({
   },
   aprVal(k, v) {
     if (v === undefined || v === null || v === '') return '—';
-    if (k === 'Date') return this.dateKey(v);
+    if (/Date$/.test(k)) return this.dateKey(v);
     if (/Cashbox/.test(k)) return this.cbName(v) || v;
-    if (k === 'Warehouse_ID') return this.whName(v) || v;
+    if (/Warehouse/.test(k)) return this.whName(v) || v;
+    if (k === 'Worker_ID') return this.workerName(v) || v;
+    if (k === 'Vehicle_ID') return this.vehicleName(v) || v;
+    if (k === 'Role') return this.roleName(v);
+    if (FIELD_TEXT.includes(k)) return String(v);
     if (k === 'Material_ID') { const m = this.materialById(v); return m ? m.Name : v; }
     if (k === 'Partner_ID') return this.partnerName(v);
     if (typeof v === 'number' || /^-?\d+(\.\d+)?$/.test(String(v))) return this.fmt(this.num(v));
@@ -87,8 +95,8 @@ window.KhordaParts.push(() => ({
   /* ---------- مركز التنبيهات ---------- */
   async loadAlertAudit() {
     if (!this.seeAll || this.limited) return;
-    const res = await this.callApi('getAudit', { limit: 300 });
-    if (res && res.success) this.alertAudit = res.rows || [];
+    const id = this.company.id, res = await this.callApi('getAudit', { limit: 300 });
+    if (res && res.success && this.company && this.company.id === id) this.alertAudit = res.rows || [];
   },
   get alertSeen() { return this.company ? this.storageGet('khorda_alertseen:' + this.company.id) || '' : ''; },
   get recentChanges() {
@@ -106,7 +114,7 @@ window.KhordaParts.push(() => ({
     if (neg.length) A.push({ k: 'neg', lvl: 'warn', icon: 'fa-boxes-stacked', t: neg.length + ' صنف رصيده بالسالب', s: neg.slice(0, 3).map(m => m.Name + ' ' + this.qtyT(this.matQty(m), m.Unit)).join(' · '), go: () => { this.sec.show = false; this.go('stock'); } });
     try {
       const bad = this.ledReconBad;
-      if (bad.length) A.push({ k: 'led', lvl: 'bad', icon: 'fa-scale-unbalanced', t: 'الميزان فيه فرق في ' + bad.length + ' حساب', s: bad.slice(0, 2).map(r => r.name + ' ' + this.fmt(r.diff)).join(' · '), go: () => { this.sec.show = false; this.openLedgerReport(); this.led.tab = 'rc'; } });
+      if (bad.length) A.push({ k: 'led', lvl: 'bad', icon: 'fa-scale-unbalanced', t: 'الميزان فيه فرق في ' + bad.length + ' حساب', s: bad.slice(0, 2).map(r => r.name + ' ' + this.fmt(r.diff)).join(' · '), go: () => { this.sec.show = false; this.openLedgerReport('rc'); } });
     } catch (e) { /* */ }
     const nc = this.newChanges;
     if (nc.length) A.push({ k: 'chg', lvl: 'warn', icon: 'fa-pen-to-square', t: nc.length + ' تعديل/حذف من غيرك في آخر أسبوع', s: this.uniq(nc.map(r => r.User)).join('، '), go: () => { this.sec.tab = 'chg'; } });
@@ -116,12 +124,12 @@ window.KhordaParts.push(() => ({
   },
   get alertCount() { return this.alerts.filter(a => a.lvl !== 'info').length; },
   openAlerts(tab) { this.sec.show = true; this.sec.tab = tab || 'alerts'; this.loadAlertAudit(); },
-  async securityAfterLogin() {
+  async securityAfterLogin(quiet) {
     if (!this.seeAll || this.limited) return;
     await this.loadAlertAudit();
     await this.autoCloudBackup();
     const n = this.alertCount;
-    if (n) setTimeout(() => this.notify('عندك ' + n + ' تنبيه — دوس على الجرس', 'error'), 1500);
+    if (n && !quiet) setTimeout(() => this.notify('عندك ' + (n === 1 ? 'تنبيه' : n === 2 ? 'تنبيهين' : n + (n <= 10 ? ' تنبيهات' : ' تنبيه')) + ' — دوس على الجرس', 'info'), 1500);
   },
 
   /* ---------- نسخة يومية تلقائية على الجهاز (للشركات الأونلاين) ---------- */
@@ -134,7 +142,8 @@ window.KhordaParts.push(() => ({
       if (!res || !res.success) return;
       await KhordaLocal.saveSnapshot(cid, JSON.stringify(res.backup), 14);
       this.storageSet('khorda_lastauto:' + cid, today);
-      this.offlineSnaps = await KhordaLocal.listSnapshots(cid);
+      const l = await KhordaLocal.listSnapshots(cid);
+      if (this.company && this.company.id === cid) this.offlineSnaps = l;
     } catch (e) { /* النسخ التلقائي ما يوقفش الشغل */ }
   },
   async listLocalSnaps() { try { this.offlineSnaps = await KhordaLocal.listSnapshots(this.company.id); } catch (e) { this.offlineSnaps = []; } },
@@ -204,7 +213,7 @@ window.KhordaParts.push(() => ({
     const bal = [];
     Object.keys(mb).forEach(g => {
       const keys = [...new Set(Object.keys(mb[g]).concat(Object.keys(ml[g])))];
-      keys.forEach(k => { const a = this.num(mb[g][k]), b = this.num(ml[g][k]); if (Math.abs(b - a) > 0.005) bal.push([g, k, a, b, this.round(b - a)]); });
+      keys.forEach(k => { const a = this.num(mb[g][k]), b = this.num(ml[g][k]); if (Math.abs(b - a) > (/^المخزون/.test(g) ? 0.0005 : 0.005)) bal.push([g, k, a, b, this.rnd(b - a, 3)]); });
     });
     const ops = [], skip = ['Edited_By', 'Edited_At', 'Avg_Cost', 'Stock'];
     const names = [...new Set(Object.keys(bk).concat(Object.keys(live)))].filter(n => Array.isArray(bk[n]) || Array.isArray(live[n]));
@@ -233,9 +242,18 @@ window.KhordaParts.push(() => ({
     return { bal, ops, added: count('اتضاف'), removed: count('اتحذف'), changed: count('اتعدّل') };
   },
   showReadReport() { this.readW = { show: true, error: '', snaps: [], report: this.readReport(), tab: 'bal' }; },
+  get readWhen() { return this.readMode.at ? this.fmtDate(this.readMode.at, true) : this.readMode.name; },
+  printReadReport() {
+    const r = this.readW.report || this.readReport(); if (!r) return;
+    this.printHtml('مقارنة نسخة بالحالية', this.docHtml({
+      title: 'مقارنة نسخة بالحالية', no: this.readWhen, info: [['اتضاف بعدها', r.added], ['اتحذف', r.removed], ['اتعدّل', r.changed]],
+      tables: [{ t: 'فروق الأرصدة', none: 'الأرصدة زي بعض', head: ['المجموعة', 'الحساب', 'في النسخة', 'دلوقتي', 'الفرق'], cls: ['r', 'r', 'n', 'n', 'n'], rows: r.bal.map(b => b.slice(0, 2).concat(b.slice(2).map(v => this.qfmt(v)))) },
+        { t: 'العمليات', none: 'مفيش عمليات اتغيرت', head: ['اللي حصل', 'النوع', 'البيان', 'التغيير'], cls: ['r', 'r', 'r', 'r'], rows: r.ops.map(o => [o.kind, o.sheet, o.desc, this.docLines((o.ch || []).map(c => c[0] + ': ' + c[1] + ' ← ' + c[2]))]) }]
+    }));
+  },
   exportReadReport() {
     const r = this.readW.report || this.readReport(); if (!r) return;
-    const when = this.readMode.at ? this.fmtDate(this.readMode.at, true) : this.readMode.name;
+    const when = this.readWhen;
     this.exportExcel('read-diff', [
       { name: 'الأرصدة', head: ['المجموعة', 'الحساب', 'في النسخة', 'دلوقتي', 'الفرق'], rows: r.bal },
       { name: 'العمليات', head: ['الجدول', 'اللي حصل', 'الرقم', 'البيان', 'التغيير'], rows: r.ops.map(o => [o.sheet, o.kind, o.id, o.desc, o.ch.map(c => c[0] + ': ' + c[1] + ' ← ' + c[2]).join(' | ')]) }

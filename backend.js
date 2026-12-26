@@ -443,8 +443,17 @@ function deleteById_(name, id, user) {
   return { success: true };
 }
 
+/* رقم سجل جديد: البادئة + الوقت + رقم عشوائي.
+   رقمين زي بعض معناهم سجل بيمسح التاني (الأونلاين بيحفظ كل صف باسم رقمه)، فاللي اتعمل في نفس الثانية على الجهاز ده
+   مابيتكررش أبداً (حضور كل العمال، نسخ أصناف...)، و6 أرقام عشوائية لجهازين بيسجلوا في نفس الثانية */
+let IDS_ = { at: '', used: {} };
 function newId_(prefix) {
-  return prefix + '-' + HOST.formatDate(new Date(), 'GMT', 'yyMMddHHmmss') + '-' + Math.floor(Math.random() * 9000 + 1000);
+  const at = HOST.formatDate(new Date(), 'GMT', 'yyMMddHHmmss');
+  if (IDS_.at !== at) IDS_ = { at: at, used: {} };
+  let n = Math.floor(Math.random() * 900000);
+  while (IDS_.used[prefix + n]) n = (n + 1) % 900000;
+  IDS_.used[prefix + n] = true;
+  return prefix + '-' + at + '-' + (100000 + n);
 }
 
 function num_(v) {
@@ -520,7 +529,10 @@ function audit_(user, action, sheetName, recordId, oldObj, newObj) {
 
 function getAudit_(data) {
   const limit = Math.min(num_(data.limit) || 300, 2000);
-  return { success: true, rows: strip_(readSheet_('AuditLog').slice(-limit).reverse()) };
+  // ids: تاريخ سجل معين (صفحة السجل)
+  const ids = Array.isArray(data.ids) ? data.ids.map(String) : null;
+  const rows = readSheet_('AuditLog').filter(r => !ids || ids.indexOf(String(r.Record_ID)) >= 0);
+  return { success: true, rows: strip_(rows.slice(-limit).reverse()) };
 }
 
 /* ====================== التهيئة والترحيل ====================== */
@@ -750,7 +762,7 @@ function getAllData_(user) {
   result.AssetTx = [];
   result.Partners = [];
   result.PartnerTx = [];
-  result.Settings = strip_(readSheet_('Settings').filter(s => ['Shop_Name', 'Shop_Phone', 'Feature_Vehicles', 'Tax_On', 'Tax_Rate', 'Tax_No', 'EInvoice_On', 'Perms'].indexOf(s.Key) >= 0));
+  result.Settings = strip_(readSheet_('Settings').filter(s => ['Shop_Name', 'Shop_Phone', 'Shop_Address', 'Shop_Logo', 'Shop_Color', 'Feature_Vehicles', 'Tax_On', 'Tax_Rate', 'Tax_No', 'EInvoice_On', 'Perms'].indexOf(s.Key) >= 0));
   result.Vehicles = strip_(readSheet_('Vehicles').filter(v => v.Active !== 'لا'));
   result.Users = readSheet_('Users').map(u => ({ Username: String(u.Username) }));
   result.Approvals = strip_(readSheet_('Approvals').filter(a => String(a.User) === user.username), ['Data']);
@@ -2143,7 +2155,8 @@ function saveParty_(data, user) {
   if (user && user.role === 'admin' && data.Credit_Limit !== undefined) obj.Credit_Limit = data.Credit_Limit === '' || data.Credit_Limit === null ? '' : round_(Math.max(num_(data.Credit_Limit), 0), 2);
   if (existing) {
     if (clean_(existing.Name) !== name) {
-      renameColumnValue_(['Transactions', 'Payments', 'Expenses', 'WriteOffs', 'AssetTx', 'Cheques'], 'Party', clean_(existing.Name), name);
+      renameColumnValue_(['Transactions', 'Payments', 'Expenses', 'WriteOffs', 'AssetTx', 'Cheques', 'Taxes'], 'Party', clean_(existing.Name), name);
+      renameColumnValue_(['Vehicles'], 'Owner_Party', clean_(existing.Name), name);
       renameColumnValue_(['PartyTransfers'], 'From_Party', clean_(existing.Name), name);
       renameColumnValue_(['PartyTransfers'], 'To_Party', clean_(existing.Name), name);
     }

@@ -94,8 +94,9 @@ c=await cap();eq('still balanced after adjustments',Math.abs(c.diff)<1,true);
 
 // التقرير
 await app(x=>x.go('cash'));await p.waitForTimeout(200);
-await p.locator('button:has-text("رأس المال")').first().click();await p.waitForTimeout(300);
-const R=p.locator('div[x-show="capReport"]');
+await require('./helpers/view')(p).top('المحاسبة','رأس المال');await p.waitForTimeout(300);
+const R=p.locator('.o-vw');
+eq('capital report open',await app(x=>[x.vw.act,x.curAppId]),['capital','cash']);
 eq('report shows match',await R.locator('text=الحسابات متطابقة').count(),1);
 // اعتماد بداية جديدة
 const certify=async()=>{await R.locator('button:has-text("اعتماد الأرصدة الحالية")').click();await p.waitForTimeout(200);await p.locator('div[x-show="confirmBox.show"] button.bg-rose-600').click();await p.waitForTimeout(600);};

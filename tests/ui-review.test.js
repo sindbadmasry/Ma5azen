@@ -21,7 +21,7 @@ const ids=await app(async x=>{const A=(a,d)=>x.callApi(a,d);
  await A('saveWorker',{Name:'اشرف يوسف',Pay_Type:'شهري',Rate:10000});await x.fetchData();const w=x.data.Workers[0].ID;
  for(let i=0;i<2;i++) await A('saveWorkerTx',{Worker_ID:w,Type:'راتب',Period:x.thisMonth(),Gross:10000,Amount:10000,Cashbox_ID:x.generalCb});
  const e=(await A('saveExpense',{Category:'بنزين',Amount:300,Cashbox_ID:x.generalCb})).id;
- await x.fetchData();x.currentTab='home';return {m,k,e,odd:x.invoices.find(i=>i.lines[0].Unit_Price==20700).ID,talba:x.invoices.find(i=>i.Party==='طلبة').ID};});
+ await x.fetchData();x.go('home');return {m,k,e,odd:x.invoices.find(i=>i.lines[0].Unit_Price==20700).ID,talba:x.invoices.find(i=>i.Party==='طلبة').ID};});
 await p.waitForTimeout(600);
 const alerts=()=>app(x=>x.revAlerts.map(a=>a.key.split(':')[0]));
 eq('alerts found',await alerts(),['zero','odd','cash','tl','sal','whname','unit']);

@@ -1,6 +1,7 @@
 /* التسعير الذكي (المدير والمراقب يشوفوا، والمدير بس يطبّق): سعر بيع مقترح لكل صنف = (التكلفة المتوسطة + نصيبه من المصروفات) + هامش ثابت */
 window.KhordaParts.push(() => ({
-  pricing: { show: false, filter: 'need', q: '', edits: {}, why: '' },
+  /* edits: أسعار المدير كتبها ولسه ما اتطبقتش، why: الصنف المفتوح «ليه السعر ده؟» */
+  pricing: { show: false, edits: {}, why: '' }, prSet: { show: false },
   get pricingCfg() {
     let c = {};
     try { c = JSON.parse(this.setting('Pricing', '{}')) || {}; } catch (e) {}
@@ -11,12 +12,15 @@ window.KhordaParts.push(() => ({
     if (!this.isAdmin) return;
     if (k === 'margin') { v = this.num(v); if (v < 0 || v > 500) return this.notify('الهامش لازم يكون بين 0 و 500%', 'error'); }
     this.revPut('Pricing', JSON.stringify(Object.assign({}, this.pricingCfg, { [k]: v })));
+    this.vwTick();
   },
   openPricing() {
     if (!this.seeAll) return;
-    this.plusOpen = false; this.rowMenu = '';
-    this.pricing = { show: true, filter: 'need', q: '', edits: {}, why: '' };
+    this.pricing = { show: false, edits: {}, why: '' };
+    this.openRep('pricing');
   },
+  pricingAsk(id) { this.pricing.why = id; this.pricing.show = true; },
+  pricingBack() { this.pricing.why = ''; this.pricing.show = false; },
   /* نسبة المصروفات على تكلفة البضاعة المباعة في الفترة: كل 100 جنيه بضاعة بنبيعها بتشيل كام جنيه مصروفات */
   get pricingLoad() {
     const cfg = this.pricingCfg;
@@ -62,7 +66,7 @@ window.KhordaParts.push(() => ({
         else if (cur < sug - 1e-9) st = 'low';
         else if (cur > sug * 1.25) st = 'high';
         return {
-          id: m.ID, name: m.Name, unit: m.Unit || '', k, pu: k === 1000 ? 'طن' : (m.Unit || ''), stock: this.num(m.Stock), mix: m.For_Sorting === 'نعم', packs: this.packs(m),
+          id: m.ID, name: m.Name, unit: m.Unit || '', k, pu: k === 1000 ? 'طن' : (m.Unit || ''), stock: this.num(m.Stock), mix: m.For_Sorting === 'نعم', packs: this.shownPacks(m),
           cost: this.round(cost, 4), src, buy, extra: this.round(extra, 4), full: this.round(full, 4), target: this.round(target, 4), sug, cur, st,
           markup: cur && full ? (cur / full - 1) * 100 : null,
           sold: { qty: this.round(s.qty), n: s.n, avg: s.qty ? this.round(s.total / s.qty * k, 2) : 0, loss: s.loss, lossAmt: this.round(s.lossAmt) }
@@ -75,9 +79,14 @@ window.KhordaParts.push(() => ({
     const a = this.pricingAll;
     return { need: a.filter(r => this.pricingNeed(r)).length, loss: a.filter(r => r.st === 'loss' || r.st === 'thin').length, high: a.filter(r => r.st === 'high').length, all: a.length };
   },
-  get pricingRows() {
-    const f = this.pricing.filter, q = this.pricing.q.trim().toLowerCase();
-    return this.pricingAll.filter(r => (f === 'all' || (f === 'need' ? this.pricingNeed(r) : f === 'loss' ? (r.st === 'loss' || r.st === 'thin') : r.st === f)) && this.matchText(q, r.name));
+  printPricing(rows) {
+    const R = rows || this.pricingAll, c = this.pricingCfg, d = v => v ? this.round(v, 2) : '—', on = rows && this.vw ? Object.keys(this.vw.flt).filter(k => this.vw.flt[k]) : [];
+    this.printHtml('التسعير الذكي', this.docHtml({
+      title: 'التسعير الذكي', no: (on.length === 1 && { need: 'محتاج تعديل', loss: 'بيخسر', high: 'أعلى من المقترح' }[on[0]]) || '', flt: on.length === 1, info: [['التاريخ', this.today()], ['الهامش', c.margin + '%'], ['المصروفات على التكلفة', c.load ? '+' + this.fmt(this.round(this.pricingLoad.rate * 100, 1)) + '%' : 'لأ'], ['عدد الأصناف', R.length]],
+      tables: [{ none: 'لا توجد أصناف', head: ['الصنف', 'السعر لكل', 'الرصيد', 'التكلفة', 'الحالي', 'الربح', 'المقترح', 'الموقف'], cls: ['r', 'r', 'n', 'n', 'n', 'n', 'n', 'r'],
+        rows: R.map(r => [r.name, r.pu, this.qtyT(r.stock, r.unit), d(r.full), d(r.cur), r.markup === null ? '—' : this.fmt(this.round(r.markup, 1)) + '%', d(this.pricingNew(r)), this.pricingStLabel(r.st)]) }],
+      notes: ['السعر المقترح = التكلفة المتوسطة' + (c.load ? ' + نصيبها من المصروفات' : '') + ' + الهامش.']
+    }));
   },
   pricingStLabel(st) { return { none: 'مفيش تكلفة', noprice: 'مفيش سعر بيع', loss: 'بيتباع بخسارة', thin: 'مش مغطي المصروفات', low: 'أقل من المستهدف', high: 'أعلى من المقترح', ok: 'مظبوط' }[st]; },
   pricingNew(r) { const e = this.pricing.edits[r.id]; return e === undefined || e === '' ? r.sug : this.num(e); },
@@ -88,11 +97,14 @@ window.KhordaParts.push(() => ({
     if (!items.length) return this.notify('مفيش أسعار هتتغير', 'error');
     if (await this.run('savePrices', { items }, items.length === 1 ? 'تم تعديل سعر ' + list[0].name : 'تم تعديل أسعار ' + items.length + ' صنف')) {
       items.forEach(i => { delete this.pricing.edits[i.Material_ID]; });
-      if (this.pricing.why && items.some(i => String(i.Material_ID) === String(this.pricing.why))) this.pricing.why = '';
+      if (this.pricing.why && items.some(i => String(i.Material_ID) === String(this.pricing.why))) this.pricingBack();
+      this.vwTick();
     }
   },
   pricingApplyOne(r) {
     const v = this.pricingNew(r);
+    if (!(v > 0)) return this.notify('اكتب السعر الجديد', 'error');
+    if (Math.abs(v - r.cur) < 1e-9) return this.notify('السعر المقترح هو نفس السعر الحالي', 'error');
     const msg = 'سعر بيع ' + r.name + ': ' + this.fmt(r.cur) + ' ← ' + this.fmt(v) + ' ج / ' + r.pu + (r.packs.length ? ' — وأسعار العبوات هتتعدل بنفس النسبة' : '');
     this.confirmAction(msg, () => this.pricingApply([r]), 'أيوه، طبّق');
   },

@@ -1,23 +1,13 @@
 <!-- ===================== ➕ تسجيل جديد: كل العمليات في مكان واحد ===================== -->
-<div x-show="plusOpen" x-cloak class="fixed inset-0 z-[480] bg-black/50 flex items-end sm:items-center justify-center" @click.self="plusOpen = false" @keydown.escape.window="plusOpen = false">
-  <div class="plus-sheet" x-show="plusOpen" x-transition:enter="ps-in" x-transition:enter-start="ps-from">
-    <div class="ps-grab"></div>
-    <div class="ps-head">
-      <b>تسجيل جديد</b>
-      <span class="ps-ctx" x-show="whName(workWh)" x-text="whName(workWh) + ' · ' + (entryDate === today() ? 'النهارده' : dayLabel(entryDate))"></span>
-      <button @click="plusOpen = false" class="inv-x" title="إغلاق"><i class="fa-solid fa-xmark"></i></button>
-    </div>
-    <div class="ps-body">
-      <template x-for="g in plusGroups" :key="g.name">
-        <section class="ps-grp">
-          <p class="ps-gh"><span x-text="g.name"></span><em x-show="g.note" x-text="g.note"></em></p>
-          <div class="ps-grid">
-            <template x-for="it in g.items" :key="it.label">
-              <button @click="plusRun(it)" class="ps-it" :class="it.cls"><span class="ic"><i :class="it.icon"></i></span><span x-text="it.label"></span></button>
-            </template>
-          </div>
-        </section>
-      </template>
+<div x-show="plusOpen" x-cloak class="o-dlg-bg" x-effect="dlgFx($el, plusOpen)" @click.self="plusOpen = false">
+  <div class="o-dlg o-dlg-m plus-sheet" role="dialog" aria-modal="true" aria-label="تسجيل جديد">
+    <header><h3>تسجيل جديد</h3><button type="button" data-x @click="plusOpen = false" class="o-ico" title="إغلاق" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
+    <div class="o-dlg-b ps-body">
+      <p class="o-hint" x-show="whName(workWh)" x-text="whName(workWh) + ' · ' + (entryDate === today() ? 'النهارده' : dayLabel(entryDate))"></p>
+      <template x-for="g in plusGroups" :key="g.name"><section class="ps-grp">
+        <h4 class="o-sep ps-gh"><span x-text="g.name"></span><small x-show="g.note" x-text="g.note"></small></h4>
+        <div class="ps-grid"><template x-for="it in g.items" :key="it.label"><button type="button" @click="plusRun(it)" class="ps-it" :class="it.cls"><i :class="it.icon"></i><span x-text="it.label"></span></button></template></div>
+      </section></template>
     </div>
   </div>
 </div>

@@ -1,18 +1,32 @@
 window.KhordaParts.push(() => ({
-    /* ---------- الشركات ---------- */
+    /* ---------- الشركة ---------- */
     ck(k) { return k + ':' + (this.company ? this.company.id : ''); },
     get isOffline() { return !!(this.company && this.company.mode === 'offline'); },
     get isCloud() { return !!(this.company && this.company.mode === 'cloud'); },
     get cloudReady() { return !!(window.KhordaCloud && KhordaCloud.available); },
     cloudEngine() { return KhordaCloud.engine(this.company.id); },
+    engineOf(c) { return c.mode === 'cloud' ? KhordaCloud.engine(c.id) : KhordaLocal.engine(c.id); },
+    coById(id) { return this.companies.find(c => c.id === id) || null; },
+    /* أول حرف مميز من اسم الشركة (من غير «شركة» و«ال») */
+    coIni(c) { return String(c && c.name || '').trim().replace(/^(شركة|مؤسسة|مصنع|محل|محلات|مكتب|مجموعة)\s+/, '').replace(/^ال(?=\S{2})/, '').slice(0, 1) || '؟'; },
+    coColor(c) { return CO_COLORS[(Number(c && c.color) || 0) % CO_COLORS.length]; },
+    saveCompanies() { this.storageSet(COMPANIES_KEY, JSON.stringify(this.companies)); },
+    /* جلسة الشركة على الجهاز: { user, token } */
+    sessionOf(id) { try { const s = JSON.parse(this.storageGet(SESSION_KEY + ':' + id) || 'null'); return s && s.user && s.token ? s : null; } catch (e) { return null; } },
+    saveSession(id, user, token) { this.storageSet(SESSION_KEY + ':' + id, JSON.stringify({ user, token })); this.coTick++; },
+    dropSession(id) { this.storageRemove(SESSION_KEY + ':' + id); this.storageRemove(CACHE_KEY + ':' + id); this.coTick++; },
+
     /* تحديث تلقائي لما جهاز آخر يعدّل البيانات */
     hookCloud(c) {
       if (c.mode !== 'cloud' || !this.cloudReady) return;
       let e; try { e = KhordaCloud.engine(c.id); } catch (x) { return; }
       e.onChange = async () => {
-        if (!this.isLoggedIn || !this.company || this.company.id !== c.id || this.loading) return;
+        if (!this.isLoggedIn || !this.company || this.company.id !== c.id) return;
+        // الدور أو المخزن اتغيّروا من المدير على جهاز تاني
+        if (e.me && (e.me.role !== this.user.role || (e.me.warehouse || '') !== (this.user.warehouse || ''))) { this.user = Object.assign({}, e.me); this.saveSession(c.id, this.user, 'firebase'); }
+        if (this.loading) return;
         const r = await this.callApi('getAllData');
-        if (!r || !r.success || (this.readMode && this.readMode.on)) return;
+        if (!r || !r.success || (this.readMode && this.readMode.on) || !this.company || this.company.id !== c.id) return;
         const before = this.pendingApprovals.map(x => x.ID);
         this.applyData(r);
         const fresh = this.pendingApprovals.filter(x => !before.includes(x.ID));
@@ -21,28 +35,32 @@ window.KhordaParts.push(() => ({
       };
       e.onAuthLost = () => { if (this.isLoggedIn && this.company && this.company.id === c.id) { this.notify('تم إيقاف حسابك أو حذفه', 'error'); this.logout(); } };
     },
-    saveCompanies() { this.storageSet(COMPANIES_KEY, JSON.stringify(this.companies)); },
-    selectCompany(c) {
-      this.company = c;
+
+    /* فتح الشركة: بياناتها من نسخة الجهاز فوراً، وبعدها من القاعدة. opts.keep = يفضل في نفس الشاشة */
+    selectCompany(c, opts) {
+      opts = opts || {};
+      Object.keys(FORMS0).forEach(k => { this[k] = JSON.parse(FORMS0[k]); });
+      this.company = c; this.boot = '';
       this.storageSet(CURRENT_KEY, c.id);
       this.hookCloud(c);
       this.isLoggedIn = false; this.token = ''; this.user = { username: '', role: '' };
-      this.data = EMPTY_DATA(); this.localPhotos = {}; this.offlineSnaps = []; this.backupReminder = '';
+      this.data = EMPTY_DATA(); this.localPhotos = {}; this.offlineSnaps = []; this.backupReminder = ''; this.alertAudit = []; this.revAudit = [];
       try { this.gdrive = Object.assign({ email: '', folderId: '', last: '', token: '', exp: 0 }, JSON.parse(this.storageGet('khorda_gdrive:' + c.id) || '{}')); } catch (e) { this.gdrive = { email: '', folderId: '', last: '', token: '', exp: 0 }; }
-      this.currentTab = 'home';
+      this.openRow = ''; this.filter.wh = ''; this.stockWh = ''; this.stockCat = '';
       this.defaultWh = this.storageGet(this.ck('scrap_default_wh')) || '';
       this.revCardLoad();
       this.loadWorkCtx();
       try { this.queue = JSON.parse(this.storageGet(this.ck(QUEUE_KEY)) || '[]'); this.failedQueue = JSON.parse(this.storageGet(this.ck(FAILED_KEY)) || '[]'); } catch (e) { this.queue = []; this.failedQueue = []; }
-      const saved = this.storageGet(this.ck(SESSION_KEY));
-      if (saved) {
-        try {
-          const s = JSON.parse(saved);
-          this.user = s.user; this.token = s.token; this.isLoggedIn = true;
-          try { const cache = JSON.parse(this.storageGet(this.ck(CACHE_KEY)) || 'null'); if (cache && cache.user === s.user.username) this.applyData(cache.data, false); } catch (e) {}
-          this.fetchData().then(() => { this.flushQueue(); this.afterLogin(); });
-        } catch (e) { this.storageRemove(this.ck(SESSION_KEY)); }
-      }
+      const s = this.sessionOf(c.id);
+      if (!s) return Promise.resolve(false);
+      this.user = s.user; this.token = s.token; this.isLoggedIn = true;
+      try { const cache = JSON.parse(this.storageGet(this.ck(CACHE_KEY)) || 'null'); if (cache && cache.user === s.user.username) this.applyData(cache.data, false); } catch (e) {}
+      if (opts.keep && this.scr) this.navKeep(); else this.landing();
+      return this.fetchData().then(() => {
+        if (!this.company || this.company.id !== c.id || !this.isLoggedIn) return false;
+        this.flushQueue(); this.afterLogin(!!opts.quiet);
+        return true;
+      });
     },
     /* ---------- شركة واحدة لكل مشروع ---------- */
     /* boot: 'loading' جاري معرفة الشركة، 'setup' أول مرة (إنشاء الشركة)، 'error' تعذر الاتصال، '' جاهز */
@@ -84,7 +102,23 @@ window.KhordaParts.push(() => ({
         if (m && m.cid !== this.company.id) this.notify('تنبيه: المشروع مسجّل عليه شركة أخرى (' + (m.name || '') + ')', 'error');
       } catch (e) { /* نحاول في الدخول القادم */ }
     },
-    openWizard(mode) { this.wizard = { show: true, mode, name: '', adminUser: 'admin', pass: '', pass2: '', status: '', ok: false, cfg: '' }; },
+    /* شاشات الإدخال المفتوحة (نوافذ التطبيق كلها { show }) */
+    get openForms() {
+      const app = Alpine.raw(this.rootApp());
+      return Object.keys(app).filter(k => {
+        if (['toast', 'confirmBox', 'wizard', 'chartTip', 'rowPop'].includes(k)) return false;
+        const d = Object.getOwnPropertyDescriptor(app, k);
+        return !!(d && d.value && typeof d.value === 'object' && d.value.show === true);
+      });
+    },
+    closeForms() { this.openForms.forEach(k => { this[k].show = false; }); this.queueModal = false; this.plusOpen = false; this.permEd = null; },
+    /* سؤال بنعم/لا كـ Promise */
+    ask(message, ok) {
+      return new Promise(r => {
+        this.confirmBox = { show: true, message, ok: ok || '', fn: () => r(true), no: () => r(false) };
+      });
+    },
+    openWizard(mode) { this.wizard = { show: true, mode, name: '', adminUser: 'admin', pass: '', pass2: '', status: '', ok: false, cfg: '', color: 0 }; },
     /* ---------- إنشاء الشركة على Firebase (أول مرة فقط) ---------- */
     saveCloudConfig(text) {
       try { KhordaCloud.saveConfig(text); this.notify('تم حفظ إعدادات Firebase'); return true; }
@@ -107,14 +141,12 @@ window.KhordaParts.push(() => ({
         return this.notify(code === 'auth/operation-not-allowed' ? 'فعّل Email/Password من Firebase Console ← Authentication' : code === 'permission-denied' ? 'قواعد الأمان (firestore.rules) غير منشورة على Firebase' : 'تعذر إنشاء الشركة: ' + (e.message || e), 'error');
       }
       this.loading = false; this.loadingText = '';
-      const c = { id: r.cid, name: w.name.trim(), mode: 'cloud' };
+      const c = { id: r.cid, name: w.name.trim(), mode: 'cloud', color: Number(w.color) || 0 };
       this.companies = [c]; this.saveCompanies();
       this.wizard.show = false; this.boot = '';
-      this.selectCompany(c);
-      this.user = r.user; this.token = 'firebase'; this.isLoggedIn = true; this.currentTab = 'home';
-      this.storageSet(this.ck(SESSION_KEY), JSON.stringify({ user: r.user, token: 'firebase' }));
-      await this.fetchData();
-      this.afterLogin();
+      this.saveSession(c.id, r.user, 'firebase');
+      await this.selectCompany(c);
+      if (c.color) await this.coRequest(c.id, 'saveSetting', { key: 'Shop_Color', value: c.color }, { withData: true });
     },
     async createOffline() {
       const w = this.wizard;
@@ -129,6 +161,7 @@ window.KhordaParts.push(() => ({
         const ok = r => { if (!r || !r.success) throw new Error(r && r.error || 'خطأ'); return r; };
         const T = ok(await e.request({ action: 'login', data: { username: 'admin', password: 'admin' } })).token;
         ok(await e.request({ action: 'saveSetting', token: T, data: { key: 'Shop_Name', value: name } }));
+        if (w.color) ok(await e.request({ action: 'saveSetting', token: T, data: { key: 'Shop_Color', value: Number(w.color) } }));
         if (u === 'admin') ok(await e.request({ action: 'changePassword', token: T, data: { oldPassword: 'admin', newPassword: w.pass } }));
         else {
           ok(await e.request({ action: 'addUser', token: T, data: { username: u, password: w.pass, role: 'admin' } }));
@@ -141,7 +174,7 @@ window.KhordaParts.push(() => ({
         return this.notify('تعذر إنشاء الشركة: ' + err.message, 'error');
       }
       this.loading = false; this.loadingText = '';
-      const c = { id, name, mode: 'offline' };
+      const c = { id, name, mode: 'offline', color: Number(w.color) || 0 };
       this.companies = this.companies.filter(x => x.mode !== 'offline').concat([c]); this.saveCompanies();
       this.wizard.show = false; this.boot = '';
       this.selectCompany(c);
@@ -209,25 +242,25 @@ window.KhordaParts.push(() => ({
     safeName(s) { return String(s || 'company').replace(/[\\/:*?"<>|]+/g, '-').trim() || 'company'; },
 
     /* ---------- النظام الأوفلاين: نسخ تلقائي وصور ---------- */
-    async afterLogin() {
+    async afterLogin(quiet) {
       this.updateReminder();
       this.autoGoogleUpload();
       this.claimIfNeeded();
-      this.securityAfterLogin();
+      this.securityAfterLogin(quiet);
       if (!this.isOffline) return;
       await this.autoLocalBackup();
       this.refreshSnaps();
     },
     async autoLocalBackup() {
-      const cid = this.company.id, today = this.today();
+      const cid = this.company.id, name = this.company.name, today = this.today();
       if (this.storageGet('khorda_lastauto:' + cid) === today) { this.updateReminder(); return; }
       try {
         const json = JSON.stringify(await KhordaLocal.engine(cid).exportJSON());
         await KhordaLocal.saveSnapshot(cid, json, 14);
         if (this.isNative) {
-          const w = await this.nativeWrite(this.safeName(this.company.name) + '/auto/khorda-backup-' + today + '.json', new Blob([json], { type: 'application/json' }));
+          const w = await this.nativeWrite(this.safeName(name) + '/auto/khorda-backup-' + today + '.json', new Blob([json], { type: 'application/json' }));
           try {
-            const dir = 'Khorda/' + this.safeName(this.company.name) + '/auto';
+            const dir = 'Khorda/' + this.safeName(name) + '/auto';
             const list = (await this.fsPlugin.readdir({ path: dir, directory: 'DOCUMENTS' })).files.map(f => f.name || f).filter(n => /\.json$/.test(n)).sort();
             for (const n of list.slice(0, Math.max(list.length - 14, 0))) await this.fsPlugin.deleteFile({ path: dir + '/' + n, directory: 'DOCUMENTS' });
           } catch (e) {}
@@ -364,7 +397,7 @@ window.KhordaParts.push(() => ({
       const where = this.driveSyncOn ? 'على Google Drive الخاص بك' : 'احتياطية';
       this.backupReminder = (days === null ? 'لم تأخذ أي نسخة ' + where + ' بعد' : 'آخر نسخة ' + where + ' منذ ' + days + (days === 1 ? ' يوم' : ' أيام')) + ' — خذ نسخة اليوم';
     },
-    async refreshSnaps() { if (this.isOffline) this.offlineSnaps = await KhordaLocal.listSnapshots(this.company.id); },
+    async refreshSnaps() { if (!this.isOffline) return; const id = this.company.id, l = await KhordaLocal.listSnapshots(id); if (this.company && this.company.id === id) this.offlineSnaps = l; },
     async downloadSnapshot(key) {
       const json = await KhordaLocal.getSnapshot(key);
       const name = 'khorda-backup-' + key.split(':').slice(1).join(':').slice(0, 16).replace(/[T:]/g, '_') + '.json';

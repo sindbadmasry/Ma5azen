@@ -155,14 +155,13 @@ window.KhordaParts.push(() => ({
       });
     },
     printCapReport() {
-      const e = s => this.escape(s), c = this.capital, r = this.capRows();
-      const tr = rows => rows.map(([l, v]) => `<tr><td>${e(l)}</td><td>${this.capSign(v)}</td></tr>`).join('');
-      const body = `${this.printHeader()}<h3>حركة رأس المال حتى ${e(this.today())}</h3>
-        <table>${tr(r.flow)}<tr><th>رأس المال المتوقع</th><th>${this.capSign(c.exp.value)}</th></tr></table>
-        <h3>الموجود فعلاً</h3><table>${tr(r.now)}<tr><th>حقوق الملكية الفعلية</th><th>${this.capSign(c.now.total)}</th></tr></table>
-        <p class="total">${Math.abs(c.diff) < 1 ? 'متطابق ✓' : 'فرق غير مفسّر: ' + this.capSign(c.diff)}</p>
-        <table><tr><td>أرصدة الشركاء الجارية</td><td>${this.capSign(c.partnersBal)}</td></tr><tr><td>رأس المال والأرباح غير الموزعة</td><td>${this.capSign(c.retained)}</td></tr></table>`;
-      this.printHtml('حركة رأس المال', body);
+      const c = this.capital, r = this.capRows(), S = v => this.capSign(v), rows = l => l.map(([n, v]) => [n, S(v)]);
+      this.printHtml('حركة رأس المال', this.docHtml({
+        title: 'حركة رأس المال', info: [['حتى', this.today()]],
+        tables: [{ head: ['البند', 'المبلغ'], cls: ['r', 'n'], rows: rows(r.flow).concat([{ k: 't', c: ['رأس المال المتوقع', S(c.exp.value)] }]) },
+          { t: 'الموجود فعلاً', head: ['البند', 'المبلغ'], cls: ['r', 'n'], rows: rows(r.now).concat([{ k: 't', c: ['حقوق الملكية الفعلية', S(c.now.total)] }]) }],
+        tot: [Math.abs(c.diff) < 1 ? ['المراجعة', 'متطابق ✓', 't'] : ['فرق غير مفسّر', S(c.diff), 't'], ['أرصدة الشركاء الجارية', S(c.partnersBal)], ['رأس المال والأرباح غير الموزعة', S(c.retained)]]
+      }));
     },
     exportCapReport() {
       const c = this.capital, r = this.capRows();

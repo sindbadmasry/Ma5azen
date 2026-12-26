@@ -1,71 +1,53 @@
-<!-- ===================== إنشاء / الانضمام لشركة ===================== -->
-<div x-show="wizard.show" x-cloak class="fixed inset-0 z-[2600] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4">
-  <div class="bg-white w-full max-w-lg rounded-t-lg sm:rounded-lg p-6 max-h-[94vh] overflow-y-auto custom-scrollbar space-y-3">
-    <div class="flex justify-between items-center">
-      <h3 class="font-black text-xl" x-text="wizard.mode === 'offline' ? 'إنشاء الشركة (تجريبي على الجهاز)' : 'إنشاء الشركة'"></h3>
-      <button @click="wizard.show = false" class="text-slate-400 text-xl"><i class="fa-solid fa-xmark"></i></button>
-    </div>
-
-    <template x-if="wizard.mode === 'offline'">
-      <div class="space-y-3">
-        <p class="text-[11px] font-bold text-slate-500">كل البيانات تُحفظ على هذا الجهاز فقط وتعمل بدون إنترنت. التطبيق يأخذ نسخة احتياطية يومية تلقائياً، ويُفضّل إرسال نسخة لنفسك بانتظام.</p>
-        <div><label class="lbl">اسم الشركة</label><input type="text" x-model="wizard.name" class="inp"></div>
-        <div><label class="lbl">اسم مستخدم المدير</label><input type="text" x-model="wizard.adminUser" class="inp" dir="ltr"></div>
-        <div class="grid grid-cols-2 gap-2">
-          <div><label class="lbl">كلمة المرور</label><input type="password" x-model="wizard.pass" class="inp"></div>
-          <div><label class="lbl">تأكيد كلمة المرور</label><input type="password" x-model="wizard.pass2" class="inp"></div>
-        </div>
-        <button @click="createOffline()" class="w-full py-4 bg-amber-600 text-white rounded-2xl font-black">إنشاء الشركة</button>
-      </div>
-    </template>
-
-    <template x-if="wizard.mode === 'cloud'">
-      <div class="space-y-3">
-        <p class="text-[11px] font-bold text-slate-500">البيانات على Firebase وتتزامن لحظياً بين كل الأجهزة. بعد الإنشاء أضف الموظفين من «المستخدمين» وابعت لهم QR الشركة.</p>
-        <div x-show="!cloudReady" class="p-3 bg-amber-50 rounded-2xl space-y-2">
-          <p class="text-[11px] font-black text-amber-800">أول مرة: الصق firebaseConfig من Firebase Console ← Project settings ← Your apps (Web)</p>
-          <textarea x-model="wizard.cfg" rows="5" dir="ltr" class="inp text-[10px] font-mono" placeholder="const firebaseConfig = { apiKey: ..., projectId: ... }"></textarea>
-        </div>
-        <div><label class="lbl">اسم الشركة</label><input type="text" x-model="wizard.name" class="inp"></div>
-        <div><label class="lbl">اسم مستخدم المدير</label><input type="text" x-model="wizard.adminUser" class="inp" dir="ltr"></div>
-        <div class="grid grid-cols-2 gap-2">
-          <div><label class="lbl">كلمة المرور (6+)</label><input type="password" x-model="wizard.pass" class="inp"></div>
-          <div><label class="lbl">تأكيد كلمة المرور</label><input type="password" x-model="wizard.pass2" class="inp"></div>
-        </div>
-        <button @click="createCloud()" class="w-full py-4 bg-amber-600 text-white rounded-2xl font-black">إنشاء الشركة</button>
-      </div>
-    </template>
-
-  </div>
-</div>
-
 <!-- ===================== دعوة موظف (QR) ===================== -->
-<div x-show="qrW.show" x-cloak class="fixed inset-0 z-[2600] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-  <div class="bg-white w-full max-w-sm rounded-lg p-6 space-y-3 text-center">
-    <h3 class="font-black text-xl" x-text="'QR شركة ' + shopName"></h3>
-    <p class="text-[11px] font-bold text-slate-500">الموظف يفتح الرابط (أو يمسح الـ QR بكاميرا الموبايل)، ويدخل باسم المستخدم وكلمة المرور اللي أنشأتهم له.</p>
-    <div class="mx-auto w-60 h-60 bg-white p-2 rounded-2xl border" x-html="qrW.svg"></div>
-    <p class="text-[10px] font-bold text-slate-400 break-all" dir="ltr" x-text="qrW.link"></p>
-    <div class="grid grid-cols-2 gap-2">
-      <button @click="copyText(qrW.link, 'تم نسخ رابط الدعوة')" class="py-2.5 bg-slate-100 rounded-2xl font-black text-sm">نسخ الرابط</button>
-      <button @click="waOpen('', 'رابط برنامج المخزن - ' + shopName + ':\n' + qrW.link)" class="py-2.5 bg-emerald-600 text-white rounded-2xl font-black text-sm"><i class="fa-brands fa-whatsapp ml-1"></i> واتساب</button>
+<div x-show="qrW.show" x-cloak class="o-dlg-bg o-up" x-effect="dlgFx($el, qrW.show)" @click.self="qrW.show = false">
+  <div class="o-dlg o-dlg-s" role="dialog" aria-modal="true" :aria-label="'QR شركة ' + shopName">
+    <header><h3 x-text="'QR شركة ' + shopName"></h3><button type="button" data-x @click="qrW.show = false" class="o-ico" title="إغلاق" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
+    <div class="o-dlg-b">
+      <p class="o-hint">الموظف يفتح الرابط (أو يمسح الـ QR بكاميرا الموبايل)، ويدخل باسم المستخدم وكلمة المرور اللي أنشأتهم له.</p>
+      <div class="o-qr" x-html="qrW.svg"></div>
+      <div class="o-in"><input type="text" class="inp" dir="ltr" readonly :value="qrW.link" @focus="$el.select()" aria-label="رابط الدعوة"><button type="button" @click="copyText(qrW.link, 'تم نسخ رابط الدعوة')" class="o-ico" title="نسخ الرابط" aria-label="نسخ الرابط"><i class="fa-regular fa-copy"></i></button></div>
     </div>
-    <button @click="qrW.show = false" class="w-full py-3 bg-slate-800 text-white rounded-2xl font-black">إغلاق</button>
+    <footer>
+      <button type="button" @click="waOpen('', 'رابط برنامج المخزن - ' + shopName + ':\n' + qrW.link)" class="o-btn o-wa"><i class="fa-brands fa-whatsapp"></i> واتساب</button>
+      <button type="button" @click="copyText(qrW.link, 'تم نسخ رابط الدعوة')" class="o-btn">نسخ الرابط</button>
+      <button type="button" @click="qrW.show = false" class="o-btn">إغلاق</button>
+    </footer>
   </div>
 </div>
 
 <!-- ===================== ملف PDF جاهز ===================== -->
-<div x-show="pdfW.show" x-cloak @click.self="pdfW.show = false" class="fixed inset-0 z-[2650] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-  <div class="bg-white w-full max-w-sm rounded-lg p-6 space-y-3 text-center">
-    <i class="fa-solid fa-file-pdf text-5xl text-rose-600"></i>
-    <p class="font-black">ملف PDF جاهز</p>
-    <p class="text-[11px] font-bold text-slate-400 break-all" x-text="pdfW.name"></p>
-    <button x-show="pdfW.canShare" @click="sharePdf()" class="w-full py-3 bg-emerald-600 text-white rounded-2xl font-black"><i class="fa-brands fa-whatsapp ml-1"></i> مشاركة (واتساب وغيره)</button>
-    <p x-show="!pdfW.canShare" class="text-[11px] font-bold text-slate-500">هذا المتصفح لا يدعم مشاركة الملفات مباشرة؛ نزّل الملف ثم أرسله من واتساب.</p>
-    <div class="grid grid-cols-2 gap-2">
-      <button @click="downloadPdf()" class="py-2.5 bg-slate-100 rounded-2xl font-black text-sm"><i class="fa-solid fa-download ml-1"></i> تنزيل</button>
-      <a :href="pdfW.url" target="_blank" class="py-2.5 bg-slate-100 rounded-2xl font-black text-sm"><i class="fa-solid fa-eye ml-1"></i> عرض</a>
+<div x-show="pdfW.show" x-cloak class="o-dlg-bg o-up" x-effect="dlgFx($el, pdfW.show)" @click.self="pdfW.show = false">
+  <div class="o-dlg o-dlg-s" role="dialog" aria-modal="true" aria-label="ملف PDF جاهز">
+    <header><h3>ملف PDF جاهز</h3><button type="button" data-x @click="pdfW.show = false" class="o-ico" title="إغلاق" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
+    <div class="o-dlg-b">
+      <p class="o-file-r"><i class="fa-solid fa-file-pdf"></i><span x-text="pdfW.name"></span></p>
+      <p x-show="!pdfW.canShare" class="o-hint">هذا المتصفح لا يدعم مشاركة الملفات مباشرة؛ نزّل الملف ثم أرسله من واتساب.</p>
     </div>
-    <button @click="pdfW.show = false" class="w-full py-2.5 bg-slate-800 text-white rounded-2xl font-black text-sm">إغلاق</button>
+    <footer>
+      <button type="button" x-show="pdfW.canShare" @click="sharePdf()" class="o-btn o-pri"><i class="fa-brands fa-whatsapp"></i> مشاركة (واتساب وغيره)</button>
+      <button type="button" @click="downloadPdf()" class="o-btn" :class="pdfW.canShare ? '' : 'o-pri'"><i class="fa-solid fa-download"></i> تنزيل</button>
+      <a :href="pdfW.url" target="_blank" class="o-btn"><i class="fa-solid fa-eye"></i> عرض</a>
+      <button type="button" @click="pdfW.show = false" class="o-btn o-end">إغلاق</button>
+    </footer>
   </div>
 </div>
+
+<!-- ===================== بيانات الشركة ===================== -->
+<template x-if="coEd.show">
+<div class="o-dlg-bg">
+  <div class="o-dlg" role="dialog" aria-label="بيانات الشركة">
+    <header><h3>بيانات الشركة</h3><button type="button" @click="coEd.show = false" class="o-ico" title="إغلاق" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
+    <div class="o-dlg-b ce">
+      <div class="ce-top">
+        <label class="ce-logo" title="اختار اللوجو"><template x-if="coEd.logo"><img :src="coEd.logo" alt="اللوجو"></template><template x-if="!coEd.logo"><span :style="'background:' + CO_COLORS[coEd.color]" x-text="coIni({ name: coEd.name })"></span></template><input type="file" accept="image/*" @change="coLogoPick($event)" aria-label="لوجو الشركة"><em>تغيير اللوجو</em></label>
+        <div class="flex-1"><label class="lbl" for="ce-name">اسم الشركة</label><input id="ce-name" type="text" x-model="coEd.name" class="inp"><button type="button" x-show="coEd.logo" @click="coEd.logo = ''" class="o-lnk">شيل اللوجو</button></div>
+      </div>
+      <div><span class="lbl">لون الشركة (في القوايم والفواتير المطبوعة)</span><div class="co-colors"><template x-for="(h, i) in CO_COLORS" :key="h"><button type="button" @click="coEd.color = i" :class="coEd.color === i ? 'on' : ''" :style="'background:' + h" :aria-label="'لون ' + (i + 1)"></button></template></div></div>
+      <div class="ic-row"><div><label class="lbl" for="ce-ph">الهاتف</label><input id="ce-ph" type="tel" x-model="coEd.phone" class="inp"></div><div><label class="lbl" for="ce-tax">رقم التسجيل الضريبي</label><input id="ce-tax" type="text" x-model="coEd.tax" class="inp"></div></div>
+      <div><label class="lbl" for="ce-ad">العنوان</label><input id="ce-ad" type="text" x-model="coEd.address" class="inp"></div>
+      <p class="o-note">الاسم واللوجو والعنوان والهاتف بيطلعوا فوق كل فاتورة وتقرير مطبوع.</p>
+    </div>
+    <footer><button type="button" @click="saveCoEd()" :disabled="coEd.busy" class="o-btn o-pri">حفظ</button><button type="button" @click="coEd.show = false" class="o-btn">إلغاء</button></footer>
+  </div>
+</div>
+</template>

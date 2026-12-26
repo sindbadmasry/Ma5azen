@@ -21,7 +21,7 @@ await im.locator('.wctx select').first().selectOption(ids.w);
 await im.locator('.wctx input[type=date]').fill(yday);
 await p.fill('#inv-party','طلبة');
 await nums().nth(0).fill('20000');await nums().nth(1).fill('16.5');await p.waitForTimeout(100);
-eq('date chip warns',await im.locator('.wctx label.wc.warn').count(),1);
+eq('date chip warns',await im.locator('.wctx .date-note:visible').count(),1);
 eq('review sentence',await im.locator('.review-box').textContent().then(t=>['20 طن خردة','طلبة','الكسارة','330,000 ج','امبارح'].map(s=>t.includes(s))),[true,true,true,true,true]);
 await im.locator('button:has-text("حفظ واللي بعده")').click();await p.waitForTimeout(500);
 eq('saved purchase',await app(x=>x.invoices.map(i=>[i.Type,i.Party,i.Total,x.txWh(i),x.dateKey(i.Date)])),[['شراء','طلبة',330000,ids.w,yday]]);
@@ -59,9 +59,9 @@ await im.locator('button:has-text("أيوه، للطن")').click();await p.waitF
 eq('ton toggle on, no issues, total',await app(x=>{const l=x.invForm.lines[0];return [l.ton,x.lineIssues(l).length,x.invTotal];}),[true,0,62100]);
 eq('price unit hint',await L().textContent().then(t=>t.includes('يعني 20.7 للكيلو')),true);
 // ---------- 6) آجل من غير اسم / جزء من غير مبلغ
-await p.fill('#inv-party','');await im.locator('.tseg-full button:has-text("آجل")').click();
+await p.fill('#inv-party','');await im.locator('.inv-pay button:has-text("آجل")').click();
 eq('credit needs a name',await app(async x=>{await x.saveInvoice();return x.invoices.length;}),2);
-await p.fill('#inv-party','الصيني');await im.locator('.tseg-full button:has-text("جزء")').click();
+await p.fill('#inv-party','الصيني');await im.locator('.inv-pay button:has-text("جزء")').click();
 eq('part needs amount',await app(async x=>{await x.saveInvoice();return x.invoices.length;}),2);
 await im.locator('input[x-model="invForm.Paid"]').fill('50000');
 eq('part sentence',await im.locator('.review-box').textContent().then(t=>t.includes('محصّل 50,000 ج')&&t.includes('12,100 ج آجل على الصيني')),true);

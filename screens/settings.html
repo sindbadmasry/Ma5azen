@@ -1,247 +1,163 @@
-    <!-- ===================== الإعدادات ===================== -->
-    <div x-show="currentTab === 'settings'" class="space-y-4 st">
-      <div class="st-head">
-        <span class="st-logo"><i class="fa-solid fa-building"></i></span>
-        <div class="min-w-0 flex-1">
-          <p class="font-black text-lg truncate" x-text="company ? company.name : ''"></p>
-          <p class="text-[11px] font-bold" :class="isOffline ? 'text-slate-500' : 'text-emerald-700'" x-text="isOffline ? 'وضع تجريبي — البيانات على هذا الجهاز فقط' : 'أونلاين — Firebase، وكل الأجهزة بتشوف نفس البيانات'"></p>
-          <p class="text-[11px] font-bold text-slate-400" x-text="user.username + ' · ' + roleName(user.role)"></p>
-        </div>
-        <button x-show="isCloud && isAdmin" @click="showInvite()" class="st-qr" title="رابط البرنامج للموظفين (QR)"><i class="fa-solid fa-qrcode"></i><small>للموظفين</small></button>
-      </div>
+<!-- ===================== الإعدادات: الأقسام على الجنب، وبحث فيها كلها ===================== -->
+<section x-show="currentTab === 'settings'" class="own-scr st">
+  <div class="o-cp">
+    <div class="o-cp-1"><nav class="o-bc" aria-label="المسار"><span class="last"><b>الإعدادات</b></span></nav></div>
+    <div class="o-cp-3"><label class="o-ff st-q"><i class="fa-solid fa-magnifying-glass"></i><input type="search" x-model="stQ" placeholder="دوّر في الإعدادات" aria-label="بحث في الإعدادات" autocomplete="off"></label></div>
+  </div>
 
-      <!-- المراقب: سجل التعديلات للاطلاع فقط -->
-      <div x-show="isViewer" class="bg-white p-5 rounded-3xl shadow-sm space-y-3">
-        <p class="font-black"><i class="fa-solid fa-eye ml-1 text-amber-600"></i> حساب مراقب</p>
-        <p class="text-[11px] font-bold text-slate-500">ترى كل الحسابات والتقارير والأرباح في كل المخازن، بدون إضافة أو تعديل أو حذف.</p>
-        <button @click="openAudit()" class="w-full py-3 bg-slate-100 text-slate-700 rounded-2xl font-black text-sm"><i class="fa-solid fa-clock-rotate-left ml-1"></i> سجل التعديلات والحذف</button>
-      </div>
+  <div class="o-set">
+    <nav class="o-set-nav" aria-label="أقسام الإعدادات" x-effect="stNow, stTab($el)">
+      <template x-for="s in stSecs" :key="s.id"><button type="button" @click="stGo(s.id)" :class="(stNow || stSecs[0].id) === s.id ? 'on' : ''"><i class="fa-solid" :class="s.i"></i><span x-text="s.l"></span></button></template>
+    </nav>
 
-      <template x-if="isAdmin"><p class="st-gh">الشركة</p></template>
-      <div x-show="isAdmin" class="st-grp">
-        <label class="st-row st-static">
-          <i class="ic fa-solid fa-truck text-sky-700"></i>
-          <span class="t"><b>العربيات والنقل</b><small>اختار العربية في كل فاتورة (ملك الشركة / خارجية / على الطرف) وتقرير تكلفة نقل الطن</small></span>
-          <input type="checkbox" class="w-5 h-5 accent-sky-600 st-veh" :checked="vehiclesOn" @change="toggleVehicles($event.target.checked)">
-        </label>
-        <button x-show="vehiclesOn" @click="openVehicles('list')" class="st-row"><i class="ic fa-solid fa-truck-front"></i><span class="t"><b>العربيات</b><small x-text="vehicles.length + ' عربية'"></small></span><i class="fa-solid fa-chevron-left chev"></i></button>
-        <button @click="openSetup('')" class="st-row"><i class="ic fa-solid fa-list-check"></i><span class="t"><b>تجهيز الشركة وأرصدة البداية</b><small x-text="setupLeft ? 'فاضل ' + setupLeft : 'خلص'"></small></span><i class="fa-solid fa-chevron-left chev"></i></button>
-        <button @click="stOpen = stOpen === 'shop' ? '' : 'shop'" class="st-row"><i class="ic fa-solid fa-store"></i><span class="t"><b>بيانات الشركة</b><small x-text="(settingsForm.Shop_Name || 'الاسم اللي بيظهر في الفواتير') + (settingsForm.Shop_Phone ? ' · ' + settingsForm.Shop_Phone : '')"></small></span><i class="fa-solid fa-chevron-down chev" :class="stOpen === 'shop' ? 'open' : ''"></i></button>
-        <div x-show="stOpen === 'shop'" class="st-fold">
-        <div><label class="lbl">الاسم (يظهر في الفواتير)</label><input type="text" x-model="settingsForm.Shop_Name" class="inp text-sm"></div>
-        <div><label class="lbl">رقم الهاتف</label><input type="text" x-model="settingsForm.Shop_Phone" class="inp text-sm"></div>
-        <button @click="saveShopSettings()" class="w-full py-3 bg-amber-600 text-white rounded-2xl font-black text-sm">حفظ البيانات</button>
-        </div>
-        <button @click="stOpen = stOpen === 'users' ? '' : 'users'" class="st-row"><i class="ic fa-solid fa-users"></i><span class="t"><b>المستخدمين والصلاحيات</b><small x-text="(data.Users || []).length + ' مستخدم'"></small></span><i class="fa-solid fa-chevron-down chev" :class="stOpen === 'users' ? 'open' : ''"></i></button>
-        <div x-show="stOpen === 'users'" class="st-fold">
-        <p class="text-[10px] font-bold text-slate-400">الموظف المرتبط بمخزن يرى بيانات مخزنه وعملياته فقط، ويتعامل على خزنة مخزنه أو عهدته الشخصية. التكاليف والأرباح وأرصدة الخزائن والعملاء لا تظهر للموظف.</p>
-        <template x-for="u in data.Users" :key="u.Username">
-          <div class="flex justify-between items-center p-3 bg-slate-50 rounded-2xl">
-            <div>
-              <p class="font-black text-sm" x-text="u.Username"></p>
-              <p class="text-[10px] font-bold text-slate-400" x-text="u.Role === 'admin' ? 'مدير - كل الصلاحيات' : (u.Role === 'viewer' ? 'مراقب - عرض فقط لكل البيانات' : 'موظف - ' + (u.Warehouse_ID ? whName(u.Warehouse_ID) : 'كل المخازن'))"></p>
-              <p x-show="u.Active === 'لا'" class="text-[10px] font-black text-rose-600">موقوف</p>
-              <p x-show="u.Role !== 'admin' && u.Role !== 'viewer'" class="text-[10px] font-black text-violet-700" x-text="'الصلاحيات: ' + permSummary(u.Username)"></p>
-            </div>
-            <div class="flex gap-3">
-              <button x-show="u.Role !== 'admin' && u.Role !== 'viewer'" @click="editPerms(u.Username)" class="text-violet-500 perm-btn" title="الصلاحيات"><i class="fa-solid fa-user-shield"></i></button>
-              <button @click="openUserModal(u)" class="text-slate-400"><i class="fa-solid fa-pen"></i></button>
-              <button x-show="u.Username !== user.username" @click="confirmDelete('deleteUser', u.Username, 'حذف المستخدم ' + u.Username + '؟', 'username')" class="text-rose-500"><i class="fa-solid fa-trash"></i></button>
-            </div>
-          </div>
-        </template>
-        <template x-if="permEd">
-          <div class="p-3 rounded-2xl border border-violet-200 bg-violet-50 space-y-2 perm-ed">
-            <p class="font-black text-sm" x-text="'صلاحيات ' + permEd.u"></p>
-            <p class="text-[10px] font-bold text-slate-500">علّم اللي <b>مش</b> مسموح له يعمله. الباقي مسموح حسب مخزنه.</p>
-            <div class="grid grid-cols-2 gap-1">
-              <template x-for="p in PERM_LIST" :key="p[0]">
-                <label class="flex items-center gap-2 text-xs font-black"><input type="checkbox" class="w-4 h-4 accent-rose-600" :value="p[0]" x-model="permEd.deny"> <span x-text="'ممنوع ' + p[1]"></span></label>
-              </template>
-            </div>
-            <label class="flex items-center gap-2 text-xs font-black"><input type="checkbox" class="w-4 h-4 accent-violet-600" x-model="permEd.noPrice"> من غير أسعار: فواتيره بتتسجل بسعر القائمة ومايقدرش يغيّره</label>
-            <div class="flex gap-2"><button @click="permEd = null" class="flex-1 py-2 bg-white rounded-xl font-black text-sm">رجوع</button><button @click="savePerms()" class="flex-1 py-2 bg-violet-700 text-white rounded-xl font-black text-sm perm-save">حفظ</button></div>
-          </div>
-        </template>
-        <button @click="openUserModal()" class="w-full py-3 bg-slate-800 text-white rounded-2xl font-black text-sm"><i class="fa-solid fa-user-plus ml-1"></i> إضافة مستخدم</button>
-              </div>
-      </div>
-
-      <p class="st-gh">الجهاز ده</p>
-      <div class="st-grp">
-        <div class="st-row st-static"><i class="ic fa-solid fa-location-dot"></i><span class="t"><b>المخزن الافتراضي لهذا الجهاز</b><small>بيتختار لوحده في الشراء والبيع والمصروفات</small></span>
-          <select x-model="defaultWh" @change="storageSet(ck('scrap_default_wh'), defaultWh)" class="inp text-sm st-sel">
-            <option value="">المخزن الرئيسي</option>
-            <template x-for="w in warehouses" :key="w.ID"><option :value="w.ID" x-text="w.Name"></option></template>
-          </select>
-        </div>
-        <button @click="stOpen = stOpen === 'pw' ? '' : 'pw'" class="st-row"><i class="ic fa-solid fa-key"></i><span class="t"><b>تغيير كلمة المرور</b><small ></small></span><i class="fa-solid fa-chevron-down chev" :class="stOpen === 'pw' ? 'open' : ''"></i></button>
-        <div x-show="stOpen === 'pw'" class="st-fold">
-        <input type="password" x-model="pwForm.oldPassword" placeholder="كلمة المرور الحالية" class="inp text-sm">
-        <input type="password" x-model="pwForm.newPassword" placeholder="كلمة المرور الجديدة" class="inp text-sm">
-        <button @click="changePassword()" class="w-full py-3 bg-slate-800 text-white rounded-2xl font-black text-sm">تغيير</button>
-        </div>
-      </div>
-
-      <template x-if="isAdmin"><p class="st-gh">الضرايب</p></template>
-      <div x-show="isAdmin" class="st-grp tax-grp">
-        <label class="st-row st-static">
-          <i class="ic fa-solid fa-percent text-violet-700"></i>
-          <span class="t"><b>ضريبة القيمة المضافة</b><small x-text="taxOn ? 'شغالة — تقدر تضيفها على أي فاتورة، وحساب «مصلحة الضرائب» بيتحسب لوحده' : 'مقفولة — الفواتير من غير ضريبة'"></small></span>
-          <input type="checkbox" class="w-5 h-5 accent-violet-600 st-tax" :checked="taxOn" @change="taxSave('Tax_On', $event.target.checked ? 'نعم' : '', $event.target.checked ? 'الضرايب اتفتحت' : 'الضرايب اتقفلت')">
-        </label>
-        <template x-if="taxOn">
-          <div>
-            <div class="st-row st-static"><i class="ic fa-solid fa-hashtag"></i><span class="t"><b>النسبة</b><small>الافتراضي 14%</small></span>
-              <input type="number" min="0" max="100" step="any" :value="taxRate" @change="taxSave('Tax_Rate', $event.target.value)" class="inp inp-sm w-20 text-center" aria-label="نسبة الضريبة"></div>
-            <label class="st-row st-static"><i class="ic fa-solid fa-check-double"></i><span class="t"><b>كل فاتورة جديدة بضريبة</b><small>تقدر تشيلها من الفاتورة نفسها</small></span>
-              <input type="checkbox" class="w-5 h-5 accent-violet-600" :checked="setting('Tax_Default', '') === 'نعم'" @change="taxSave('Tax_Default', $event.target.checked ? 'نعم' : '')"></label>
-            <div class="st-row st-static"><i class="ic fa-solid fa-id-card"></i><span class="t"><b>رقم التسجيل الضريبي للشركة</b></span>
-              <input type="text" :value="setting('Tax_No', '')" @change="taxSave('Tax_No', $event.target.value)" class="inp inp-sm w-36" aria-label="رقم التسجيل الضريبي"></div>
-            <label class="st-row st-static"><i class="ic fa-solid fa-file-code"></i><span class="t"><b>الفاتورة الإلكترونية</b><small>زرار في كل فاتورة بيطلّع ملفها بصيغة المنظومة. الإرسال محتاج بيانات التسجيل وشهادة التوقيع</small></span>
-              <input type="checkbox" class="w-5 h-5 accent-violet-600 st-einv" :checked="eInvOn" @change="taxSave('EInvoice_On', $event.target.checked ? 'نعم' : '')"></label>
-            <div x-show="eInvOn" class="st-fold grid grid-cols-2 gap-2">
-              <div><label class="lbl">كود النشاط</label><input :value="setting('ETA_Activity', '')" @change="taxSave('ETA_Activity', $event.target.value)" class="inp text-sm"></div>
-              <div><label class="lbl">المحافظة</label><input :value="setting('ETA_Gov', '')" @change="taxSave('ETA_Gov', $event.target.value)" class="inp text-sm"></div>
-              <div><label class="lbl">المدينة</label><input :value="setting('ETA_City', '')" @change="taxSave('ETA_City', $event.target.value)" class="inp text-sm"></div>
-              <div><label class="lbl">الشارع والمبنى</label><input :value="setting('ETA_Street', '')" @change="taxSave('ETA_Street', $event.target.value)" class="inp text-sm"></div>
-            </div>
-            <button @click="openTaxReport()" class="st-row"><i class="ic fa-solid fa-file-invoice-dollar"></i><span class="t"><b>إقرار القيمة المضافة</b><small x-text="'على الشركة للمصلحة دلوقتي: ' + fmt(-partyBalance(TAX_PARTY)) + ' ج'"></small></span><i class="fa-solid fa-chevron-left chev"></i></button>
-          </div>
-        </template>
-      </div>
-
-      <template x-if="isAdmin"><p class="st-gh">الأمان</p></template>
-      <div x-show="isAdmin" class="st-grp sec-grp">
-        <div class="st-row st-static">
-          <i class="ic fa-solid fa-crown text-amber-600"></i>
-          <span class="t"><b>صاحب الشركة</b><small x-text="ownerUser ? ownerUser + ' — هو بس اللي يوافق ويدير المستخدمين والأمان' : 'مش محدد: أي مدير يقدر يعمل كل حاجة'"></small></span>
-          <select :disabled="!isOwner" @change="setOwner($event.target.value)" class="inp inp-sm w-auto" aria-label="صاحب الشركة">
-            <option value="" :selected="!ownerUser">— مش محدد —</option>
-            <template x-for="u in adminUsers" :key="u"><option :value="u" :selected="u === ownerUser" x-text="u"></option></template>
-          </select>
-        </div>
-        <label class="st-row st-static" :class="!ownerUser ? 'opacity-50' : ''">
-          <i class="ic fa-solid fa-user-check"></i>
-          <span class="t"><b>موافقة صاحب الشركة</b><small>أي تعديل أو حذف من حد غير صاحب الشركة يستنى موافقته قبل ما يتنفذ</small></span>
-          <input type="checkbox" class="w-5 h-5 accent-amber-600" :checked="approvalOn" :disabled="!ownerUser || !isOwner" @change="secSave('Approval_On', $event.target.checked ? 'نعم' : '', $event.target.checked ? 'الموافقة اتفعلت' : 'الموافقة اتقفلت')">
-        </label>
-        <div x-show="approvalOn" class="st-row st-static">
-          <i class="ic fa-solid fa-sack-dollar"></i>
-          <span class="t"><b>مبلغ محتاج موافقة</b><small>أي عملية جديدة بالمبلغ ده أو أكتر تستنى موافقة (فاضي = التعديل والحذف بس)</small></span>
-          <input type="number" min="0" :value="setting('Approval_Limit', '')" :disabled="!isOwner" @change="secSave('Approval_Limit', $event.target.value)" class="inp inp-sm w-28 text-center" aria-label="مبلغ محتاج موافقة">
-        </div>
-        <div class="st-row st-static">
-          <i class="ic fa-solid fa-lock text-rose-600"></i>
-          <span class="t"><b>قفل الفترة</b><small x-text="lockDate ? 'مقفول لحد ' + lockDate + ': مفيش إضافة أو تعديل أو حذف قبله' : 'مفتوح: أي عملية قديمة ممكن تتعدل'"></small></span>
-          <span class="flex gap-1 items-center">
-            <input type="date" :value="lockDate" :max="today()" :disabled="!isOwner" @change="setLock($event.target.value)" class="inp inp-sm w-auto" aria-label="قفل لحد">
-            <button x-show="lockDate && isOwner" @click="setLock('')" class="mini">فتح</button>
-          </span>
-        </div>
-        <button @click="openAlerts('apr')" class="st-row"><i class="ic fa-solid fa-bell"></i><span class="t"><b>التنبيهات والموافقات</b><small x-text="pendingApprovals.length ? pendingApprovals.length + ' طلب مستني' : 'مفيش طلبات مستنية'"></small></span><i class="fa-solid fa-chevron-left chev"></i></button>
-      </div>
-
-      <template x-if="seeAll"><p class="st-gh">البيانات والنسخ</p></template>
-      <div x-show="seeAll" class="st-grp">
-        <template x-if="isAdmin">
-          <div class="st-row st-static st-backup">
-            <i class="ic fa-solid fa-shield-halved"></i>
-            <span class="t"><b>نسخة احتياطية</b><small x-text="lastBackup || 'كل نسخة فيها ملف Excel للقراءة وملف JSON للاسترجاع'"></small></span>
-            <button @click="backupNow()" class="st-act"><i class="fa-solid fa-download ml-1"></i> نسخة احتياطية على الجهاز</button>
-          </div>
-        </template>
-        <div x-show="isAdmin" class="st-sub">
-        <div class="p-3 bg-slate-50 rounded-2xl text-[11px] font-bold text-slate-600">
-          <template x-if="canPickFolder">
-            <div class="flex justify-between items-center gap-2">
-              <span>فولدر النسخ: <b class="text-slate-800" x-text="backupDirName || 'لم يُحدد بعد'"></b></span>
-              <button @click="pickBackupDir().catch(() => {})" class="mini bg-white text-amber-700 border"><i class="fa-solid fa-folder-open ml-1"></i> اختيار</button>
+    <div class="o-set-b" x-init="$nextTick(() => stSpy($el))" x-effect="stFind($el, stQ)">
+      <!-- ---------- الشركة ---------- -->
+      <section id="st-co" class="o-set-s" x-show="isAdmin">
+        <template x-if="isAdmin"><h2 class="st-gh">الشركة</h2></template>
+        <div class="o-set-g">
+          <button type="button" @click="openCoEd(company)" class="o-setb st-row"><i class="ic fa-solid fa-store"></i><span class="t"><b x-text="company ? company.name : 'بيانات الشركة'"></b><small x-text="'الاسم واللوجو واللون والعنوان اللي بيظهروا في الفواتير' + (setting('Shop_Phone', '') ? ' · ' + setting('Shop_Phone', '') : '')"></small><em class="o-lnk">بيانات الشركة <i class="fa-solid fa-arrow-left"></i></em></span></button>
+          <button type="button" @click="stOpen = stOpen === 'users' ? '' : 'users'" class="o-setb st-row" :aria-expanded="stOpen === 'users'"><i class="ic fa-solid fa-users"></i><span class="t"><b>المستخدمين والصلاحيات</b><small x-text="(data.Users || []).length + ' مستخدم'"></small><em class="o-lnk"><span x-text="stOpen === 'users' ? 'إخفاء المستخدمين' : 'إدارة المستخدمين'"></span> <i class="fa-solid" :class="stOpen === 'users' ? 'fa-arrow-up' : 'fa-arrow-down'"></i></em></span></button>
+          <template x-if="stOpen === 'users'">
+            <div class="o-setb full st-fold">
+              <table class="o-rt">
+                <thead><tr><th>المستخدم</th><th class="o-hmc">الدور</th><th class="w1"></th></tr></thead>
+                <tbody>
+                  <template x-for="u in data.Users" :key="u.Username">
+                    <tr :class="u.Active === 'لا' ? 'off' : ''">
+                      <td><span class="o-usr"><i :style="'--cc:' + DO.hue(u.Username)" x-text="u.Username.slice(0, 1)"></i><b x-text="u.Username"></b></span> <span x-show="u.Active === 'لا'" class="o-badge ob-r">موقوف</span>
+                        <small x-show="u.Role !== 'admin' && u.Role !== 'viewer'" x-text="'الصلاحيات: ' + permSummary(u.Username)"></small></td>
+                      <td class="o-hmc" x-text="u.Role === 'admin' ? 'مدير: كل الصلاحيات' : (u.Role === 'viewer' ? 'مراقب: عرض بس لكل البيانات' : 'موظف: ' + (u.Warehouse_ID ? whName(u.Warehouse_ID) : 'كل المخازن'))"></td>
+                      <td class="w1"><span class="o-acts">
+                        <button type="button" x-show="u.Role !== 'admin' && u.Role !== 'viewer'" @click="editPerms(u.Username)" class="o-ico perm-btn" title="الصلاحيات"><i class="fa-solid fa-user-shield"></i></button>
+                        <button type="button" @click="openUserModal(u)" class="o-ico" title="تعديل"><i class="fa-solid fa-pen"></i></button>
+                        <button type="button" x-show="u.Username !== user.username" @click="confirmDelete('deleteUser', u.Username, 'حذف المستخدم ' + u.Username + '؟', 'username')" class="o-ico" title="حذف"><i class="fa-solid fa-trash"></i></button></span></td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+              <p class="o-hint">الموظف المرتبط بمخزن بيشوف بيانات مخزنه بس، وبيتعامل على خزنته أو عهدته. التكاليف والأرباح وأرصدة الخزن مش بتظهرله.</p>
+              <button type="button" @click="openUserModal()" class="o-btn o-pri">إضافة مستخدم</button>
             </div>
           </template>
-          <template x-if="!canPickFolder">
-            <span>هذا المتصفح لا يدعم اختيار فولدر، سيتم تنزيل الملفات في مجلد التنزيلات وفي اسمها التاريخ. (اختيار الفولدر متاح من Chrome أو Edge على الكمبيوتر)</span>
-          </template>
-        </div>
-        </div>
-        <button x-show="isAdmin" @click="openRestore()" class="st-row"><i class="ic fa-solid fa-upload"></i><span class="t"><b>استرجاع نسخة</b><small>من ملف JSON اتعمل قبل كده</small></span><i class="fa-solid fa-chevron-left chev"></i></button>
-        <button x-show="isAdmin" @click="openCloseWizard()" class="st-row"><i class="ic fa-solid fa-box-archive text-rose-600"></i><span class="t"><b>إقفال فترة</b><small>ترحيل الأرصدة وأرشفة الحركات القديمة</small></span><i class="fa-solid fa-chevron-left chev"></i></button>
-        <button x-show="isAdmin" @click="rebuildCostsRun()" class="st-row"><i class="ic fa-solid fa-calculator text-violet-600"></i><span class="t"><b>إعادة حساب تكلفة الأصناف</b><small>بترتيب التواريخ، لو اتعدلت أو اتمسحت فواتير قديمة</small></span><i class="fa-solid fa-chevron-left chev"></i></button>
-        <button @click="openReadW()" class="st-row"><i class="ic fa-solid fa-book-open-reader text-sky-700"></i><span class="t"><b>جلسة القراءة</b><small>افتح نسخة قديمة للفرجة وقارنها بالحالية (على الجهاز ده بس)</small></span><i class="fa-solid fa-chevron-left chev"></i></button>
-        <button @click="exportAllExcel()" class="st-row"><i class="ic fa-solid fa-file-excel text-emerald-700"></i><span class="t"><b>تصدير كل البيانات</b><small>ملف Excel فيه كل جدول في ورقة</small></span><i class="fa-solid fa-chevron-left chev"></i></button>
-        <button x-show="!isViewer" @click="openAudit()" class="st-row"><i class="ic fa-solid fa-clock-rotate-left"></i><span class="t"><b>سجل التعديلات والحذف</b><small>مين عدّل أو حذف إيه وإمتى</small></span><i class="fa-solid fa-chevron-left chev"></i></button>
-        <template x-if="isAdmin">
-          <div>
-        <button @click="stOpen = stOpen === 'snaps' ? '' : 'snaps'; listLocalSnaps()" class="st-row"><i class="ic fa-solid fa-mobile-screen"></i><span class="t"><b>النسخ التلقائي على الجهاز</b><small x-text="offlineSnaps.length ? offlineSnaps.length + ' نسخة' : 'لسه مفيش'"></small></span><i class="fa-solid fa-chevron-down chev" :class="stOpen === 'snaps' ? 'open' : ''"></i></button>
-            <div x-show="stOpen === 'snaps'" class="st-fold">
-        <div class="space-y-2">
-          
-          <p class="text-[10px] font-bold text-slate-400" x-text="isNative ? 'نسخة يومية تلقائية تُحفظ في ملفات الموبايل (Documents/Khorda) وتبقى حتى لو حُذف التطبيق، بالإضافة لآخر 14 نسخة داخل التطبيق.' : 'نسخة يومية تلقائية داخل التطبيق (آخر 14 نسخة). مهم: نزّل نسخة خارج الجهاز بانتظام.'"></p>
-          <template x-for="b in offlineSnaps" :key="b.key">
-            <div class="flex justify-between items-center p-2 bg-slate-50 rounded-xl text-[11px] font-bold">
-              <span x-text="fmtDate(b.at, true)"></span>
-              <span class="flex gap-2">
-                <button @click="downloadSnapshot(b.key)" class="mini bg-white">تنزيل</button>
-                <button @click="readSnap(b)" class="mini bg-white text-sky-700">قراءة</button>
-                <button x-show="isOffline" @click="restoreSnapshot(b.key)" class="mini bg-white text-rose-600">استرجاع</button>
-              </span>
-            </div>
-          </template>
-          <p x-show="!offlineSnaps.length" class="text-[11px] font-bold text-slate-400">لا توجد نسخ تلقائية بعد</p>
-        </div>
-            </div>
+          <button type="button" x-show="isCloud" @click="showInvite()" class="o-setb st-row"><i class="ic fa-solid fa-qrcode"></i><span class="t"><b>دعوة موظف</b><small>الموظف بيصوّر الكود بالموبايل ويدخل على طول</small><em class="o-lnk">اعرض الـ QR <i class="fa-solid fa-arrow-left"></i></em></span></button>
+          <button type="button" @click="openSetup('')" class="o-setb st-row"><i class="ic fa-solid fa-list-check"></i><span class="t"><b>تجهيز الشركة وأرصدة البداية</b><small x-text="setupLeft ? 'فاضل ' + setupLeft : 'خلص'"></small><em class="o-lnk">افتح التجهيز <i class="fa-solid fa-arrow-left"></i></em></span></button>
+          <div class="o-setb">
+            <input id="st-veh" type="checkbox" class="o-tg st-veh" :checked="vehiclesOn" @change="toggleVehicles($event.target.checked)">
+            <div class="t"><label for="st-veh"><b>العربيات والنقل</b><small>اختار العربية في كل فاتورة (ملك الشركة، خارجية، على الطرف) وتقرير تكلفة نقل الطن</small></label>
+              <button type="button" x-show="vehiclesOn" @click="openVehicles('list')" class="o-lnk"><span x-text="'العربيات (' + vehicles.length + ')'"></span> <i class="fa-solid fa-arrow-left"></i></button></div>
           </div>
-        </template>
-        <div x-show="isAdmin && driveSyncOn" class="st-sub">
-        <div class="space-y-2">
-          <p class="font-black text-sm"><i class="fa-brands fa-google-drive ml-1 text-emerald-600"></i> Google Drive الخاص بك</p>
-          <template x-if="!driveReady">
-            <p class="text-[10px] font-bold text-slate-400">تسجيل الدخول بحساب جوجل غير مفعّل بعد في هذا الإصدار. استخدم زر الحفظ بالأعلى واختر Drive من قائمة المشاركة.</p>
-          </template>
-          <template x-if="driveReady && !gdrive.email">
-            <div class="space-y-2">
-              <p class="text-[10px] font-bold text-slate-400">سجّل الدخول بأي حساب جوجل تختاره، وبعد موافقتك تُرفع نسخة يومية على Drive الخاص بك. التطبيق لا يرى إلا الملفات التي يُنشئها هو فقط.</p>
-              <button @click="connectGoogle()" class="w-full py-3 bg-white border-2 border-slate-200 rounded-2xl font-black text-sm"><i class="fa-brands fa-google ml-1 text-rose-500"></i> تسجيل الدخول بحساب Google</button>
-            </div>
-          </template>
-          <template x-if="driveReady && gdrive.email">
-            <div class="space-y-2">
-              <p class="text-[11px] font-black text-emerald-700"><i class="fa-solid fa-circle-check ml-1"></i> <span x-text="gdrive.email"></span></p>
-              <p class="text-[11px] font-bold text-slate-500" x-text="gdrive.last ? 'آخر رفع: ' + fmtDate(gdrive.last, true) : 'لم يتم الرفع بعد'"></p>
-              <a x-show="gdrive.folderId" :href="'https://drive.google.com/drive/folders/' + gdrive.folderId" target="_blank" rel="noopener" class="text-[11px] font-black text-amber-700"><i class="fa-solid fa-folder-open ml-1"></i> فتح فولدر النسخ على Drive</a>
-              <div class="grid grid-cols-2 gap-2">
-                <button @click="uploadToGoogle(true)" class="py-2 bg-emerald-600 text-white rounded-xl font-black text-xs">رفع نسخة الآن</button>
-                <button @click="confirmAction('فصل حساب ' + gdrive.email + ' من هذا الجهاز؟ النسخ الموجودة على Drive لن تُحذف.', () => disconnectGoogle())" class="py-2 bg-slate-100 text-slate-700 rounded-xl font-black text-xs">فصل الحساب</button>
-              </div>
-            </div>
-          </template>
         </div>
-        </div>
-      </div>
+      </section>
 
-      <!-- استهلاك Firebase -->
-      <div x-show="isCloud && seeAll && fbUse" class="panel">
-        <div class="panel-h"><span><i class="fa-solid fa-gauge-high ml-1 text-amber-600"></i> استهلاك Firebase (الخطة المجانية)</span>
-          <button @click="refreshUsage()" class="mini bg-white"><i class="fa-solid fa-rotate"></i></button></div>
-        <template x-if="fbUse">
-          <div class="p-4 space-y-3 text-xs font-bold">
-            <div>
-              <div class="flex justify-between mb-1"><span>عمليات الكتابة اليوم (كل الأجهزة)</span><span class="tabular-nums" x-text="fmt(fbUse.writes) + ' / ' + fmt(fbUse.limits.writes)"></span></div>
-              <div class="h-2 bg-slate-100 rounded-full overflow-hidden"><div class="h-full rounded-full" :class="fbUse.writes >= fbUse.limits.writes * 0.8 ? 'bg-rose-500' : 'bg-amber-500'" :style="'width:' + usagePct(fbUse.writes, fbUse.limits.writes) + '%'"></div></div>
-              <p class="text-[10px] text-slate-400 mt-1" x-text="fmt(fbUse.ops) + ' عملية حفظ اليوم — العدّاد يتصفّر يومياً الساعة 10 صباحاً بتوقيت مصر تقريباً'"></p>
-            </div>
-            <div>
-              <div class="flex justify-between mb-1"><span>حجم البيانات</span><span class="tabular-nums" x-text="fmtBytes(fbUse.total) + ' / 1 جيجا'"></span></div>
-              <div class="h-2 bg-slate-100 rounded-full overflow-hidden"><div class="h-full rounded-full bg-amber-500" :style="'width:' + Math.max(0.5, usagePct(fbUse.total, fbUse.limits.storage)) + '%'"></div></div>
-              <p class="text-[10px] text-slate-400 mt-1" x-text="fbUse.docs + ' مستند — أكبر مستند ' + fmtBytes(fbUse.biggest.bytes) + (fbUse.biggest.sheet ? ' (' + fbUse.biggest.sheet + ')' : '') + '، والجداول تتقسم تلقائياً قبل حد الـ 1 ميجا'"></p>
-            </div>
-            <p class="text-[10px] text-slate-400">القراءة حدها 50 ألف يومياً، وبتزيد مع عدد الأجهزة المفتوحة. الصور محسوبة في الكتابة ومش محسوبة في حجم البيانات.</p>
+      <!-- ---------- حسابي والجهاز ---------- -->
+      <section id="st-me" class="o-set-s">
+        <h2 class="st-gh">حسابي والجهاز ده</h2>
+        <div class="o-set-g">
+          <div class="o-setb"><i class="ic fa-solid" :class="isOffline ? 'fa-mobile-screen' : 'fa-cloud'"></i><div class="t"><b x-text="user.username"></b><small x-text="roleName(user.role) + ' · ' + (isOffline ? 'البيانات على الجهاز ده بس' : 'أونلاين، وكل الأجهزة بتشوف نفس البيانات')"></small></div></div>
+          <div class="o-setb" x-show="isViewer"><i class="ic fa-solid fa-eye"></i><div class="t"><b>حساب مراقب</b><small>بتشوف كل الحسابات والتقارير والأرباح في كل المخازن، من غير إضافة أو تعديل أو حذف.</small></div></div>
+          <button type="button" @click="openPw()" class="o-setb st-row"><i class="ic fa-solid fa-key"></i><span class="t"><b>كلمة المرور</b><small x-text="isOffline ? 'الدخول على الجهاز ده' : 'الأجهزة المفتوحة بالكلمة القديمة بتخرج'"></small><em class="o-lnk">تغيير كلمة المرور <i class="fa-solid fa-arrow-left"></i></em></span></button>
+          <div class="o-setb"><i class="ic fa-solid fa-location-dot"></i><div class="t"><label for="st-wh"><b>المخزن الافتراضي للجهاز ده</b><small>بيتختار لوحده في الشراء والبيع والمصروفات</small></label>
+            <select id="st-wh" x-model="defaultWh" @change="storageSet(ck('scrap_default_wh'), defaultWh)" class="inp st-sel"><option value="">المخزن الرئيسي</option><template x-for="w in warehouses" :key="w.ID"><option :value="w.ID" x-text="w.Name"></option></template></select></div></div>
+          <button type="button" @click="openPrefs()" class="o-setb st-row"><i class="ic fa-solid fa-sliders"></i><span class="t"><b>تفضيلاتي</b><small>أول شاشة بعد الدخول</small><em class="o-lnk">افتح التفضيلات <i class="fa-solid fa-arrow-left"></i></em></span></button>
+        </div>
+      </section>
+
+      <!-- ---------- الضرايب ---------- -->
+      <section id="st-tax" class="o-set-s tax-grp" x-show="isAdmin">
+        <template x-if="isAdmin"><h2 class="st-gh">الضرايب</h2></template>
+        <div class="o-set-g">
+          <div class="o-setb">
+            <input id="st-taxon" type="checkbox" class="o-tg st-tax" :checked="taxOn" @change="taxSave('Tax_On', $event.target.checked ? 'نعم' : '', $event.target.checked ? 'الضرايب اتفتحت' : 'الضرايب اتقفلت')">
+            <div class="t"><label for="st-taxon"><b>ضريبة القيمة المضافة</b><small x-text="taxOn ? 'تقدر تضيفها على أي فاتورة، وحساب «مصلحة الضرائب» بيتحسب لوحده' : 'مقفولة: الفواتير من غير ضريبة'"></small></label>
+              <template x-if="taxOn"><div class="o-fl"><label class="lbl" for="st-rate">النسبة</label><div class="o-in"><input id="st-rate" type="number" min="0" max="100" step="any" :value="taxRate" @change="taxSave('Tax_Rate', $event.target.value)" class="inp" aria-label="نسبة الضريبة"><span class="o-u">%</span></div></div></template>
+              <template x-if="taxOn"><div class="o-fl"><label class="lbl" for="st-taxno">رقم التسجيل</label><input id="st-taxno" type="text" :value="setting('Tax_No', '')" @change="taxSave('Tax_No', $event.target.value)" class="inp" aria-label="رقم التسجيل الضريبي"></div></template></div>
           </div>
-        </template>
-      </div>
+          <template x-if="taxOn"><div class="o-setb">
+            <input id="st-taxdef" type="checkbox" class="o-tg" :checked="setting('Tax_Default', '') === 'نعم'" @change="taxSave('Tax_Default', $event.target.checked ? 'نعم' : '')">
+            <div class="t"><label for="st-taxdef"><b>كل فاتورة جديدة بضريبة</b><small>تقدر تشيلها من الفاتورة نفسها</small></label></div>
+          </div></template>
+          <template x-if="taxOn"><div class="o-setb">
+            <input id="st-einv" type="checkbox" class="o-tg st-einv" :checked="eInvOn" @change="taxSave('EInvoice_On', $event.target.checked ? 'نعم' : '')">
+            <div class="t"><label for="st-einv"><b>الفاتورة الإلكترونية</b><small>زرار في كل فاتورة بيطلّع ملفها بصيغة المنظومة. الإرسال محتاج بيانات التسجيل وشهادة التوقيع</small></label>
+              <div x-show="eInvOn">
+                <div class="o-fl"><label class="lbl" for="eta-a">كود النشاط</label><input id="eta-a" :value="setting('ETA_Activity', '')" @change="taxSave('ETA_Activity', $event.target.value)" class="inp"></div>
+                <div class="o-fl"><label class="lbl" for="eta-g">المحافظة</label><input id="eta-g" :value="setting('ETA_Gov', '')" @change="taxSave('ETA_Gov', $event.target.value)" class="inp"></div>
+                <div class="o-fl"><label class="lbl" for="eta-c">المدينة</label><input id="eta-c" :value="setting('ETA_City', '')" @change="taxSave('ETA_City', $event.target.value)" class="inp"></div>
+                <div class="o-fl"><label class="lbl" for="eta-s">الشارع والمبنى</label><input id="eta-s" :value="setting('ETA_Street', '')" @change="taxSave('ETA_Street', $event.target.value)" class="inp"></div>
+              </div></div>
+          </div></template>
+          <template x-if="taxOn"><button type="button" @click="openTaxReport()" class="o-setb st-row"><i class="ic fa-solid fa-file-invoice-dollar"></i><span class="t"><b>إقرار القيمة المضافة</b><small x-text="(partyBalance(TAX_PARTY) > 0 ? 'ليك عند المصلحة دلوقتي: ' : 'على الشركة للمصلحة دلوقتي: ') + fmt(Math.abs(partyBalance(TAX_PARTY))) + ' ج'"></small><em class="o-lnk">افتح الإقرار <i class="fa-solid fa-arrow-left"></i></em></span></button></template>
+        </div>
+      </section>
 
-      <div class="st-foot">
-        <span x-text="'الإصدار ' + appVersion"></span>
-        <button @click="logout()" class="st-out"><i class="fa-solid fa-arrow-right-from-bracket ml-1"></i> خروج</button>
-      </div>
+      <!-- ---------- الأمان ---------- -->
+      <section id="st-sec" class="o-set-s sec-grp" x-show="isAdmin">
+        <template x-if="isAdmin"><h2 class="st-gh">الأمان</h2></template>
+        <div class="o-set-g">
+          <div class="o-setb"><i class="ic fa-solid fa-crown"></i><div class="t"><label for="st-own"><b>صاحب الشركة</b><small x-text="ownerUser ? 'هو بس اللي يوافق ويدير المستخدمين والأمان' : 'مش محدد: أي مدير يقدر يعمل كل حاجة'"></small></label>
+            <select id="st-own" :disabled="!isOwner" @change="setOwner($event.target.value)" class="inp st-sel" aria-label="صاحب الشركة"><option value="" :selected="!ownerUser">مش محدد</option><template x-for="u in adminUsers" :key="u"><option :value="u" :selected="u === ownerUser" x-text="u"></option></template></select></div></div>
+          <div class="o-setb" :class="!ownerUser ? 'dim' : ''">
+            <input id="st-apr" type="checkbox" class="o-tg" :checked="approvalOn" :disabled="!ownerUser || !isOwner" @change="secSave('Approval_On', $event.target.checked ? 'نعم' : '', $event.target.checked ? 'الموافقة اتفعلت' : 'الموافقة اتقفلت')">
+            <div class="t"><label for="st-apr"><b>موافقة صاحب الشركة</b><small>أي تعديل أو حذف من حد غيره يستنى موافقته قبل ما يتنفذ</small></label>
+              <div x-show="approvalOn"><div class="o-fl"><label class="lbl" for="st-lim">من مبلغ</label><div class="o-in"><input id="st-lim" type="number" min="0" :value="setting('Approval_Limit', '')" :disabled="!isOwner" @change="secSave('Approval_Limit', $event.target.value)" class="inp" aria-label="مبلغ محتاج موافقة"><span class="o-u">ج</span></div></div>
+                <small class="o-hint">أي عملية جديدة بالمبلغ ده أو أكتر تستنى موافقة. سيبه فاضي عشان التعديل والحذف بس.</small></div>
+              <button type="button" @click="openAlerts('apr')" class="o-lnk"><span x-text="pendingApprovals.length ? pendingApprovals.length + ' طلب مستني' : 'الطلبات والتنبيهات'"></span> <i class="fa-solid fa-arrow-left"></i></button></div>
+          </div>
+          <div class="o-setb"><i class="ic fa-solid fa-lock"></i><div class="t"><label for="st-lock"><b>قفل الفترة</b><small x-text="lockDate ? 'مفيش إضافة أو تعديل أو حذف لحد ' + lockDate : 'مفتوح: أي عملية قديمة ممكن تتعدل'"></small></label>
+            <div class="o-in"><input id="st-lock" type="date" :value="lockDate" :max="today()" :disabled="!isOwner" @change="setLock($event.target.value)" class="inp st-sel" aria-label="قفل لحد"><button type="button" x-show="lockDate && isOwner" @click="setLock('')" class="o-btn o-sml">فتح</button></div></div></div>
+        </div>
+      </section>
+
+      <!-- ---------- البيانات والنسخ ---------- -->
+      <section id="st-data" class="o-set-s" x-show="seeAll">
+        <template x-if="seeAll"><h2 class="st-gh">البيانات والنسخ</h2></template>
+        <div class="o-set-g">
+          <template x-if="isAdmin"><div class="o-setb st-backup"><i class="ic fa-solid fa-shield-halved"></i><div class="t"><b>نسخة احتياطية</b><small x-text="lastBackup || 'كل نسخة فيها ملف Excel للقراءة وملف JSON للاسترجاع'"></small>
+            <button type="button" @click="backupNow()" class="o-btn o-pri">نسخة احتياطية على الجهاز</button>
+            <template x-if="canPickFolder"><p class="o-hint">فولدر النسخ: <b x-text="backupDirName || 'لسه ما اتحددش'"></b> <button type="button" @click="pickBackupDir().catch(() => {})" class="o-lnk">اختيار</button></p></template>
+            <template x-if="!canPickFolder"><p class="o-hint">الملفات بتنزل في مجلد التنزيلات وفي اسمها التاريخ. اختيار الفولدر متاح من Chrome أو Edge على الكمبيوتر.</p></template></div></div></template>
+          <button type="button" x-show="isAdmin" @click="openRestore()" class="o-setb st-row"><i class="ic fa-solid fa-upload"></i><span class="t"><b>استرجاع نسخة</b><small>من ملف JSON اتعمل قبل كده</small><em class="o-lnk">اختار الملف <i class="fa-solid fa-arrow-left"></i></em></span></button>
+          <template x-if="isAdmin"><button type="button" @click="stOpen = stOpen === 'snaps' ? '' : 'snaps'; listLocalSnaps()" class="o-setb st-row" :aria-expanded="stOpen === 'snaps'"><i class="ic fa-solid fa-mobile-screen"></i><span class="t"><b>النسخ التلقائي على الجهاز</b><small x-text="offlineSnaps.length ? offlineSnaps.length + ' نسخة' : 'نسخة كل يوم لوحدها'"></small><em class="o-lnk"><span x-text="stOpen === 'snaps' ? 'إخفاء النسخ' : 'اعرض النسخ'"></span> <i class="fa-solid" :class="stOpen === 'snaps' ? 'fa-arrow-up' : 'fa-arrow-down'"></i></em></span></button></template>
+          <template x-if="isAdmin && stOpen === 'snaps'"><div class="o-setb full st-fold">
+            <table class="o-rt" x-show="offlineSnaps.length"><tbody><template x-for="b in offlineSnaps" :key="b.key"><tr>
+              <td x-text="fmtDate(b.at, true)"></td>
+              <td class="w1"><span class="o-acts"><button type="button" @click="downloadSnapshot(b.key)" class="o-btn o-sml">تنزيل</button><button type="button" @click="readSnap(b)" class="o-btn o-sml">قراءة</button><button type="button" x-show="isOffline" @click="restoreSnapshot(b.key)" class="o-btn o-sml">استرجاع</button></span></td>
+            </tr></template></tbody></table>
+            <p x-show="!offlineSnaps.length" class="o-none">لسه مفيش نسخ تلقائية</p>
+            <p class="o-hint" x-text="isNative ? 'نسخة كل يوم بتتحفظ في ملفات الموبايل (Documents/Khorda) وبتفضل حتى لو التطبيق اتمسح، ومعاها آخر 14 نسخة جوه التطبيق.' : 'آخر 14 نسخة يومية جوه التطبيق. نزّل نسخة بره الجهاز بانتظام.'"></p>
+          </div></template>
+          <button type="button" x-show="isAdmin" @click="openCloseWizard()" class="o-setb st-row"><i class="ic fa-solid fa-box-archive"></i><span class="t"><b>إقفال فترة</b><small>ترحيل الأرصدة وأرشفة الحركات القديمة</small><em class="o-lnk">ابدأ الإقفال <i class="fa-solid fa-arrow-left"></i></em></span></button>
+          <button type="button" x-show="isAdmin" @click="rebuildCostsRun()" class="o-setb st-row"><i class="ic fa-solid fa-calculator"></i><span class="t"><b>إعادة حساب تكلفة الأصناف</b><small>بترتيب التواريخ، لو اتعدلت أو اتمسحت فواتير قديمة</small><em class="o-lnk">احسب دلوقتي <i class="fa-solid fa-arrow-left"></i></em></span></button>
+          <button type="button" @click="openReadW()" class="o-setb st-row"><i class="ic fa-solid fa-book-open-reader"></i><span class="t"><b>جلسة القراءة</b><small>افتح نسخة قديمة للفرجة وقارنها بالحالية، على الجهاز ده بس</small><em class="o-lnk">اختار النسخة <i class="fa-solid fa-arrow-left"></i></em></span></button>
+          <button type="button" @click="exportAllExcel()" class="o-setb st-row"><i class="ic fa-solid fa-file-excel"></i><span class="t"><b>تصدير كل البيانات</b><small>ملف Excel فيه كل جدول في ورقة</small><em class="o-lnk">تنزيل Excel <i class="fa-solid fa-arrow-left"></i></em></span></button>
+          <button type="button" @click="openAudit()" class="o-setb st-row"><i class="ic fa-solid fa-clock-rotate-left"></i><span class="t"><b>سجل التعديلات والحذف</b><small>مين عدّل أو حذف إيه وإمتى</small><em class="o-lnk">افتح السجل <i class="fa-solid fa-arrow-left"></i></em></span></button>
+          <template x-if="isAdmin && driveSyncOn"><div class="o-setb"><i class="ic fa-brands fa-google-drive"></i><div class="t"><b>Google Drive</b>
+            <small x-show="!driveReady">الدخول بحساب جوجل مش مفعّل في الإصدار ده. احفظ النسخة واختار Drive من قايمة المشاركة.</small>
+            <small x-show="driveReady && !gdrive.email">نسخة كل يوم على Drive بتاعك. التطبيق بيشوف الملفات اللي هو عملها بس.</small>
+            <button type="button" x-show="driveReady && !gdrive.email" @click="connectGoogle()" class="o-btn"><i class="fa-brands fa-google"></i> الدخول بحساب Google</button>
+            <template x-if="driveReady && gdrive.email"><div>
+              <small x-text="gdrive.email + ' · ' + (gdrive.last ? 'آخر رفع ' + fmtDate(gdrive.last, true) : 'لسه ما اترفعش حاجة')"></small>
+              <p class="o-in"><button type="button" @click="uploadToGoogle(true)" class="o-btn o-pri">رفع نسخة دلوقتي</button><button type="button" @click="confirmAction('فصل حساب ' + gdrive.email + ' من هذا الجهاز؟ النسخ الموجودة على Drive لن تُحذف.', () => disconnectGoogle())" class="o-btn">فصل الحساب</button></p>
+              <a x-show="gdrive.folderId" :href="'https://drive.google.com/drive/folders/' + gdrive.folderId" target="_blank" rel="noopener" class="o-lnk">فتح فولدر النسخ على Drive <i class="fa-solid fa-arrow-up-right-from-square"></i></a></div></template></div></div></template>
+        </div>
+      </section>
+
+      <!-- ---------- استهلاك Firebase ---------- -->
+      <section id="st-use" class="o-set-s" x-show="isCloud && seeAll && fbUse">
+        <template x-if="isCloud && seeAll && fbUse"><h2 class="st-gh">استهلاك Firebase (الخطة المجانية)</h2></template>
+        <template x-if="fbUse"><div class="o-set-g">
+          <div class="o-setb"><i class="ic fa-solid fa-pen-to-square"></i><div class="t"><b>عمليات الكتابة النهارده (كل الأجهزة)</b>
+            <div class="o-prog" :class="fbUse.writes >= fbUse.limits.writes * 0.8 ? 'r' : ''"><span><i :style="'width:' + usagePct(fbUse.writes, fbUse.limits.writes) + '%'"></i></span><b x-text="fmt(fbUse.writes) + ' / ' + fmt(fbUse.limits.writes)"></b></div>
+            <small x-text="fmt(fbUse.ops) + ' عملية حفظ النهارده. العدّاد بيتصفّر كل يوم حوالي 10 الصبح بتوقيت مصر'"></small></div></div>
+          <div class="o-setb"><i class="ic fa-solid fa-hard-drive"></i><div class="t"><b>حجم البيانات</b>
+            <div class="o-prog"><span><i :style="'width:' + Math.max(0.5, usagePct(fbUse.total, fbUse.limits.storage)) + '%'"></i></span><b x-text="fmtBytes(fbUse.total) + ' / 1 جيجا'"></b></div>
+            <small x-text="fbUse.docs + ' مستند، أكبرهم ' + fmtBytes(fbUse.biggest.bytes) + (fbUse.biggest.sheet ? ' (' + fbUse.biggest.sheet + ')' : '') + '. الجداول بتتقسم لوحدها قبل حد الـ 1 ميجا'"></small></div></div>
+          <div class="o-setb full"><i class="ic fa-solid fa-circle-info"></i><div class="t"><small>القراية حدها 50 ألف في اليوم، وبتزيد مع عدد الأجهزة المفتوحة. الصور محسوبة في الكتابة ومش محسوبة في حجم البيانات.</small><button type="button" @click="refreshUsage()" class="o-lnk"><i class="fa-solid fa-rotate"></i> تحديث الأرقام</button></div></div>
+        </div></template>
+      </section>
+
+      <p class="o-none st-none">مفيش إعداد بالكلام ده</p>
+      <footer class="st-foot"><span x-text="'مخزن الخردة · الإصدار ' + appVersion"></span><button type="button" @click="logout()" class="o-lnk st-out"><i class="fa-solid fa-arrow-right-from-bracket"></i> خروج</button></footer>
     </div>
+  </div>
+</section>

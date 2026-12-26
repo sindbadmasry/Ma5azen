@@ -22,7 +22,7 @@ const route=async r=>{const u=r.request().url();
  const sh=await p.evaluate(()=>window.__shared);
  eq('share sheet got xlsx + json',sh.length===1&&sh[0].length===2&&/\.xlsx\|/.test(sh[0][0])&&/\.json\|/.test(sh[0][1]),true);
  eq('reminder cleared for today',await app(p,x=>x.backupReminder),'');
- await p.click('header button[title="الإعدادات"]');await p.waitForTimeout(300);
+ await p.click('.o-app[data-app="settings"]');await p.waitForTimeout(300);
  eq('pairing UI removed, new button present',[await p.locator('text=النسخ على Google Drive لصاحب الشركة').count(),await p.locator('button:has-text("نسخة احتياطية على الجهاز")').count()],[0,1]);
  await p.screenshot({path:require('os').tmpdir()+'/drive_settings.png',fullPage:true});
  // desktop browser (no Web Share) → download fallback, online company

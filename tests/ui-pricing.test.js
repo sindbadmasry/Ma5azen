@@ -19,17 +19,19 @@ const seed=await app(async x=>{const A=(a,d)=>x.callApi(a,d),R=[];
  R.push(await A('saveExpense',{Date:d(3),Description:'كهربا',Amount:1000,Warehouse_ID:'WH-MAIN'}));
  await x.fetchData();return R.map(r=>r.success||r.error);});
 eq('seed',seed,[true,true,true,true]);
-await app(x=>x.go('reports'));await p.waitForTimeout(200);
-await p.click('.rp-grid button:has-text("التسعير الذكي")');await p.waitForTimeout(300);
-eq('modal open',await app(x=>x.pricing.show),true);
+const card=t=>p.locator('.o-view .o-card:visible').filter({hasText:t}),names=()=>p.evaluate(()=>[...document.querySelectorAll('.o-view .o-card')].filter(e=>e.offsetParent).map(e=>e.querySelector('.o-card-t').textContent));
+const V=require('./helpers/view')(p);
+await V.reports('التسعير الذكي');
+eq('report open, as cards on the phone',await app(x=>[x.vw.act,x.vw.type,Object.keys(x.vw.flt)]),['pricing','kanban',['need']]);
 const rows=()=>app(x=>Object.fromEntries(x.pricingAll.map(r=>[r.name,[r.st,x.round(r.cost,2),r.sug,r.cur]])));
 eq('load rate = 1000 / 10625',await app(x=>[x.pricingLoad.opex,x.pricingLoad.cogs,x.round(x.pricingLoad.rate*100,2)]),[1000,10625,9.41]);
 eq('rows',await rows(),{'ألومنيوم':['high',50000,63000,80000],'حديد':['low',10000,12600,12000],'كرتون':['none',0,0,0],'نحاس':['loss',112500,141600,110000]});
-eq('need filter list',await p.evaluate(()=>[...document.querySelectorAll('.pr-row .pr-name')].filter(e=>e.offsetParent).map(e=>e.textContent)),['حديد','نحاس']);
+eq('need filter list',(await names()).sort(),['حديد','نحاس']);
+eq('cards: suggested price ready to edit',await p.evaluate(()=>[...document.querySelectorAll('.o-view .o-card')].map(c=>[c.querySelector('.o-card-t').textContent,c.querySelector('.pr-in').value]).sort()),[['حديد','12600'],['نحاس','141600']]);
 eq('loss badge',await p.evaluate(()=>[...document.querySelectorAll('.pr-warn')].filter(e=>e.offsetParent).map(e=>e.textContent)),['اتباع بخسارة 1 مرة (125 ج)']);
 if(SHOTS)await p.screenshot({path:SHOTS+'/pricing-list.png'});
 // ليه؟
-await p.locator('.pr-row:has-text("نحاس") .pr-why').click();await p.waitForTimeout(300);
+await card('نحاس').locator('[data-act="why"]').click();await p.waitForTimeout(300);
 const why=await p.evaluate(()=>document.querySelector('.pr-whybox').innerText);
 eq('why: title',why.includes('ليه 141,600 ج لـ نحاس؟'),true);
 eq('why: purchases with transport',why.includes('105,000 (فيها نقل)')&&why.includes('سيد'),true);
@@ -41,14 +43,20 @@ await p.click('.pr-whybox button:has-text("طبّق")');await p.waitForTimeout(2
 await p.click('text=أيوه، طبّق');await p.waitForTimeout(700);
 eq('applied copper + pack scaled',await app(x=>{const m=x.materials.find(m=>m.Name==='نحاس');return [x.num(m.Sell_Price),x.packs(m)[0].Sell_Price,x.pricing.why];}),[141.6,6951.27,'']);
 // تعديل يدوي للمقترح قبل التطبيق
-await p.locator('.pr-row:has-text("حديد") .pr-in').fill('12500');
-await p.locator('.pr-row:has-text("حديد") .pr-ok').click();await p.click('text=أيوه، طبّق');await p.waitForTimeout(700);
+eq('applied item leaves the list',await names(),['حديد']);
+await card('حديد').locator('.pr-in').fill('12500');
+eq('typing keeps the card and the typed price',[await names(),await card('حديد').locator('.pr-in').inputValue()],[['حديد'],'12500']);
+await card('حديد').locator('[data-act="ok"]').click();await p.click('text=أيوه، طبّق');await p.waitForTimeout(700);
 eq('manual edit applied',await app(x=>x.num(x.materials.find(m=>m.Name==='حديد').Sell_Price)),12.5);
 eq('still under target',await app(x=>x.pricingAll.find(r=>r.name==='حديد').st),'low');
 // ارفع الكل
-await p.click('.pr-all');await p.click('text=أيوه، ارفعها');await p.waitForTimeout(700);
+await p.locator('.o-bar button:visible').filter({hasText:'ارفع الكل'}).click();await p.click('text=أيوه، ارفعها');await p.waitForTimeout(700);
 eq('raise all',await app(x=>[x.num(x.materials.find(m=>m.Name==='حديد').Sell_Price),x.num(x.materials.find(m=>m.Name==='ألومنيوم').Sell_Price),x.pricingCounts.need]),[12.6,80,0]);
+eq('nothing left: green line and a way back to all',await p.evaluate(()=>{const t=document.querySelector('.o-view').innerText;return [t.includes('كل الأسعار عند المستهدف أو أعلى'),t.includes('اعرض الكل')];}),[true,true]);
+await p.locator('.o-view button:visible').filter({hasText:'اعرض الكل'}).click();await p.waitForTimeout(200);
+eq('show all',(await names()).sort(),['ألومنيوم','حديد','كرتون','نحاس']);
 // الهامش وتحميل المصروفات بيتحفظوا للشركة
+await p.locator('.o-bar button:visible').filter({hasText:'الهامش'}).click();await p.waitForTimeout(200);
 await p.locator('input[aria-label="الهامش المستهدف"]').fill('20');await p.locator('input[aria-label="الهامش المستهدف"]').dispatchEvent('change');await p.waitForTimeout(600);
 eq('margin saved',await app(x=>[x.pricingCfg.margin,JSON.parse(x.setting('Pricing','{}')).margin,x.pricingAll.find(r=>r.name==='نحاس').sug]),[20,20,147800]);
 await p.locator('.pr-chk input').uncheck();await p.waitForTimeout(600);
@@ -56,31 +64,32 @@ eq('no expense load',await app(x=>[x.pricingCfg.load,x.pricingAll.find(r=>r.name
 await app(async x=>{await x.fetchData();});
 eq('settings survive reload',await app(x=>[x.pricingCfg.margin,x.pricingCfg.load]),[20,false]);
 await p.keyboard.press('Escape');await p.waitForTimeout(200);
-eq('escape closes',await app(x=>x.pricing.show),false);
+eq('escape closes the margin box only',await app(x=>[x.prSet.show,x.vw.act]),[false,'pricing']);
 // مداخل تانية: التقارير وقائمة المخازن
-await app(x=>x.go('reports'));await p.waitForTimeout(200);
-await p.click('.rp-grid button:has-text("التسعير الذكي")');await p.waitForTimeout(200);
-eq('from reports',await app(x=>x.pricing.show),true);
-await app(x=>{x.pricing.show=false;x.go('stock');});await p.waitForTimeout(200);
-await p.click('.toolbar .mob > button');await p.click('.rm-menu button:visible:has-text("التسعير الذكي")');await p.waitForTimeout(200);
-eq('from stock menu',await app(x=>x.pricing.show),true);
-await app(x=>{x.pricing.show=false;});
+await V.reports('التسعير الذكي');
+eq('from reports',await app(x=>x.vw.act),'pricing');
+await app(x=>x.go('stock'));await p.waitForTimeout(200);
+await V.gear('التسعير الذكي');await p.waitForTimeout(200);
+eq('from stock menu, back returns to it',[await app(x=>x.vw.act),(await p.goBack(),await p.waitForTimeout(300),await app(x=>x.vw.act))],['pricing','materials']);
 // المراقب: يشوف القائمة و«ليه؟» من غير تطبيق ولا تغيير الهامش
 await app(x=>{x.user.role='viewer';});await p.waitForTimeout(200);
-await app(x=>x.go('reports'));await p.waitForTimeout(200);
-eq('viewer: pricing in reports',await p.locator('.rp-grid button:visible:has-text("التسعير الذكي")').count(),1);
-await p.click('.rp-grid button:has-text("التسعير الذكي")');await app(x=>{x.pricing.filter='all';});await p.waitForTimeout(300);
-eq('viewer: list, no apply',await p.evaluate(()=>{const v=s=>[...document.querySelectorAll(s)].filter(e=>e.offsetParent).length;return [v('.pr-row'),v('.pr-ok'),v('.pr-all'),v('.pr-ro'),document.querySelector('input[aria-label="الهامش المستهدف"]').disabled,document.querySelector('.pr-in').readOnly];}),[4,0,0,1,true,true]);
-await p.locator('.pr-row:has-text("نحاس") .pr-why').click();await p.waitForTimeout(300);
+await V.reports();
+eq('viewer: pricing in reports',await card('التسعير الذكي').count(),1);
+await card('التسعير الذكي').click();await p.waitForTimeout(200);await app(x=>{x.vw.flt={};});await p.waitForTimeout(300);
+eq('viewer: list, no apply, no price box',await p.evaluate(()=>{const v=s=>[...document.querySelectorAll(s)].filter(e=>e.offsetParent).length;return [v('.o-view .o-card'),v('[data-act="ok"]'),[...document.querySelectorAll('.o-bar button')].filter(e=>e.offsetParent&&/ارفع/.test(e.textContent)).length,v('.pr-ro'),v('.pr-in')];}),[4,0,0,1,0]);
+eq('viewer: sees the suggested price as text',(await card('نحاس').locator('.pr-new').textContent()),'135,000');
+await p.locator('.o-bar button:visible').filter({hasText:'الهامش'}).click();await p.waitForTimeout(200);
+eq('viewer: margin locked',await p.evaluate(()=>[...document.querySelectorAll('.pr-set input,.pr-set select')].map(e=>e.disabled)),[true,true,true]);
+await p.keyboard.press('Escape');await p.waitForTimeout(150);
+await card('نحاس').locator('[data-act="why"]').click();await p.waitForTimeout(300);
 eq('viewer: why opens, no apply',await p.evaluate(()=>[!!document.querySelector('.pr-whybox').offsetParent,[...document.querySelectorAll('.pr-whybox button')].filter(e=>e.offsetParent).map(e=>e.textContent.trim())]),[true,['','رجوع']]);
 await app(x=>{x.pricingSet('margin',50);});await p.waitForTimeout(300);
 eq('viewer cannot change margin',await app(x=>x.pricingCfg.margin),20);
-await app(x=>{x.pricing.show=false;x.pricing.why='';});
-// العامل: مفيش زرار والبحث راجع
-await app(x=>{x.user.role='worker';});await p.waitForTimeout(200);
-await p.waitForTimeout(200);
-eq('worker: no pricing in reports',await p.locator('.rp-grid button:visible:has-text("التسعير الذكي")').count(),0);
-await app(x=>x.openPricing());eq('worker cannot open',await app(x=>x.pricing.show),false);
+await app(x=>x.pricingBack());
+// العامل: مفيش تطبيق التقارير ولا الشاشة بتفتح له
+await app(x=>{x.go('home');x.user.role='worker';});await p.waitForTimeout(200);
+eq('worker: no reports, and pricing in no menu',await app(x=>[x.apps.some(a=>a.id==='reports'),x.apps.flatMap(a=>DO.menuLeaves(a.menus).filter(m=>x.menuOk(m)&&m.act==='pricing')).length]),[false,0]);
+await app(x=>x.openPricing());eq('worker cannot open',await app(x=>[x.scr,x.nav.length]),['home',0]);
 eq('no errors',errs,[]);
 console.log(ok+' ok, '+fail+' failed');
 await b.close();srv.close();process.exit(fail?1:0);})();

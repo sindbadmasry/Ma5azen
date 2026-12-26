@@ -1,0 +1,166 @@
+<!-- ===================== العروض: شريط التحكم + قايمة / كروت / رسم / جدول محوري / تقويم / صفحة سجل ===================== -->
+<template x-if="vwOn">
+<section class="o-vw" :class="'t-' + (vwRec ? 'form' : vwT) + (vwA && vwA.nodoc ? ' nodoc' : '')">
+  <div class="o-cp" :class="vwMenu === 'search' ? 'up' : ''">
+    <!-- جديد + المسار + الأدوات -->
+    <div class="o-cp-1">
+      <div class="o-pos o-new" x-show="vwCanNew" @click.outside="vwMenu === 'new' && (vwMenu = '')">
+        <button type="button" class="o-btn o-pri" @click="vwNew($event)" title="جديد (Alt+N)">جديد<i x-show="vwNewItems.length > 1" class="fa-solid fa-caret-down"></i></button>
+        <div x-show="vwMenu === 'new'" class="o-dd" role="menu">
+          <template x-for="n in vwNewItems" :key="n.l"><button type="button" role="menuitem" @click="vwMenu = ''; n.run($data)"><i :class="icCls(n.i)"></i><span x-text="n.l"></span></button></template>
+        </div>
+      </div>
+      <nav class="o-bc" aria-label="المسار">
+        <template x-for="(c, i) in vwCrumbs" :key="i + c.l"><span :class="i === vwCrumbs.length - 1 ? 'last' : ''"><button type="button" x-show="i < vwCrumbs.length - 1" @click="c.go()" x-text="c.l"></button><b x-show="i === vwCrumbs.length - 1" x-text="c.l"></b></span></template>
+      </nav>
+      <div class="o-pos o-gear" x-show="vwGear.length" @click.outside="vwMenu === 'gear' && (vwMenu = '')">
+        <button type="button" class="o-ico" @click="vwMenu = vwMenu === 'gear' ? '' : 'gear'" title="أدوات" aria-label="أدوات"><i class="fa-solid fa-gear"></i></button>
+        <div x-show="vwMenu === 'gear'" class="o-dd" role="menu">
+          <template x-for="n in vwGear" :key="n.l"><button type="button" role="menuitem" :class="n.del ? 'del' : ''" @click="vwMenu = ''; n.run()"><i :class="icCls(n.i)"></i><span x-text="n.l"></span></button></template>
+        </div>
+      </div>
+    </div>
+
+    <!-- البحث: كلام + فلاتر + تجميع + مفضلة -->
+    <div class="o-cp-2" x-show="!vwRec">
+      <div class="o-sb" x-show="!vwInfo.sel" @click.outside="vwMenu === 'search' && (vwMenu = '')">
+        <div class="o-sb-in" @click="$el.querySelector('input').focus()">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <template x-for="(f, i) in vwFacets" :key="i + f.l"><span class="o-facet" :class="f.g ? 'g' : ''"><i class="fa-solid" :class="f.i"></i><b x-text="f.l"></b><button type="button" @click.stop="f.x()" :aria-label="'شيل ' + f.l"><i class="fa-solid fa-xmark"></i></button></span></template>
+          <input id="vwq" type="search" x-model.debounce.180ms="vwQ" @keydown.enter.prevent="vwQ = $el.value; vwEnter()" @keydown.backspace="!$el.value && vwBackspace($event)" placeholder="بحث..." aria-label="بحث" autocomplete="off">
+        </div>
+        <button type="button" class="o-sb-t" :class="vwMenu === 'search' ? 'on' : ''" @click="vwMenu = vwMenu === 'search' ? '' : 'search'" aria-label="الفلاتر والتجميع والمفضلة" :aria-expanded="vwMenu === 'search'"><i class="fa-solid" :class="deskW ? 'fa-caret-down' : 'fa-filter'"></i></button>
+
+        <div x-show="vwMenu === 'search'" class="o-sm-box">
+          <header class="o-sm-top"><b>بحث وفلاتر</b><button type="button" @click="vwMenu = ''" class="o-btn o-pri">تم</button></header>
+          <section>
+            <h4><i class="fa-solid fa-filter"></i> الفلاتر</h4>
+            <div x-show="vwHasPeriod" class="o-fg">
+              <template x-for="p in periodPresets" :key="p[0]"><button type="button" class="o-fi" :class="periodNow === p[0] ? 'on' : ''" @click="setPeriod(p[0])" x-text="p[1]"></button></template>
+              <div class="o-fr"><input type="date" x-model="filter.from" aria-label="من تاريخ"><i class="fa-solid fa-arrow-left"></i><input type="date" x-model="filter.to" aria-label="إلى تاريخ"></div>
+            </div>
+            <div x-show="vwWhOn" class="o-fg">
+              <template x-for="w in warehouses" :key="w.ID"><button type="button" class="o-fi" :class="String(vwWh) === String(w.ID) ? 'on' : ''" @click="vwWhSet(w.ID)"><i class="fa-solid fa-warehouse"></i> <span x-text="w.Name"></span></button></template>
+            </div>
+            <template x-for="(g, i) in vwFilterGroups" :key="i"><div class="o-fg"><template x-for="z in g" :key="z.id"><button type="button" class="o-fi" :class="vw && vw.flt[z.id] ? 'on' : ''" @click="vwFlt(z.id)" x-text="z.l"></button></template></div></template>
+            <div x-show="vwHasUser" class="o-fg"><button type="button" class="o-fi" :class="vw && vw.flt.__mine ? 'on' : ''" @click="vwFlt('__mine')">اللي سجلته أنا</button></div>
+            <div class="o-fg">
+              <button type="button" class="o-fi o-fd" @click="vwGOpen = vwGOpen === 'cf' ? '' : 'cf'"><span>فلتر مخصص</span><i class="fa-solid" :class="vwGOpen === 'cf' ? 'fa-caret-up' : 'fa-caret-down'"></i></button>
+              <div x-show="vwGOpen === 'cf'" class="o-cf">
+                <select x-model="cf.f" @change="cfField()" aria-label="الحقل"><option value="">اختار الحقل</option><template x-for="k in cfFields" :key="k.k"><option :value="k.k" x-text="k.l"></option></template></select>
+                <select x-model="cf.op" x-show="cf.f" aria-label="الشرط"><template x-for="o in cfOps" :key="o[0]"><option :value="o[0]" x-text="o[1]" :selected="cf.op === o[0]"></option></template></select>
+                <input x-show="cf.f && !['set', 'empty'].includes(cf.op)" :type="cfType" x-model="cf.v" step="any" @keydown.enter.prevent="cfAdd()" aria-label="القيمة">
+                <button type="button" x-show="cf.f" @click="cfAdd()" class="o-btn o-pri">طبّق</button>
+              </div>
+            </div>
+          </section>
+          <section x-show="vwT !== 'calendar'">
+            <h4><i class="fa-solid fa-layer-group"></i> التجميع حسب</h4>
+            <template x-for="g in vwGroupMenu" :key="g.g"><div>
+              <button type="button" x-show="!g.date" class="o-fi" :class="vw && vw.grp.includes(g.g) ? 'on' : ''" @click="vwGrp(g.g)" x-text="g.l"></button>
+              <button type="button" x-show="g.date" class="o-fi o-fd" :class="vw && vw.grp.some(z => z.startsWith(g.g + ':')) ? 'on' : ''" @click="vwGOpen = vwGOpen === g.g ? '' : g.g"><span x-text="g.l"></span><i class="fa-solid" :class="vwGOpen === g.g ? 'fa-caret-up' : 'fa-caret-down'"></i></button>
+              <div x-show="g.date && vwGOpen === g.g" class="o-fs"><template x-for="(l, k) in DO.GRAN" :key="k"><button type="button" class="o-fi" :class="vw && vw.grp.includes(g.g + ':' + k) ? 'on' : ''" @click="vwGrp(g.g + ':' + k)" x-text="l"></button></template></div>
+            </div></template>
+            <p x-show="!vwGroupMenu.length" class="o-none">—</p>
+          </section>
+          <section>
+            <h4><i class="fa-solid fa-star"></i> المفضلة</h4>
+            <template x-for="f in favs(vw ? vw.act : '')" :key="f.n"><div class="o-fav"><button type="button" class="o-fi" @click="favUse(f)"><i x-show="f.def" class="fa-solid fa-star"></i> <span x-text="f.n"></span></button><button type="button" class="o-fx" @click="favDel(f)" :aria-label="'حذف ' + f.n"><i class="fa-solid fa-trash"></i></button></div></template>
+            <div class="o-cf">
+              <input type="text" x-model="favForm.name" @keydown.enter.prevent="favSave()" placeholder="احفظ البحث الحالي باسم..." aria-label="اسم البحث">
+              <label><input type="checkbox" x-model="favForm.def"> يفتح عليه تلقائي</label>
+              <button type="button" @click="favSave()" class="o-btn o-pri">حفظ</button>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- سجلات محددة -->
+      <div class="o-selbar" x-show="vwInfo.sel">
+        <span class="o-facet g"><b x-text="vwInfo.sel + ' محدد'"></b><button type="button" @click="vw.sel = {}" aria-label="إلغاء التحديد"><i class="fa-solid fa-xmark"></i></button></span>
+        <button type="button" x-show="vwInfo.sel < vwInfo.n" @click="vwSelAll()" class="o-lnk" x-text="'حدد الكل (' + vwInfo.n + ')'"></button>
+        <template x-for="n in vwSelActs" :key="n.l"><button type="button" class="o-btn" :class="n.del ? 'o-del' : ''" @click="n.run()"><i :class="icCls(n.i)"></i> <span x-text="n.l"></span></button></template>
+      </div>
+    </div>
+
+    <!-- أزرار الشاشة + الصفحات + شكل العرض -->
+    <div class="o-cp-3">
+      <div class="o-pager" x-show="vwRec ? vwInfo.idx >= 0 && vwInfo.n > 1 : vwInfo.n > 0 && ['list', 'kanban'].includes(vwT) && !(vwA && vwA.nodoc)">
+        <span x-text="vwRec ? (vwInfo.idx + 1) + ' / ' + vwInfo.n : (vwInfo.whole ? vwInfo.n + ' سجل' : vwInfo.from + '-' + vwInfo.to + ' / ' + vwInfo.n)"></span>
+        <template x-if="vwRec || (vwInfo.pages > 1 && !vwInfo.whole)"><span class="o-pg"><button type="button" @click="vwPage(-1)" class="o-ico" title="اللي قبله (Alt+→)" aria-label="السابق"><i class="fa-solid fa-chevron-right"></i></button><button type="button" @click="vwPage(1)" class="o-ico" title="اللي بعده (Alt+←)" aria-label="التالي"><i class="fa-solid fa-chevron-left"></i></button></span></template>
+      </div>
+      <div class="o-pos o-swm" x-show="!vwRec && vwTypes.length > 1" @click.outside="vwMenu === 'type' && (vwMenu = '')">
+        <button type="button" class="o-btn" @click="vwMenu = vwMenu === 'type' ? '' : 'type'" aria-label="شكل العرض" :aria-expanded="vwMenu === 'type'"><i class="fa-solid" :class="(DO.TYPES[vwT] || ['', ''])[1]"></i><i class="fa-solid fa-caret-down"></i></button>
+        <div x-show="vwMenu === 'type'" class="o-dd" role="menu"><template x-for="t in vwTypes" :key="t"><button type="button" role="menuitem" :class="vwT === t ? 'on' : ''" @click="vwMenu = ''; vwType(t)"><i class="fa-solid" :class="DO.TYPES[t][1]"></i><span x-text="DO.TYPES[t][0]"></span></button></template></div>
+      </div>
+      <div class="o-sw" x-show="!vwRec && vwTypes.length > 1" role="group" aria-label="شكل العرض">
+        <template x-for="t in vwTypes" :key="t"><button type="button" :class="vwT === t ? 'on' : ''" :aria-pressed="vwT === t" @click="vwType(t)" :title="DO.TYPES[t][0]" :aria-label="DO.TYPES[t][0]" :data-vt="t"><i class="fa-solid" :class="DO.TYPES[t][1]"></i></button></template>
+      </div>
+    </div>
+  </div>
+
+  <!-- تقارير من نفس العيلة جنب بعض -->
+  <div class="o-segs" x-show="vwSegs.length" x-effect="segsFx($el)" role="group" aria-label="التقرير">
+    <template x-for="t in vwSegs" :key="t.id"><button type="button" :class="t.on ? 'on' : ''" :aria-pressed="t.on" @click="vwSeg(t.id)"><span x-text="t.l"></span><b x-show="t.b" class="o-red" x-text="t.b"></b></button></template>
+  </div>
+
+  <!-- أزرار الشاشة. التقرير أوله الفترة والطباعة و PDF و Excel -->
+  <div class="o-bar" x-show="(vwBtns.length || vwRep) && !vwInfo.sel">
+    <template x-if="vwRep"><div class="o-repb">
+      <button type="button" x-show="vwHasPeriod" class="o-btn o-per" :class="vwMenu === 'per' ? 'on' : ''" @click="vwMenu = vwMenu === 'per' ? '' : 'per'" :aria-expanded="vwMenu === 'per'" title="الفترة"><i class="fa-solid fa-calendar-days"></i> <span x-text="periodText || 'كل الفترات'"></span> <i class="fa-solid fa-caret-down"></i></button>
+      <span x-show="vwMon" class="o-mon"><button type="button" @click="vwMonMove(-1)" class="o-ico" title="الشهر اللي فات" aria-label="الشهر اللي فات"><i class="fa-solid fa-chevron-right"></i></button><b x-text="vwMon"></b><button type="button" @click="vwMonMove(1)" class="o-ico" title="الشهر اللي بعده" aria-label="الشهر اللي بعده"><i class="fa-solid fa-chevron-left"></i></button></span>
+      <button type="button" x-show="vwDocs" class="o-btn" @click="vwPrint()" title="طباعة"><i class="fa-solid fa-print"></i> <span class="o-hm">طباعة</span></button>
+      <button type="button" x-show="vwDocs" class="o-btn" @click="asPdf(() => vwPrint())" title="مشاركة PDF"><i class="fa-solid fa-file-pdf"></i> <span class="o-hm">PDF</span></button>
+      <button type="button" x-show="vwDocs" class="o-btn" @click="vwXls()" title="تصدير Excel"><i class="fa-solid fa-file-excel"></i> <span class="o-hm">Excel</span></button>
+    </div></template>
+    <template x-for="b in vwBtns" :key="b.l"><button type="button" class="o-btn" @click="b.go()"><i :class="icCls(b.i)"></i> <span x-text="deskW ? b.l : b.m"></span></button></template>
+  </div>
+
+  <!-- اختيار الفترة -->
+  <div class="o-bar o-perb" x-show="vwRep && vwHasPeriod && vwMenu === 'per'">
+    <template x-for="p in periodPresets" :key="p[0]"><button type="button" class="o-chip" :class="periodNow === p[0] ? 'on' : ''" @click="setPeriod(p[0]); vwMenu = ''" x-text="p[1]"></button></template>
+    <span class="o-fr"><input type="date" x-model="filter.from" aria-label="من تاريخ"><i class="fa-solid fa-arrow-left"></i><input type="date" x-model="filter.to" aria-label="إلى تاريخ"></span>
+  </div>
+
+  <!-- أدوات الرسم والجدول المحوري -->
+  <template x-if="!vwTools.none">
+    <div class="o-bar o-tools">
+      <template x-if="vwTools.graph"><div class="o-bar-in">
+        <label>المقياس <select @change="vw.ms = $event.target.value" aria-label="المقياس"><template x-for="m in vwTools.ms" :key="m.k"><option :value="m.k" :selected="vwTools.on === m.k" x-text="m.l"></option></template></select></label>
+        <label>حسب <select @change="vwGraphBy(0, $event.target.value)" aria-label="حسب"><template x-for="g in vwTools.gs" :key="g.g"><option :value="g.g" :selected="vwTools.g[0] === g.g" x-text="g.l"></option></template></select></label>
+        <label>مقسّم بـ <select @change="vwGraphBy(1, $event.target.value)" aria-label="مقسّم بـ"><option value="" :selected="!vwTools.g[1]">— من غير —</option><template x-for="g in vwTools.gs" :key="g.g"><option :value="g.g" :selected="vwTools.g[1] === g.g" x-text="g.l"></option></template></select></label>
+        <span class="o-sw">
+          <button type="button" :class="vwTools.ct === 'bar' ? 'on' : ''" @click="vw.ct = 'bar'" title="أعمدة" aria-label="أعمدة"><i class="fa-solid fa-chart-column"></i></button>
+          <button type="button" x-show="vwTools.time" :class="vwTools.ct === 'line' ? 'on' : ''" @click="vw.ct = 'line'" title="خط" aria-label="خط"><i class="fa-solid fa-chart-line"></i></button>
+          <button type="button" x-show="!vwTools.time" :class="vwTools.ct === 'share' ? 'on' : ''" @click="vw.ct = 'share'" title="النِسب" aria-label="النِسب"><i class="fa-solid fa-chart-simple fa-rotate-90"></i></button>
+        </span>
+        <span class="o-sw" x-show="vwTools.g[1] && vwTools.ct === 'bar'">
+          <button type="button" :class="vwTools.st === 'stack' ? 'on' : ''" @click="vw.st = 'stack'">فوق بعض</button>
+          <button type="button" :class="vwTools.st === 'group' ? 'on' : ''" @click="vw.st = 'group'">جنب بعض</button>
+        </span>
+        <button type="button" class="o-btn" :class="chartTable ? 'on' : ''" @click="chartTable = !chartTable" :aria-pressed="chartTable"><i class="fa-solid fa-table-list"></i> الأرقام</button>
+      </div></template>
+      <template x-if="!vwTools.graph"><div class="o-bar-in">
+        <div class="o-pos" @click.outside="vwMenu === 'pm' && (vwMenu = '')"><button type="button" class="o-btn o-pri" @click="vwMenu = vwMenu === 'pm' ? '' : 'pm'">المقاييس <i class="fa-solid fa-caret-down"></i></button>
+          <div x-show="vwMenu === 'pm'" class="o-dd"><template x-for="m in vwTools.ms" :key="m.k"><button type="button" class="o-fi" :class="vwTools.on.includes(m.k) ? 'on' : ''" @click="vwPivotMs(m.k)" x-text="m.l"></button></template></div></div>
+        <div class="o-pos" @click.outside="vwMenu === 'pr' && (vwMenu = '')"><button type="button" class="o-btn" @click="vwMenu = vwMenu === 'pr' ? '' : 'pr'">الصفوف <i class="fa-solid fa-caret-down"></i></button>
+          <div x-show="vwMenu === 'pr'" class="o-dd"><template x-for="m in vwTools.gs" :key="m.g"><button type="button" class="o-fi" :class="vwTools.rows.includes(m.g) ? 'on' : ''" @click="vwPivotRow(m.g)" x-text="m.l"></button></template></div></div>
+        <div class="o-pos" @click.outside="vwMenu === 'pc' && (vwMenu = '')"><button type="button" class="o-btn" @click="vwMenu = vwMenu === 'pc' ? '' : 'pc'">الأعمدة <i class="fa-solid fa-caret-down"></i></button>
+          <div x-show="vwMenu === 'pc'" class="o-dd"><template x-for="m in vwTools.gs" :key="m.g"><button type="button" class="o-fi" :class="vwTools.cols.includes(m.g) ? 'on' : ''" @click="vwPivotCol(m.g)" x-text="m.l"></button></template></div></div>
+        <button type="button" class="o-btn" @click="vwPivotFlip()" title="بدّل الصفوف والأعمدة"><i class="fa-solid fa-right-left"></i> اقلب</button>
+        <button type="button" class="o-btn" @click="vwPivotOpen()" title="افتح أو اقفل كل المستويات"><i class="fa-solid fa-up-right-and-down-left-from-center"></i> افتح الكل</button>
+        <button type="button" x-show="!vwDocs" class="o-btn" @click="vwPivotExport()"><i class="fa-solid fa-file-excel"></i> Excel</button>
+      </div></template>
+    </div>
+  </template>
+
+  <div class="o-vbox">
+    <div x-show="vwMenu === 'cols'" @click.outside="vwMenu === 'cols' && (vwMenu = '')" class="o-dd o-cols">
+      <p>الأعمدة</p>
+      <template x-for="k in vwColMenu" :key="k.k"><button type="button" class="o-fi" :class="k.on ? 'on' : ''" @click="vwColToggle(k.k)" x-text="k.l"></button></template>
+      <button type="button" class="o-lnk" @click="vwColReset()">رجّع الأعمدة الأساسية</button>
+    </div>
+    <div class="o-view" x-html="vwHtml" x-effect="vwRender()" @click="vwClick($event)" @input="vwIn($event)" @keydown="vwKey($event)" @mousemove="vwHover($event)" @mouseleave="chartTip.show = false" @focusin="vwHover($event)" @focusout="chartTip.show = false"></div>
+  </div>
+</section>
+</template>

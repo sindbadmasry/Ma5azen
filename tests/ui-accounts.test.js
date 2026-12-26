@@ -9,6 +9,7 @@ await p.goto('http://127.0.0.1:5183/index.html');await p.waitForFunction(()=>doc
 await app(async x=>{x.openWizard('offline');Object.assign(x.wizard,{name:'a',pass:'1234',pass2:'1234'});await x.createOffline();});await p.waitForTimeout(400);
 await app(x=>{x.priceTon=false;}); // الاختبار ده بأسعار الكيلو (الافتراضي بقى طن)
 
+const V=require('./helpers/view')(p);
 const seed=await app(async x=>{const A=(a,d)=>x.callApi(a,d),R=[];
  const d=n=>{const t=new Date();t.setDate(t.getDate()-n);return x.dateKey(t);};
  const cu=(await A('saveMaterial',{Name:'نحاس',Unit:'كجم'})).id, fe=(await A('saveMaterial',{Name:'حديد',Unit:'كجم'})).id;
@@ -24,7 +25,7 @@ eq('seed',seed,[true,true,true,true,true,true,true]);
 
 // ===== جرد العميل =====
 await app(x=>x.go('parties'));await p.waitForTimeout(200);
-await p.locator('.bg-white:has-text("مصنع") .jrd-chip').first().click();await p.waitForTimeout(300);
+await V.act('مصنع','جرد التعاملات');await p.waitForTimeout(300);
 eq('jard open',await app(x=>[x.jrd.show,x.jrd.name]),[true,'مصنع']);
 const J=()=>app(x=>{const j=x.jard;return {mats:j.mats.map(m=>[m.type,m.name,m.qty,x.round(m.avg),m.total,m.min,m.max]),total:j.total,count:j.count,open:j.open,end:j.end,recv:j.recv,invRecv:j.invRecv,invPaid:j.invPaid};});
 // افتراضي بالطن
@@ -50,8 +51,7 @@ const mixId=await app(async x=>{const id=(await x.callApi('saveMaterial',{Name:'
 await app(x=>x.go('stock'));await p.waitForTimeout(200);
 const fe=await app(x=>x.materials.find(m=>m.Name==='حديد').ID);
 eq('stock before',await app((x,id)=>[x.stockIn(id,'WH-MAIN'),x.matAvg(id)],fe),[100,10]);
-await p.locator('.bg-white.border-2:has-text("حديد") .rm-btn').first().click();await p.waitForTimeout(150);
-await p.locator('.rm-menu:visible button:has-text("إضافة مخزون")').click();await p.waitForTimeout(200);
+await V.act('حديد','إضافة مخزون');await p.waitForTimeout(200);
 eq('add opens sort form',await app((x,id)=>[x.sortF.show,x.sortF.into===id,x.sortF.Source_ID,x.sortF.outputs[0].Material_ID===id,x.moveModal.show],fe),[true,true,'',true,false]);
 eq('source list excludes item',await app((x,id)=>x.sortSrcMats.some(m=>m.ID===id),fe),false);
 await p.fill('.srt-qty','30');
@@ -91,8 +91,9 @@ const wid=await app(async x=>{const A=(a,d)=>x.callApi(a,d);
  await A('saveWorkerTx',{Worker_ID:id,Type:'خصم',Amount:100,Date:day(3)});
  await x.fetchData();return id;});
 await app(x=>x.go('exp'));await p.waitForTimeout(200);
-eq('card remain',await p.evaluate(()=>[...document.querySelectorAll('.wm-left')].filter(e=>e.offsetParent).map(e=>e.textContent)),['الباقي له بالشهر: 2,600']);
-await p.click('.wm-btn');await p.waitForTimeout(300);
+await app(x=>x.openAct('workers'));await p.waitForTimeout(200);
+eq('card remain',(await V.rec('رضا').innerText()).replace(/\s+/g,' ').includes('الباقي له بالشهر 2,600'),true);
+await V.act('رضا','حساب الشهر');await p.waitForTimeout(300);
 const W=()=>app(x=>{const m=x.wmData;return {g:m.gross,inc:m.inc,ded:m.ded,adv:m.adv,paid:m.paid,before:m.before,remain:m.remain,days:m.days,early:m.early,rec:m.recorded};});
 eq('month calc',await W(),{g:3000,inc:200,ded:100,adv:500,paid:0,before:0,remain:2600,days:10.5,early:1050,rec:false});
 eq('month ui',await p.evaluate(()=>[document.querySelector('.wm-remain').textContent,!!document.querySelector('.wm-early-btn').offsetParent,!!document.querySelector('.wm-start-sel').offsetParent]),['2,600',true,true]);
@@ -127,9 +128,9 @@ await app(x=>{x.wm.show=false;});
 await app(x=>{x.user.role='viewer';x.openWorkerMonth(x.workerById(x.workers[0].ID));});await p.waitForTimeout(200);
 eq('viewer: no start select / pay',await p.evaluate(()=>[!!document.querySelector('.wm-start-sel').offsetParent,!!document.querySelector('.wm-pay').offsetParent]),[false,false]);
 await app(x=>{x.wm.show=false;x.user.role='worker';x.data.limited=true;x.go('parties');});await p.waitForTimeout(200);
-eq('worker: no jard',await p.locator('.jrd-chip:visible').count(),0);
+{const it=await V.items('مصنع');eq('worker: no jard',[it.length>0,it.some(t=>t.includes('جرد التعاملات')||t.includes('كشف حساب'))],[true,false]);}
 await app(x=>x.go('stock'));await p.waitForTimeout(150);
-eq('worker: no add stock',await p.locator('.rm-menu button:has-text("إضافة مخزون"):visible').count(),0);
+{const it=await V.items('حديد');eq('worker: no add stock',[it.length>0,it.some(t=>t.includes('إضافة مخزون'))],[true,false]);}
 await app(x=>x.openJard('مصنع'));eq('worker cannot open',await app(x=>x.jrd.show),false);
 eq('no errors',errs,[]);
 console.log(ok+' ok, '+fail+' failed');

@@ -158,7 +158,7 @@ window.KhordaParts.push(() => ({
     setLinePrice(l, base) { l.Unit_Price = this.rnd(base * this.priceShowFactor(l), 4); },
     qtyNice(m, base, l) {
       if (l && l.Pack_Name) return this.fmt(this.lineUnits(l)) + ' ' + l.Pack_Name;
-      if (this.isKgMat(m)) return this.fmt(this.rnd(base / 1000, 3)) + ' طن';
+      if (this.isKgMat(m)) return this.qfmt(base / 1000) + ' طن';
       return this.fmt(base) + ' ' + (m ? m.Unit : '');
     },
     lineHintRef(l) {
@@ -190,7 +190,7 @@ window.KhordaParts.push(() => ({
       const t = this.lineTyped(l);
       if (!(t >= 1000)) return null;
       return { lvl: 'err', ack: true, qty: true, t: 'الوزن ' + this.fmt(t) + ' طن (يعني ' + this.fmt(this.round(t * 1000)) + ' كيلو) — ده كتير جداً. قصدك ' + this.fmt(t) + ' كيلو = ' + this.fmt(this.rnd(t / 1000, 3)) + ' طن؟',
-        fix: { label: 'أيوه، يبقى ' + this.fmt(this.rnd(t / 1000, 3)) + ' طن', fn: () => { ['Qty', 'Gross', 'Tare'].forEach(k => { if (l[k] !== '' && l[k] != null) l[k] = this.rnd(this.num(l[k]) / 1000, 6); }); } } };
+        fix: { label: 'أيوه، يبقى ' + this.qfmt(t / 1000) + ' طن', fn: () => { ['Qty', 'Gross', 'Tare'].forEach(k => { if (l[k] !== '' && l[k] != null) l[k] = this.rnd(this.num(l[k]) / 1000, 6); }); } } };
     },
     lineIssues(l) {
       const out = [], m = this.lineMat(l);
@@ -304,11 +304,8 @@ window.KhordaParts.push(() => ({
       s += '<br>بتاريخ ' + b(this.dayLabel(f.Date)) + ' (' + e(this.relDay(f.Date)) + ')';
       return s;
     },
-    get invMoreSummary() {
-      const f = this.invForm, p = [];
-      if (f.Driver) p.push(f.Driver); if (f.Truck_No) p.push(f.Truck_No);
-      if (f.Photos.length + f.newPhotos.length) p.push((f.Photos.length + f.newPhotos.length) + ' صورة');
-      if (f.Notes) p.push('ملاحظة');
-      return p.length ? p.join(' · ') : 'اختياري';
-    }
+    /* التبويبات: الأصناف / النقل والعربية / صور وملاحظات — والمكتوب جواها بيبان على اسم التبويب */
+    get invTab() { return this.invForm.tab || 'l'; },
+    get invTrNote() { const f = this.invForm, a = this.trAmount(f.T, this.invQty); return a > 0 ? this.fmt(a) + ' ج' : this.vehicleName(f.Vehicle_ID) || f.Truck_No || f.Driver || ''; },
+    get invExtraNote() { const f = this.invForm, n = f.Photos.length + f.newPhotos.length; return [n ? n + (n === 1 ? ' صورة' : ' صور') : '', f.Notes ? 'ملاحظة' : ''].filter(Boolean).join(' · '); }
 }));

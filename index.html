@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<meta name="theme-color" content="#1f2d3d">
+<meta name="theme-color" content="#714b67">
 <meta name="description" content="نظام إدارة مخزن الخردة">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -17,6 +17,8 @@
 <link rel="stylesheet" href="vendor/cairo/cairo.css">
 <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/odoo.css">
+<link rel="stylesheet" href="css/odoo-forms.css">
 <script src="config.js"></script>
 <script src="engine.js"></script>
 <script src="vendor/firebase/firebase-app-compat.js"></script>
@@ -24,156 +26,122 @@
 <script src="vendor/firebase/firebase-firestore-compat.js"></script>
 <script src="firebase.js"></script>
 </head>
-<body x-data="scrapApp()" x-init="init(); watchDesk()" class="text-slate-900 min-h-screen">
+<body x-data="scrapApp()" x-init="init(); watchDesk(); histInit()" x-effect="document.title = docTitle" @keydown.window="onKey($event)" @scroll.window.passive="popScroll()" @resize.window.debounce.200ms="vwTick()" class="text-slate-900 min-h-screen">
 
-<!-- شاشة التحميل -->
-<div x-show="loading" x-cloak class="fixed inset-0 z-[5000] bg-black/60 backdrop-blur-md flex flex-col items-center justify-center text-white">
-  <div class="animate-spin rounded-full h-16 w-16 border-4 border-amber-500 border-t-transparent mb-4"></div>
-  <p class="font-black animate-pulse" x-text="loadingText || 'جاري المعالجة...'"></p>
-</div>
+<!-- جاري التنفيذ: الشاشة بتقف لحد ما الحفظ يخلص -->
+<!-- بالكلاس مش x-show: لو عمليتين ورا بعض خلصوا في نفس الفريم x-show ممكن يسيبها ظاهرة فوق الشاشة -->
+<div class="o-loading" :class="{ on: loading, big: loading && loadingText }" role="status"><span><i class="fa-solid fa-circle-notch fa-spin"></i> <b x-text="loadingText || 'لحظة...'"></b></span></div>
 
-<!-- رسائل التنبيه -->
-<div x-show="toast.show" x-cloak x-transition class="fixed top-4 inset-x-4 z-[6000] flex justify-center pointer-events-none">
-  <div class="px-5 py-3 rounded-2xl shadow-2xl font-black text-sm text-white max-w-md text-center" :class="toast.type === 'error' ? 'bg-rose-600' : 'bg-emerald-600'" x-text="toast.message"></div>
+<!-- الإشعارات -->
+<div x-show="toast.show" x-cloak x-transition.opacity class="o-toast" :class="{ error: 'err', info: 'inf' }[toast.type] || 'ok'" role="status">
+  <i class="fa-solid" :class="{ error: 'fa-circle-exclamation', info: 'fa-bell' }[toast.type] || 'fa-circle-check'"></i><p x-text="toast.message"></p><button type="button" @click="toast.show = false" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button>
 </div>
 
 <div data-include="screens/start.html"></div>
 
 <template x-if="isLoggedIn">
-<div class="app-shell">
-  <!-- القائمة الجانبية -->
-  <div x-show="sideOpen" x-cloak @click="sideOpen = false" class="side-backdrop"></div>
-  <aside class="side" :class="sideOpen ? 'open' : ''">
-    <div class="side-brand">
-      <img src="icon-192.png" alt="">
-      <div class="min-w-0">
-        <p class="side-co" x-text="shopName"></p>
-        <p class="side-sub" x-text="isOffline ? 'أوفلاين — على هذا الجهاز' : 'أونلاين — تحديث لحظي'"></p>
-      </div>
-    </div>
-    <nav class="side-nav custom-scrollbar">
-      <p class="side-group">القائمة الرئيسية</p>
-      <template x-for="t in menuTabs" :key="t.id">
-        <button @click="go(t.id)" class="side-item" :class="currentTab === t.id ? 'active' : ''">
-          <i :class="t.icon"></i><span x-text="t.name"></span>
-        </button>
-      </template>
-      <p x-show="canWrite" class="side-group">عمليات سريعة</p>
-      <template x-for="q in quickActions" :key="q.label">
-        <button @click="sideOpen = false; q.run()" class="side-item side-quick"><i :class="q.icon"></i><span x-text="q.label"></span></button>
+<div class="app-shell" x-effect="histPush()" :class="atHome ? 'at-home' : ''">
+  <!-- الشريط العلوي: التطبيقات، قوايم التطبيق، البحث، الشركة، المستخدم -->
+  <header class="o-nav">
+    <button type="button" class="o-nb o-apps-b" @click="atHome ? (launcher = false) : openLauncher()" :title="atHome ? 'رجوع' : 'كل التطبيقات (Alt+H)'" :aria-label="atHome ? 'رجوع' : 'كل التطبيقات'"><i class="fa-solid" :class="atHome ? 'fa-chevron-right' : 'fa-table-cells'"></i></button>
+    <button type="button" class="o-nb o-burger" x-show="!atHome" @click="sideOpen = true" title="قوايم التطبيق" aria-label="قوايم التطبيق"><i class="fa-solid fa-bars"></i></button>
+    <button type="button" class="o-brand" x-show="!atHome" @click="openApp(curApp)" x-text="curApp.name"></button>
+    <nav class="o-menus" x-show="!atHome" aria-label="قوايم التطبيق" @click.outside="navOpen[0] === 'm' && (navOpen = '')">
+      <template x-for="(m, i) in appMenus" :key="curAppId + m.l">
+        <div class="o-mi">
+          <button type="button" @click="m.items ? (navOpen = navOpen === 'm' + i ? '' : 'm' + i) : menuRun(m)" @mouseenter="navOpen[0] === 'm' && (navOpen = m.items ? 'm' + i : 'm')" :class="(menuOn(m) ? 'on ' : '') + (navOpen === 'm' + i ? 'open' : '')" :aria-expanded="m.items ? navOpen === 'm' + i : null" x-text="m.l"></button>
+          <template x-if="m.items && navOpen === 'm' + i"><div class="o-dd" role="menu"><template x-for="z in m.items" :key="z.l"><button type="button" role="menuitem" @click="menuRun(z)" x-text="z.l"></button></template></div></template>
+        </div>
       </template>
     </nav>
-    <div class="side-user">
-      <div class="side-avatar" x-text="(user.username || '?').slice(0, 1)"></div>
-      <div class="min-w-0 flex-1">
-        <p class="truncate" x-text="user.username"></p>
-        <p class="side-sub" x-text="roleName(user.role) + (defaultWh ? ' — ' + whName(defaultWh) : '')"></p>
+    <span class="o-nav-sp"></span>
+    <button type="button" class="o-nb o-sync" x-show="queue.length || failedQueue.length || (!isOffline && !online)" @click="queueModal = true" :title="syncState.text" :aria-label="syncState.text"><i class="fa-solid" :class="online ? 'fa-cloud-arrow-up' : 'fa-wifi'"></i><em x-show="queue.length + failedQueue.length" x-text="queue.length + failedQueue.length"></em></button>
+    <button type="button" class="o-nb o-find" @click="openPal()" title="بحث سريع (Ctrl+K)" aria-label="بحث سريع"><i class="fa-solid fa-magnifying-glass"></i><span>بحث أو أمر</span><kbd>Ctrl K</kbd></button>
+    <button type="button" x-show="canWrite" @click="plusOpen = true" class="o-nb btn-add" title="تسجيل جديد" aria-label="تسجيل جديد"><i class="fa-solid fa-plus"></i><span>تسجيل</span></button>
+    <button type="button" x-show="seeAll && !limited" @click="openAlerts()" class="o-nb tb-bell" title="التنبيهات" aria-label="التنبيهات"><i class="fa-solid fa-bell"></i><b x-show="alertCount" x-text="alertCount"></b></button>
+    <button type="button" @click="fetchData(true)" class="o-nb o-ref" title="تحديث البيانات" aria-label="تحديث البيانات"><i class="fa-solid fa-rotate" :class="loading ? 'fa-spin' : ''"></i></button>
+
+    <!-- الشركة -->
+    <div class="o-pos o-cosw" @click.outside="navOpen === 'co' && (navOpen = '')">
+      <button type="button" class="o-nb" @click="navOpen = navOpen === 'co' ? '' : 'co'" title="الشركة" :aria-expanded="navOpen === 'co'"><span class="co-av" :style="'--cc:' + coColor(company)" x-text="coIni(company)"></span><span class="nm" x-text="company ? company.name : ''"></span></button>
+      <div x-show="navOpen === 'co'" class="o-dd o-dd-co">
+        <p class="o-dd-h o-who o-co-who"><b x-text="company ? company.name : ''"></b><small x-text="isOffline ? 'على الجهاز ده (تجريبي)' : 'أونلاين — تحديث لحظي'"></small></p>
+        <button type="button" x-show="isAdmin" @click="navOpen = ''; openCoEd()"><i class="fa-solid fa-store"></i>بيانات الشركة واللوجو</button>
+        <button type="button" @click="go('settings')"><i class="fa-solid fa-gear"></i>الإعدادات</button>
       </div>
-      <button @click="logout()" title="خروج" class="side-out"><i class="fa-solid fa-power-off"></i></button>
     </div>
+
+    <!-- المستخدم -->
+    <div class="o-pos o-user" @click.outside="navOpen === 'user' && (navOpen = '')">
+      <button type="button" class="o-nb" @click="navOpen = navOpen === 'user' ? '' : 'user'" :title="user.username" aria-label="حسابي" :aria-expanded="navOpen === 'user'"><span class="o-av" :style="'--cc:' + DO.hue(user.username)" x-text="(user.username || '?').slice(0, 1)"></span></button>
+      <div x-show="navOpen === 'user'" class="o-dd">
+        <p class="o-dd-h o-who"><b x-text="user.username"></b><small x-text="roleName(user.role) + (user.warehouse ? ' — ' + whName(user.warehouse) : '')"></small></p>
+        <button type="button" class="o-ref-m" @click="navOpen = ''; fetchData(true)"><i class="fa-solid fa-rotate"></i>تحديث البيانات</button>
+        <button type="button" @click="openPrefs()"><i class="fa-solid fa-sliders"></i>تفضيلاتي</button>
+        <button type="button" x-show="deskW" @click="navOpen = ''; keysW.show = true"><i class="fa-solid fa-keyboard"></i>اختصارات الكيبورد</button>
+        <button type="button" x-show="isAdmin && isCloud" @click="navOpen = ''; showInvite()"><i class="fa-solid fa-qrcode"></i>دعوة موظف (QR)</button>
+        <button type="button" @click="go('settings')"><i class="fa-solid fa-gear"></i>الإعدادات</button>
+        <hr>
+        <button type="button" @click="navOpen = ''; logout()"><i class="fa-solid fa-arrow-right-from-bracket"></i>خروج</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- قوايم التطبيق على الموبايل -->
+  <div x-show="sideOpen" x-cloak @click="sideOpen = false" class="side-backdrop"></div>
+  <aside class="side" :class="sideOpen ? 'open' : ''" :aria-hidden="!sideOpen">
+    <div class="side-brand">
+      <span class="o-app-i" :style="'--a:' + curApp.c[0] + ';--b:' + curApp.c[1]"><i class="fa-solid" :class="curApp.icon"></i></span>
+      <div class="min-w-0 flex-1"><p class="side-co" x-text="curApp.name"></p><p class="side-sub" x-text="shopName"></p></div>
+      <button type="button" @click="sideOpen = false" class="o-ico" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <nav class="side-nav custom-scrollbar">
+      <template x-for="m in appMenus" :key="m.l">
+        <div>
+          <p x-show="m.items" class="side-group" x-text="m.l"></p>
+          <template x-for="z in (m.items || [m])" :key="z.l"><button type="button" @click="menuRun(z)" class="side-item" :class="menuOn(z) ? 'active' : ''" x-text="z.l"></button></template>
+        </div>
+      </template>
+    </nav>
+    <button type="button" @click="openLauncher()" class="side-user"><i class="fa-solid fa-table-cells"></i> كل التطبيقات</button>
   </aside>
 
-  <div class="app-main">
-    <!-- الشريط العلوي -->
-    <header class="topbar">
-      <button @click="sideOpen = true" class="tb-btn lg:hidden" title="القائمة"><i class="fa-solid fa-bars"></i></button>
-      <div class="min-w-0 flex-1">
-        <p class="tb-crumb" x-show="currentTab !== 'home'"><span @click="go('home')" class="cursor-pointer hover:text-amber-600">الرئيسية</span> / <span x-text="pageTitle"></span></p>
-        <p class="tb-crumb" x-show="currentTab === 'home'" x-text="'مرحباً ' + user.username"></p>
-        <h1 class="tb-title" x-text="pageTitle"></h1>
-      </div>
-      <!-- بحث عام -->
-      <div class="gsearch hidden md:block" @click.outside="gOpen = false">
-        <i class="fa-solid fa-magnifying-glass"></i>
-        <input type="search" x-model="gq" @focus="gOpen = true" @input="gOpen = true" @keydown.escape="gOpen = false; $el.blur()" @keydown.enter="gResults.length && gPick(gResults[0])" placeholder="بحث: عميل، صنف، فاتورة، رقم عربية..." aria-label="بحث عام">
-        <div x-show="gOpen && gq.trim().length >= 2" x-cloak class="gs-drop custom-scrollbar">
-          <template x-for="(r, i) in gResults" :key="i">
-            <div>
-              <p x-show="r.head" class="gs-group" x-text="r.g"></p>
-              <button @click="gPick(r)" class="gs-item"><i :class="r.icon"></i><span class="min-w-0"><b x-text="r.t"></b><small x-text="r.s"></small></span></button>
-            </div>
-          </template>
-          <p x-show="!gResults.length" class="gs-empty">لا توجد نتائج</p>
-        </div>
-      </div>
-      <button @click="gMobile = !gMobile; gOpen = true; $nextTick(() => { const el = document.getElementById('gsm'); if (el) el.focus(); })" class="tb-btn md:hidden" title="بحث"><i class="fa-solid fa-magnifying-glass"></i></button>
-      <button x-show="canWrite" @click="plusOpen = true" class="btn-add lg-only"><i class="fa-solid fa-plus"></i><span>تسجيل جديد</span></button>
-      <button x-show="seeAll && !limited" @click="openAlerts()" class="tb-btn tb-bell" title="التنبيهات"><i class="fa-solid fa-bell"></i><b x-show="alertCount" x-text="alertCount"></b></button>
-      <button @click="fetchData(true)" class="tb-btn" title="تحديث"><i class="fa-solid fa-rotate" :class="loading ? 'animate-spin' : ''"></i></button>
-      <button @click="go('settings')" :class="currentTab === 'settings' ? 'on' : ''" class="tb-btn" title="الإعدادات"><i class="fa-solid fa-gear"></i></button>
-      <button @click="logout()" class="tb-btn hidden lg:inline-flex" title="خروج"><i class="fa-solid fa-arrow-right-from-bracket"></i></button>
-    </header>
-    <div x-show="gMobile" x-cloak class="gsearch-m md:hidden" @click.outside="gMobile = false">
-      <div class="gsearch">
-        <i class="fa-solid fa-magnifying-glass"></i>
-        <input id="gsm" type="search" x-model="gq" @keydown.enter="gResults.length && gPick(gResults[0])" placeholder="بحث: عميل، صنف، فاتورة..." aria-label="بحث عام">
-        <div x-show="gq.trim().length >= 2" class="gs-drop custom-scrollbar">
-          <template x-for="(r, i) in gResults" :key="i">
-            <div>
-              <p x-show="r.head" class="gs-group" x-text="r.g"></p>
-              <button @click="gPick(r)" class="gs-item"><i :class="r.icon"></i><span class="min-w-0"><b x-text="r.t"></b><small x-text="r.s"></small></span></button>
-            </div>
-          </template>
-          <p x-show="!gResults.length" class="gs-empty">لا توجد نتائج</p>
-        </div>
-      </div>
-    </div>
-
+  <div class="app-main" :class="vwOn && deskW ? 'fit' : ''">
+    <!-- تنبيهات فوق الشاشة -->
     <div class="alerts">
-      <div x-show="updateInfo" x-cloak class="alert alert-info">
-        <span><i class="fa-solid fa-circle-arrow-up ml-1"></i><span x-text="'تحديث جديد للتطبيق متاح: ' + (updateInfo ? updateInfo.version : '')"></span></span>
-        <button @click="openUpdate()" class="mini bg-white" x-text="isNative ? 'تنزيل التحديث' : 'تحديث الآن'"></button>
-      </div>
-      <div x-show="usageWarn" x-cloak class="alert alert-err">
-        <span><i class="fa-solid fa-gauge-high ml-1"></i><span x-text="usageWarn"></span></span>
-        <button @click="go('settings')" class="mini bg-white whitespace-nowrap">التفاصيل</button>
-      </div>
-      <div x-show="readMode.on" x-cloak class="alert rd-banner">
-        <span><i class="fa-solid fa-book-open-reader ml-1"></i>وضع القراءة: نسخة <b x-text="readMode.at ? fmtDate(readMode.at, true) : readMode.name"></b> — للفرجة بس</span>
-        <span class="flex gap-2">
-          <button @click="showReadReport()" class="mini bg-white">تقرير الفرق</button>
-          <button @click="endRead()" class="mini bg-slate-800 text-white">إنهاء القراءة</button>
-        </span>
-      </div>
-      <div x-show="isAdmin && backupReminder && !readMode.on" x-cloak class="alert alert-warn">
-        <span><i class="fa-solid fa-shield-halved ml-1"></i><span x-text="backupReminder"></span></span>
-        <button @click="reminderAction()" class="mini bg-white whitespace-nowrap" x-text="driveReady && !gdrive.email ? 'ربط Drive' : 'نسخة الآن'"></button>
-      </div>
-      <div x-show="!isOffline && (!online || queue.length || failedQueue.length)" x-cloak class="alert" :class="failedQueue.length ? 'alert-err' : 'alert-warn'">
-        <span><i class="fa-solid ml-1" :class="online ? 'fa-cloud-arrow-up' : 'fa-wifi'"></i><span x-text="queueBannerText"></span></span>
-        <span class="flex gap-2">
-          <button x-show="online && queue.length" @click="flushQueue()" class="mini bg-white">إرسال الآن</button>
-          <button x-show="queue.length || failedQueue.length" @click="queueModal = true" class="mini bg-white">عرض</button>
-        </span>
-      </div>
+      <div x-show="updateInfo" x-cloak class="alert v"><i class="fa-solid fa-circle-arrow-up"></i><span x-text="'فيه تحديث جديد للتطبيق: ' + (updateInfo ? updateInfo.version : '')"></span><button type="button" @click="openUpdate()" class="o-lnk" x-text="isNative ? 'تنزيل التحديث' : 'حدّث دلوقتي'"></button></div>
+      <div x-show="usageWarn" x-cloak class="alert r"><i class="fa-solid fa-gauge-high"></i><span x-text="usageWarn"></span><button type="button" @click="go('settings')" class="o-lnk">التفاصيل</button></div>
+      <div x-show="readMode.on" x-cloak class="alert b rd-banner"><i class="fa-solid fa-book-open-reader"></i><span>وضع القراءة: نسخة <b x-text="readMode.at ? fmtDate(readMode.at, true) : readMode.name"></b> — للفرجة بس</span><button type="button" @click="showReadReport()" class="o-lnk">تقرير الفرق</button><button type="button" @click="endRead()" class="o-lnk">إنهاء القراءة</button></div>
+      <div x-show="isAdmin && backupReminder && !readMode.on && (launcher || scr !== 'view')" x-cloak class="alert a"><i class="fa-solid fa-shield-halved"></i><span x-text="backupReminder"></span><button type="button" @click="reminderAction()" class="o-lnk" x-text="driveReady && !gdrive.email ? 'ربط Drive' : 'نسخة الآن'"></button></div>
+      <div x-show="!isOffline && (!online || queue.length || failedQueue.length)" x-cloak class="alert" :class="failedQueue.length ? 'r' : 'a'"><i class="fa-solid" :class="online ? 'fa-cloud-arrow-up' : 'fa-wifi'"></i><span x-text="queueBannerText"></span><button type="button" x-show="online && queue.length" @click="flushQueue()" class="o-lnk">ابعت دلوقتي</button><button type="button" x-show="queue.length || failedQueue.length" @click="queueModal = true" class="o-lnk">اعرض</button></div>
     </div>
 
-    <main class="content">
-      <!-- الحسابات: زرار لكل قسم -->
-      <div x-show="inAcc" class="acc-hub">
-        <template x-for="t in accTabs" :key="t.id">
-          <button @click="go(t.id)" :class="currentTab === t.id ? 'on' : ''"><i :class="t.icon"></i> <span x-text="deskW ? t.name : t.short"></span></button>
-        </template>
-      </div>
-      <div data-include="screens/review.html"></div>
-      <div data-include="screens/home.html"></div>
-      <div data-include="screens/moves.html"></div>
-      <div data-include="screens/stock.html"></div>
-      <div data-include="screens/cash.html"></div>
-      <div data-include="screens/exp.html"></div>
-      <div data-include="screens/parties.html"></div>
-      <div data-include="screens/reports.html"></div>
-      <div data-include="screens/settings.html"></div>
+    <div data-include="screens/launcher.html"></div>
+
+    <!-- الحسابات على الموبايل: زرار لكل قسم -->
+    <div x-show="inAcc && !deskW && !launcher && !vwRec" class="acc-hub">
+      <template x-for="t in accTabs" :key="t.id">
+        <button @click="go(t.id)" :class="currentTab === t.id ? 'on' : ''"><i :class="t.icon"></i> <span x-text="t.short"></span></button>
+      </template>
+    </div>
+
+    <div data-include="screens/view.html"></div>
+
+    <main class="content" x-show="!launcher && scr !== 'view'">
+      <template x-if="scr === 'home'"><div><div class="own-scr hm"><div data-include="screens/review.html"></div><div data-include="screens/home.html"></div></div></div></template>
+      <template x-if="scr === 'cash'"><div><div data-include="screens/cash.html"></div></div></template>
+      <template x-if="scr === 'reports'"><div><div data-include="screens/reports.html"></div></div></template>
+      <template x-if="scr === 'settings'"><div><div data-include="screens/settings.html"></div></div></template>
     </main>
   </div>
 
   <!-- شريط التنقل (موبايل): 4 أماكن + زرار ➕ لكل العمليات -->
   <nav class="bottombar" :class="canWrite ? 'has-plus' : ''">
-    <button @click="go('home')" :class="currentTab === 'home' || currentTab === 'reports' ? 'active' : ''"><i class="fa-solid fa-house"></i><span>الرئيسية</span></button>
-    <button @click="go('moves')" :class="currentTab === 'moves' ? 'active' : ''"><i class="fa-solid fa-right-left"></i><span>الحركات</span></button>
+    <button @click="go('home')" :class="!launcher && (currentTab === 'home' || currentTab === 'reports') ? 'active' : ''"><i class="fa-solid fa-house"></i><span>الرئيسية</span></button>
+    <button @click="go('moves')" :class="!launcher && currentTab === 'moves' ? 'active' : ''"><i class="fa-solid fa-right-left"></i><span>الحركات</span></button>
     <button x-show="canWrite" @click="plusOpen = true" class="nb-plus" aria-label="تسجيل جديد"><span><i class="fa-solid fa-plus"></i></span></button>
-    <button @click="go('stock')" :class="currentTab === 'stock' ? 'active' : ''"><i class="fa-solid fa-warehouse"></i><span>المخازن</span></button>
-    <button @click="navAcc()" :class="inAcc ? 'active' : ''"><i class="fa-solid fa-address-book"></i><span>الحسابات</span></button>
+    <button @click="go('stock')" :class="!launcher && currentTab === 'stock' ? 'active' : ''"><i class="fa-solid fa-warehouse"></i><span>المخازن</span></button>
+    <button @click="navAcc()" :class="!launcher && inAcc ? 'active' : ''"><i class="fa-solid fa-address-book"></i><span>الحسابات</span></button>
   </nav>
 </div>
 </template>
@@ -187,6 +155,7 @@
 <datalist id="matCatList"><template x-for="c in matCategories" :key="c"><option :value="c"></option></template></datalist>
 
 
+<div data-include="modals/odoo.html"></div>
 <div data-include="modals/invoice.html"></div>
 <div data-include="modals/items.html"></div>
 <div data-include="modals/cash.html"></div>
@@ -204,7 +173,6 @@
 <div data-include="modals/book.html"></div>
 <div data-include="modals/plus.html"></div>
 <div data-include="modals/pricing.html"></div>
-<div data-include="modals/ledger.html"></div>
 <div data-include="modals/security.html"></div>
 <div data-include="modals/cheques.html"></div>
 <div data-include="modals/ops.html"></div>
@@ -213,6 +181,7 @@
 
 <script src="js/core.js"></script>
 <script src="js/companies.js"></script>
+<script src="js/single.js"></script>
 <script src="js/data.js"></script>
 <script src="js/forms.js"></script>
 <script src="js/entry.js"></script>
@@ -237,6 +206,15 @@
 <script src="js/capital.js"></script>
 <script src="js/assets.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/odoo-views.js"></script>
+<script src="js/odoo-form.js"></script>
+<script src="js/screens.js"></script>
+<script src="js/odoo-models.js"></script>
+<script src="js/odoo-apps.js"></script>
+<script src="js/odoo-reports.js"></script>
+<script src="js/odoo-statements.js"></script>
+<script src="js/odoo-analysis.js"></script>
+<script src="js/odoo-hub.js"></script>
 <script src="js/sw-register.js"></script>
 <script src="js/loader.js"></script>
 </body>

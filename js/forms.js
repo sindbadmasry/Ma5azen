@@ -43,12 +43,11 @@ window.KhordaParts.push(() => ({
           lines: inv.lines.map(t => { const tk = !!this.priceTon && !t.Pack_Name && this.isKgMat(this.materialById(t.Material_ID)); return { key: ++this.lineKey, Material_ID: t.Material_ID, Pack_Name: t.Pack_Name || '', useScale: !!t.Gross, Gross: t.Gross === '' || t.Gross == null ? t.Gross : (tk ? this.rnd(this.num(t.Gross) / 1000, 6) : t.Gross), Tare: t.Gross === '' || t.Gross == null ? t.Tare : (tk ? this.rnd(this.num(t.Tare) / 1000, 6) : t.Tare),
             Qty: t.Pack_Name ? t.Pack_Qty : ((q => tk ? this.rnd(q / 1000, 6) : q)(inv.Type === 'شراء' && !t.Gross ? this.round(this.num(t.Qty) + this.num(t.Disc_Qty)) : this.num(t.Qty))), Unit_Price: tk ? this.rnd(this.num(t.Unit_Price) * 1000, 4) : t.Unit_Price, ton: tk,
             dOn: !!(this.num(t.Disc_Qty) || this.num(t.Disc_Amount)), Disc_Qty: this.num(t.Disc_Qty) ? (tk ? this.rnd(this.num(t.Disc_Qty) / 1000, 6) : this.num(t.Disc_Qty)) : '', dTon: tk, Disc_Amount: this.num(t.Disc_Amount) || '' }; }),
-          T: this.newTransport(inv, this.txWh(inv), inv.Type === 'شراء'), part: false, ackSig: '', prevParty: '', savedMsg: '',
-          more: !!(inv.Truck_No || inv.Driver || inv.Notes || this.photoIds(inv.Photos).length)
+          T: this.newTransport(inv, this.txWh(inv), inv.Type === 'شراء'), part: false, ackSig: '', prevParty: '', savedMsg: '', tab: 'l'
         };
       } else {
         const wh = this.myWarehouses.some(w => w.ID === this.workWh) ? this.workWh : (this.myWarehouses[0] || {}).ID;
-        this.invForm = { ID: '', Type: type, Warehouse_ID: wh, Party: '', Paid: '', Source: this.entrySrc(wh, type === 'شراء' ? 'pay' : 'get'), Date: this.entryDate, Notes: '', Truck_No: '', Driver: '', Vehicle_ID: '', Tax_Rate: this.taxOn && this.setting('Tax_Default', '') === 'نعم' ? this.taxRate : '', Photos: [], newPhotos: [], lines: [], T: this.newTransport(null, wh, type === 'شراء'), part: false, ackSig: '', prevParty: '', savedMsg: '', more: false };
+        this.invForm = { ID: '', Type: type, Warehouse_ID: wh, Party: '', Paid: '', Source: this.entrySrc(wh, type === 'شراء' ? 'pay' : 'get'), Date: this.entryDate, Notes: '', Truck_No: '', Driver: '', Vehicle_ID: '', Tax_Rate: this.taxOn && this.setting('Tax_Default', '') === 'نعم' ? this.taxRate : '', Photos: [], newPhotos: [], lines: [], T: this.newTransport(null, wh, type === 'شراء'), part: false, ackSig: '', prevParty: '', savedMsg: '', tab: 'l' };
         this.invForm.lines.push(this.newLine(mat));
       }
       this.invModal.show = true;
@@ -171,8 +170,8 @@ window.KhordaParts.push(() => ({
       if (mode === 'part' && !(this.num(f.Paid) > 0)) return this.notify('اكتب المبلغ ' + (sale ? 'المحصّل' : 'المدفوع'), 'error');
       if (f.Paid !== '' && this.num(f.Paid) > this.invTotal + 0.001) return this.notify('المدفوع أكبر من إجمالي الفاتورة', 'error');
       const trErr = this.trCheck(f.T, this.invQty);
-      if (trErr) return this.notify(trErr, 'error');
-      if (!this.invAcked) return this.notify('فيه تنبيه أحمر — راجعه وعلّم «متأكد» قبل الحفظ', 'error');
+      if (trErr) { f.tab = 't'; return this.notify(trErr, 'error'); }
+      if (!this.invAcked) { const a = document.querySelector('.inv-sheet .ack-row'); if (a) a.scrollIntoView({ block: 'center' }); return this.notify('فيه تنبيه أحمر — راجعه وعلّم «متأكد» قبل الحفظ', 'error'); }
       const photos = f.Photos.slice();
       if (f.newPhotos.length) {
         this.loading = true; this.loadingText = 'جاري رفع الصور...';
@@ -218,7 +217,7 @@ window.KhordaParts.push(() => ({
       Object.assign(f, { Warehouse_ID: prev.Warehouse_ID, Date: prev.Date, Source: prev.Source, prevParty: String(prev.Party || '').trim(), Paid: mode === 'credit' ? 0 : '', savedMsg: done || '' });
       const l = f.lines[0];
       if (l0 && l0.Material_ID) Object.assign(l, { Material_ID: l0.Material_ID, Pack_Name: l0.Pack_Name, useScale: l0.useScale, ton: l0.ton, Unit_Price: l0.Unit_Price });
-      setTimeout(() => { const sh = document.querySelector('.inv-sheet'); if (sh) sh.scrollTop = 0; const el = document.getElementById('inv-party'); if (el) el.focus({ preventScroll: true }); }, 60);
+      setTimeout(() => { const sh = document.querySelector('.inv-sheet .o-page-b'); if (sh) sh.scrollTop = 0; const el = document.getElementById('inv-party'); if (el) el.focus({ preventScroll: true }); }, 60);
     },
 
     /* ---------- الصور ---------- */
@@ -310,6 +309,7 @@ window.KhordaParts.push(() => ({
       }
       this.moveModal.show = true;
     },
+    get moveTitle() { return { 'نقل': 'نقل بين المخازن', 'هالك': 'تسجيل هالك', 'إضافة': 'إضافة مخزون' }[this.moveForm.Type] || 'جرد وتسوية رصيد'; },
     get moveMat() { return this.materialById(this.moveForm.Material_ID); },
     /* الحركات بالطن للأصناف اللي بالكيلو (moveTK = 1000) — بتتبعت بالكيلو */
     get moveTK() { return !this.moveForm.Pack_Name && this.moveForm.ton && this.isKgMat(this.moveMat) ? 1000 : 1; },
@@ -555,16 +555,6 @@ window.KhordaParts.push(() => ({
     },
 
     /* ---------- الإعدادات ---------- */
-    async saveShopSettings() {
-      this.loading = true;
-      for (const key of ['Shop_Name', 'Shop_Phone']) {
-        const res = await this.callApi('saveSetting', { key, value: this.settingsForm[key] });
-        if (!res || !res.success) { this.loading = false; return this.notify(res && res.error || 'خطأ', 'error'); }
-      }
-      this.loading = false;
-      this.notify('تم حفظ الإعدادات');
-      this.fetchData();
-    },
     openUserModal(u) {
       this.userForm = u ? { edit: true, username: u.Username, role: u.Role || 'worker', warehouse: u.Warehouse_ID || '', password: '', active: u.Active !== 'لا' } : { edit: false, username: '', role: 'worker', warehouse: '', password: '', active: true };
       this.userModal.show = true;
@@ -600,17 +590,25 @@ window.KhordaParts.push(() => ({
       return r.length >= 2 ? this.round(this.num(r[r.length - 1].Sell_Price) - this.num(r[r.length - 2].Sell_Price)) : 0;
     },
     openPriceBoard() {
-      this.priceBoard = { show: true, scalePacks: true, rows: this.sortedMaterials.map(m => ({ id: m.ID, name: m.Name, unit: m.Unit, oldBuy: this.num(m.Buy_Price), oldSell: this.num(m.Sell_Price), buy: m.Buy_Price, sell: m.Sell_Price, change: this.lastPriceChange(m.ID), mix: m.For_Sorting === 'نعم', oldEx: this.num(m.Extract_Price), ex: m.Extract_Price || '' })) };
+      this.priceBoard = { show: true, q: '', scalePacks: true, rows: this.sortedMaterials.map(m => ({ id: m.ID, name: m.Name, unit: m.Unit, oldBuy: this.num(m.Buy_Price), oldSell: this.num(m.Sell_Price), buy: m.Buy_Price, sell: m.Sell_Price, change: this.lastPriceChange(m.ID), mix: m.For_Sorting === 'نعم', oldEx: this.num(m.Extract_Price), ex: m.Extract_Price || '' })) };
     },
+    pbDirty(r) { return this.num(r.buy) !== r.oldBuy || this.num(r.sell) !== r.oldSell || (!r.mix && this.num(r.ex) !== r.oldEx); },
     async savePriceBoard() {
-      const items = this.priceBoard.rows.filter(r => this.num(r.buy) !== r.oldBuy || this.num(r.sell) !== r.oldSell || (!r.mix && this.num(r.ex) !== r.oldEx)).map(r => ({ Material_ID: r.id, Buy_Price: r.buy, Sell_Price: r.sell, Extract_Price: r.mix ? '' : r.ex, scalePacks: this.priceBoard.scalePacks }));
+      const items = this.priceBoard.rows.filter(r => this.pbDirty(r)).map(r => ({ Material_ID: r.id, Buy_Price: r.buy, Sell_Price: r.sell, Extract_Price: r.mix ? '' : r.ex, scalePacks: this.priceBoard.scalePacks }));
       if (!items.length) return this.notify('لم تغيّر أي سعر', 'error');
       if (await this.run('savePrices', { items }, 'تم تحديث أسعار ' + items.length + ' صنف')) this.priceBoard.show = false;
     },
-    openPriceHistory(m) { this.hover.price = null; this.priceHist = { show: true, id: m.ID }; },
+    openPriceHistory(m) { this.priceHist = { show: true, id: m.ID }; },
     get priceRows() { return (this.data.Prices || []).filter(p => String(p.Material_ID) === String(this.priceHist.id)).sort((a, b) => new Date(a.Date) - new Date(b.Date)); },
+    printPriceHistory() {
+      const m = this.materialById(this.priceHist.id) || {}, R = this.priceRows.slice().reverse();
+      this.printHtml('سجل أسعار ' + (m.Name || ''), this.docHtml({
+        title: 'سجل أسعار', no: m.Name, info: [['الوحدة', m.Unit], ['عدد التعديلات', R.length], ['سعر البيع دلوقتي', m.Sell_Price && this.fmt(m.Sell_Price) + ' ج'], ['سعر الشراء دلوقتي', m.Buy_Price && this.fmt(m.Buy_Price) + ' ج']],
+        tables: [{ none: 'مفيش تعديلات أسعار متسجلة على الصنف ده', head: ['التاريخ', 'شراء', 'بيع', 'بواسطة'], cls: ['r', 'n', 'n', 'r'], rows: R.map(r => [this.fmtDate(r.Date, true), this.num(r.Buy_Price), this.num(r.Sell_Price), r.User]) }]
+      }));
+    },
     get priceSeries() {
       const r = this.priceRows;
-      return { labels: r.map(x => this.fmtDate(x.Date)), series: [{ name: 'سعر البيع', color: 'var(--s1)', values: r.map(x => this.num(x.Sell_Price)) }, { name: 'سعر الشراء', color: 'var(--s2)', values: r.map(x => this.num(x.Buy_Price)) }] };
+      return { labels: r.map(x => this.fmtDate(x.Date)), series: [{ name: 'سعر البيع', values: r.map(x => this.num(x.Sell_Price)) }, { name: 'سعر الشراء', values: r.map(x => this.num(x.Buy_Price)) }] };
     },
 }));

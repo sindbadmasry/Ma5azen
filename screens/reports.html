@@ -1,229 +1,119 @@
-    <!-- ===================== التقارير والرسوم ===================== -->
-    <div x-show="currentTab === 'reports'" class="space-y-4 viz">
-      <div class="flex items-center gap-2">
-        <button @click="go('home')" class="p-2 bg-white rounded-xl shadow-sm" title="رجوع"><i class="fa-solid fa-arrow-right"></i></button>
-        <h2 class="font-black text-lg">التقارير</h2>
+<!-- ===================== لوحة الأرقام: شكل عرض من شاشة «التقارير» (js/odoo-hub.js)، وكل جزء بيفتح تقريره ===================== -->
+<section x-show="currentTab === 'reports'" class="own-scr rp-scr viz">
+  <div class="o-cp">
+    <div class="o-cp-1"><nav class="o-bc" aria-label="المسار"><span class="last"><b>التقارير</b></span></nav></div>
+    <div class="o-cp-3">
+      <div class="o-pos o-swm" x-show="seeAll" @click.outside="vwMenu === 'type' && (vwMenu = '')">
+        <button type="button" class="o-btn" @click="vwMenu = vwMenu === 'type' ? '' : 'type'" aria-label="شكل العرض" :aria-expanded="vwMenu === 'type'"><i class="fa-solid fa-gauge-high"></i><i class="fa-solid fa-caret-down"></i></button>
+        <div x-show="vwMenu === 'type'" class="o-dd" role="menu"><template x-for="t in DO.actions.reports.views" :key="t"><button type="button" role="menuitem" :class="t === 'dash' ? 'on' : ''" @click="vwMenu = ''; t !== 'dash' && repType(t)"><i class="fa-solid" :class="DO.TYPES[t][1]"></i><span x-text="DO.TYPES[t][0]"></span></button></template></div>
       </div>
-
-      <!-- تقارير جاهزة: كل تقرير في البرنامج من مكان واحد -->
-      <div class="rp-grid">
-        <button x-show="seeAll" @click="openAuditor()" class="rp-aud"><i class="fa-solid fa-user-shield text-violet-600"></i><b>المراجع الذكي</b><small x-text="audCounts.r ? audCounts.r + ' مهم · ' + audShown.length + ' ملاحظة' : (audShown.length ? audShown.length + ' ملاحظة على الشغل' : 'مفيش ملاحظات')"></small><em x-show="audCounts.r" x-text="audCounts.r"></em></button>
-        <button @click="partyFilter = 'all'; go('parties')"><i class="fa-solid fa-file-lines text-blue-600"></i><b>كشف حساب</b><small>عميل أو مورد</small></button>
-        <button x-show="seeAll" @click="openProfit()" class="rp-prof"><i class="fa-solid fa-ranking-star text-amber-600"></i><b>مين بيكسّبك</b><small>ربحية العملاء وتقييم الموردين</small></button>
-        <button x-show="seeAll" @click="openBudgets()" class="rp-bud"><i class="fa-solid fa-chart-pie text-violet-700"></i><b>ميزانية المصروفات</b><small x-text="budgetNow.filter(r => r.pct >= 100).length ? budgetNow.filter(r => r.pct >= 100).length + ' بند عدّى ميزانيته' : 'الشهر ده'"></small></button>
-        <button x-show="seeAll && taxOn" @click="openTaxReport()" class="rp-tax"><i class="fa-solid fa-file-invoice-dollar text-violet-700"></i><b>الضرايب</b><small>إقرار القيمة المضافة</small></button>
-        <button x-show="seeAll && vehiclesOn" @click="openVehicles()" class="rp-veh"><i class="fa-solid fa-truck text-sky-700"></i><b>النقل</b><small>تكلفة الطن لكل عربية</small></button>
-        <button x-show="seeAll" @click="openCheques()" class="rp-chq"><i class="fa-solid fa-money-check text-indigo-700"></i><b>الشيكات</b><small x-text="chequeTotals.in || chequeTotals.out ? 'وارد ' + fmt(chequeTotals.in) + ' · صادر ' + fmt(chequeTotals.out) : 'مفيش شيكات معلقة'"></small></button>
-        <button x-show="seeAll" @click="openLedgerReport()" class="rp-led"><i class="fa-solid fa-scale-balanced text-slate-700"></i><b>الميزان</b><small x-text="ledOk ? 'مدين ودائن · متوازن' : 'مدين ودائن · فيه فرق'"></small></button>
-        <button @click="capReport = true"><i class="fa-solid fa-building-columns text-slate-700"></i><b>رأس المال</b><small>الداخل والخارج وفين الفلوس</small></button>
-        <button x-show="isAdmin" @click="openDistribute()"><i class="fa-solid fa-hand-holding-dollar text-emerald-600"></i><b>توزيع الأرباح</b><small>على الشركاء</small></button>
-        <button x-show="seeAll" @click="openSortRep()" class="rp-srt"><i class="fa-solid fa-filter text-teal-600"></i><b>الفرز</b><small>اللي اتفرز وطلع منه إيه</small></button>
-        <button x-show="sortSources.length" @click="openSortReport()"><i class="fa-solid fa-scale-unbalanced text-teal-600"></i><b>كشف الفرز</b><small>الخلطات واللي طلع منها</small></button>
-        <button x-show="!limited" @click="openDiscounts()" class="rp-dsc"><i class="fa-solid fa-scissors text-amber-600"></i><b>الخصومات</b><small>خصم الوزن والمبلغ على الفواتير</small></button>
-        <button x-show="seeAll" @click="openPricing()"><i class="fa-solid fa-wand-magic-sparkles text-violet-600"></i><b>التسعير الذكي</b><small>سعر مقترح من التكلفة</small></button>
-        <button x-show="isAdmin" @click="openPriceBoard()"><i class="fa-solid fa-tags text-amber-600"></i><b>أسعار اليوم</b><small>لوحة الأسعار</small></button>
-        <button @click="openAudit()"><i class="fa-solid fa-clock-rotate-left text-slate-500"></i><b>سجل التعديلات</b><small>مين عدّل إيه</small></button>
-        <button @click="exportAllExcel()"><i class="fa-solid fa-file-excel text-emerald-700"></i><b>Excel</b><small>كل البيانات</small></button>
-      </div>
-
-      <!-- فلتر التقرير -->
-      <div class="panel">
-        <div class="panel-h"><span><i class="fa-solid fa-filter ml-1 text-amber-600"></i> فترة التقرير</span>
-          <span class="seg">
-            <button @click="setToday()">اليوم</button><button @click="setMonth()">الشهر الحالي</button><button @click="setAll()">الكل</button>
-          </span>
-        </div>
-        <div class="grid grid-cols-2 lg:grid-cols-3 gap-3 p-3">
-          <div><label class="lbl">من</label><input type="date" x-model="filter.from" class="inp text-xs"></div>
-          <div><label class="lbl">إلى</label><input type="date" x-model="filter.to" class="inp text-xs"></div>
-          <div class="col-span-2 lg:col-span-1">
-            <label class="lbl">المخزن</label>
-            <select x-model="filter.wh" class="inp text-xs">
-              <option value="">كل المخازن</option>
-              <template x-for="w in warehouses" :key="w.ID"><option :value="w.ID" x-text="w.Name"></option></template>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div class="kpi border-t-4 border-emerald-500 shadow-sm">
-          <p class="text-[10px] font-black text-slate-400">المشتريات</p>
-          <p class="text-xl font-black text-emerald-600 tabular-nums" x-text="fmt(stats.buyTotal)"></p>
-          <p class="text-[10px] font-bold text-slate-400" x-text="stats.buyCount + ' حركة'"></p>
-        </div>
-        <div class="kpi border-t-4 border-blue-500 shadow-sm">
-          <p class="text-[10px] font-black text-slate-400">المبيعات</p>
-          <p class="text-xl font-black text-blue-600 tabular-nums" x-text="fmt(stats.sellTotal)"></p>
-          <p class="text-[10px] font-bold text-slate-400" x-text="stats.sellCount + ' حركة'"></p>
-        </div>
-        <template x-if="seeAll">
-          <div class="kpi border-t-4 border-violet-500 shadow-sm">
-            <p class="text-[10px] font-black text-slate-400">مجمل ربح المبيعات</p>
-            <p class="text-xl font-black text-violet-600 tabular-nums" x-text="fmt(stats.grossProfit)"></p>
-          </div>
-        </template>
-        <div class="kpi border-t-4 border-rose-500 shadow-sm">
-          <p class="text-[10px] font-black text-slate-400">المصروفات</p>
-          <p class="text-xl font-black text-rose-600 tabular-nums" x-text="fmt(stats.expenses)"></p>
-        </div>
-        <template x-if="seeAll">
-          <div class="kpi border-t-4 border-sky-500 shadow-sm">
-            <p class="text-[10px] font-black text-slate-400">الرواتب والأجور</p>
-            <p class="text-xl font-black text-sky-600 tabular-nums" x-text="fmt(stats.salaries)"></p>
-          </div>
-        </template>
-        <template x-if="seeAll">
-          <div class="kpi border-t-4 border-orange-500 shadow-sm">
-            <p class="text-[10px] font-black text-slate-400">خسائر الهالك وفروق الجرد</p>
-            <p class="text-xl font-black text-orange-600 tabular-nums" x-text="fmt(stats.wasteLoss)"></p>
-          </div>
-        </template>
-        <template x-if="seeAll && (stats.sortGain || stats.partnerGoods)">
-          <div class="col-span-2 kpi border-t-4 border-teal-500 shadow-sm flex justify-between items-center">
-            <div>
-              <p class="text-[10px] font-black text-slate-400">ربح الفرز وبضاعة الشركاء</p>
-              <p class="text-[10px] font-bold text-slate-400" x-text="'فرز ' + fmt(stats.sortGain) + ' — بضاعة شركاء ' + fmt(stats.partnerGoods)"></p>
-            </div>
-            <p class="text-xl font-black tabular-nums" :class="stats.sortGain + stats.partnerGoods >= 0 ? 'text-teal-600' : 'text-rose-600'" x-text="fmt(stats.sortGain + stats.partnerGoods)"></p>
-          </div>
-        </template>
-        <template x-if="seeAll && (stats.depreciation || stats.assetGain)">
-          <div class="col-span-2 kpi border-t-4 border-slate-400 shadow-sm flex justify-between items-center">
-            <div>
-              <p class="text-[10px] font-black text-slate-400">الأصول الثابتة</p>
-              <p class="text-[10px] font-bold text-slate-400" x-text="'إهلاك ' + fmt(stats.depreciation) + (stats.assetGain ? ' — بيع أصول ' + fmt(stats.assetGain) : '')"></p>
-            </div>
-            <p class="text-xl font-black tabular-nums" :class="stats.assetGain - stats.depreciation >= 0 ? 'text-teal-600' : 'text-rose-600'" x-text="fmt(stats.assetGain - stats.depreciation)"></p>
-          </div>
-        </template>
-        <template x-if="seeAll && (stats.cashDiff || stats.writeOffs)">
-          <div class="col-span-2 kpi border-t-4 border-rose-400 shadow-sm flex justify-between items-center">
-            <div>
-              <p class="text-[10px] font-black text-slate-400">فروق جرد الخزن والشطب</p>
-              <p class="text-[10px] font-bold text-slate-400" x-text="'خزن ' + fmt(stats.cashDiff) + ' — شطب وخصومات ' + fmt(stats.writeOffs)"></p>
-            </div>
-            <p class="text-xl font-black tabular-nums" :class="stats.cashDiff + stats.writeOffs >= 0 ? 'text-teal-600' : 'text-rose-600'" x-text="fmt(stats.cashDiff + stats.writeOffs)"></p>
-          </div>
-        </template>
-        <template x-if="seeAll">
-          <div class="col-span-2 lg:col-span-4 kpi-net">
-            <p class="font-black text-sm">صافي الربح للفترة</p>
-            <p class="text-2xl font-black tabular-nums" :class="stats.netProfit >= 0 ? 'text-emerald-600' : 'text-rose-600'" x-text="fmt(stats.netProfit) + ' ج'"></p>
-          </div>
-        </template>
-      </div>
-
-      <!-- ملخص الأصناف للفترة -->
-      <div class="panel overflow-hidden">
-        <p class="panel-h"><i class="fa-solid fa-scale-balanced ml-1 text-amber-600"></i> حركة الأصناف خلال الفترة</p>
-        <div class="overflow-x-auto custom-scrollbar">
-          <table class="w-full text-xs">
-            <thead class="bg-slate-50 text-slate-500">
-              <tr><th class="p-2 text-right">الصنف</th><th class="p-2">مشتريات</th><th class="p-2">مبيعات</th><th class="p-2">هالك</th><th class="p-2">قيمة الشراء</th><th class="p-2">قيمة البيع</th></tr>
-            </thead>
-            <tbody>
-              <template x-for="r in materialReport" :key="r.id">
-                <tr class="border-t font-bold">
-                  <td class="p-2" x-text="r.name"></td>
-                  <td class="p-2 text-center text-emerald-600" x-text="qtyT(r.inQty, unitOf(r.id))"></td>
-                  <td class="p-2 text-center text-blue-600" x-text="qtyT(r.outQty, unitOf(r.id))"></td>
-                  <td class="p-2 text-center text-rose-600" x-text="qtyT(r.wasteQty, unitOf(r.id))"></td>
-                  <td class="p-2 text-center" x-text="fmt(r.inValue)"></td>
-                  <td class="p-2 text-center" x-text="fmt(r.outValue)"></td>
-                </tr>
-              </template>
-              <tr x-show="!materialReport.length"><td colspan="6" class="p-4 text-center text-slate-400 font-bold">لا توجد حركات في هذه الفترة</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <!-- الفترات المقفلة -->
-      <div x-show="seeAll && periods.length" class="panel">
-        <p class="panel-h"><i class="fa-solid fa-box-archive ml-1 text-slate-600"></i> الفترات المقفلة (أرشيف)</p>
-        <template x-for="p in periods" :key="p.ID">
-          <button @click="periodView = p" class="w-full px-4 py-3 border-b last:border-0 flex justify-between items-center text-right">
-            <div>
-              <p class="font-black text-sm" x-text="'حتى ' + fmtDate(p.Cutoff)"></p>
-              <p class="text-[10px] text-slate-400 font-bold" x-text="(p.s.from ? 'من ' + fmtDate(p.s.from) + ' - ' : '') + p.s.sales.count + ' بيع / ' + p.s.purchases.count + ' شراء'"></p>
-            </div>
-            <span class="font-black tabular-nums text-sm" :class="p.s.netProfit >= 0 ? 'text-emerald-600' : 'text-rose-600'" x-text="'صافي ' + fmt(p.s.netProfit)"></span>
-          </button>
-        </template>
-      </div>
-
-      <p class="rp-h">الرسوم البيانية للفترة</p>
-      <div class="bg-white p-4 rounded-2xl shadow-sm">
-        <div class="flex justify-between items-center mb-2">
-          <p class="font-black text-sm" x-text="'المبيعات والمشتريات ' + (dailySeries.monthly ? 'شهرياً' : 'يومياً')"></p>
-          <button @click="showDailyTable = !showDailyTable" class="mini bg-slate-100 text-slate-600" x-text="showDailyTable ? 'إخفاء الجدول' : 'عرض كجدول'"></button>
-        </div>
-        <div class="flex gap-4 text-[11px] font-bold text-slate-600 mb-1">
-          <template x-for="s in dailySeries.series" :key="s.name"><span class="flex items-center gap-1"><span class="inline-block w-3 h-0.5 rounded" :style="'background:' + s.color + ';height:3px'"></span><span x-text="s.name"></span></span></template>
-        </div>
-        <div class="relative" @pointermove="chartMove($event, 'daily', dailySeries.labels.length)" @pointerleave="hover.daily = null">
-          <div x-html="lineChart('daily', dailySeries)"></div>
-          <div x-show="hover.daily !== null && dailySeries.labels[hover.daily] !== undefined" class="absolute top-0 bg-white border shadow-lg rounded-xl px-3 py-2 text-[11px] pointer-events-none whitespace-nowrap" :style="tipStyle('daily', dailySeries.labels.length)">
-            <p class="font-black text-slate-500" x-text="dailySeries.labels[hover.daily]"></p>
-            <template x-for="s in dailySeries.series" :key="s.name"><p><b class="tabular-nums" x-text="fmt(s.values[hover.daily])"></b> <span class="text-slate-500" x-text="s.name"></span></p></template>
-          </div>
-        </div>
-        <div x-show="showDailyTable" class="overflow-x-auto mt-2 max-h-64 custom-scrollbar">
-          <table class="w-full text-xs">
-            <thead class="bg-slate-50 text-slate-500"><tr><th class="p-2 text-right">الفترة</th><th class="p-2">المبيعات</th><th class="p-2">المشتريات</th></tr></thead>
-            <tbody><template x-for="(l, i) in dailySeries.labels" :key="l"><tr class="border-t font-bold"><td class="p-2" x-text="l"></td><td class="p-2 text-center" x-text="fmt(dailySeries.series[0].values[i])"></td><td class="p-2 text-center" x-text="fmt(dailySeries.series[1].values[i])"></td></tr></template></tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="bg-white p-4 rounded-2xl shadow-sm">
-        <p class="font-black text-sm mb-3">مجمل الربح حسب الصنف</p>
-        <template x-for="r in profitByMaterial" :key="r.name">
-          <div class="mb-2">
-            <div class="flex justify-between text-[11px] font-bold"><span x-text="r.name"></span><span class="tabular-nums" x-text="fmt(r.profit) + ' ج (' + qtyT(r.qty, r.unit) + ')'"></span></div>
-            <div class="h-2.5 bg-slate-100 rounded-full mt-1"><div class="h-2.5 rounded-full" :style="'width:' + r.pct + '%;background:' + (r.profit >= 0 ? 'var(--s1)' : '#94a3b8')"></div></div>
-          </div>
-        </template>
-        <p x-show="!profitByMaterial.length" class="text-center text-slate-400 text-xs font-bold">لا توجد مبيعات في الفترة</p>
-      </div>
-
-      <div class="bg-white rounded-2xl shadow-sm overflow-hidden">
-        <p class="p-4 font-black text-sm border-b">الربح حسب المخزن</p>
-        <div class="overflow-x-auto custom-scrollbar">
-          <table class="w-full text-xs">
-            <thead class="bg-slate-50 text-slate-500"><tr><th class="p-2 text-right">المخزن</th><th class="p-2">المبيعات</th><th class="p-2">مجمل الربح</th><th class="p-2">مصروفات</th><th class="p-2">رواتب</th><th class="p-2">هالك</th><th class="p-2">الصافي</th></tr></thead>
-            <tbody>
-              <template x-for="r in whReport" :key="r.name">
-                <tr class="border-t font-bold"><td class="p-2" x-text="r.name"></td><td class="p-2 text-center" x-text="fmt(r.sales)"></td><td class="p-2 text-center" x-text="fmt(r.gross)"></td><td class="p-2 text-center" x-text="fmt(r.expenses)"></td><td class="p-2 text-center" x-text="fmt(r.salaries)"></td><td class="p-2 text-center" x-text="fmt(r.waste)"></td><td class="p-2 text-center" :class="r.net >= 0 ? 'text-emerald-700' : 'text-rose-600'" x-text="fmt(r.net)"></td></tr>
-              </template>
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="bg-white rounded-2xl shadow-sm overflow-hidden">
-        <div class="p-4 border-b flex justify-between items-center">
-          <p class="font-black text-sm">أعمار الديون (مستحق لنا)</p>
-          <button @click="printAging()" class="mini bg-slate-100 text-slate-600"><i class="fa-solid fa-print ml-1"></i> طباعة</button>
-                <button @click="asPdf(() => printAging())" class="mini bg-rose-50 text-rose-700"><i class="fa-solid fa-file-pdf ml-1"></i> PDF</button>
-        </div>
-        <div class="overflow-x-auto custom-scrollbar">
-          <table class="w-full text-xs">
-            <thead class="bg-slate-50 text-slate-500"><tr><th class="p-2 text-right">العميل</th><th class="p-2">حتى 30 يوم</th><th class="p-2">31-60</th><th class="p-2">61-90</th><th class="p-2">أكثر من 90</th><th class="p-2">الإجمالي</th><th class="p-2"></th></tr></thead>
-            <tbody>
-              <template x-for="r in aging" :key="r.name">
-                <tr class="border-t font-bold">
-                  <td class="p-2" x-text="r.name"></td>
-                  <template x-for="(v, k) in r.b" :key="k"><td class="p-2 text-center tabular-nums" :class="k === 3 && v > 0 ? 'text-rose-600' : ''" x-text="v ? fmt(v) : '—'"></td></template>
-                  <td class="p-2 text-center tabular-nums" x-text="fmt(r.total)"></td>
-                  <td class="p-2"><span x-show="partyLimit(r.name) && partyBalance(r.name) > partyLimit(r.name)" class="text-[10px] text-rose-600 font-black ml-1" title="عدّى حد الائتمان">فوق الحد</span><button @click="waReminder(r.name)" class="text-emerald-600" title="تذكير واتساب"><i class="fa-brands fa-whatsapp"></i></button></td>
-                </tr>
-              </template>
-              <tr x-show="!aging.length"><td colspan="7" class="p-4 text-center text-slate-400">لا توجد ديون مستحقة</td></tr>
-            </tbody>
-          </table>
-        </div>
+      <div class="o-sw" x-show="seeAll" role="group" aria-label="شكل العرض">
+        <template x-for="t in DO.actions.reports.views" :key="t"><button type="button" :class="t === 'dash' ? 'on' : ''" :aria-pressed="t === 'dash'" @click="t !== 'dash' && repType(t)" :title="DO.TYPES[t][0]" :aria-label="DO.TYPES[t][0]" :data-vt="t"><i class="fa-solid" :class="DO.TYPES[t][1]"></i></button></template>
       </div>
     </div>
+  </div>
 
+  <div class="o-bar">
+    <button type="button" class="o-btn o-per" :class="vwMenu === 'per' ? 'on' : ''" @click="vwMenu = vwMenu === 'per' ? '' : 'per'" :aria-expanded="vwMenu === 'per'" title="الفترة"><i class="fa-solid fa-calendar-days"></i> <span x-text="periodText || 'كل الفترات'"></span> <i class="fa-solid fa-caret-down"></i></button>
+    <label class="o-btn o-whs" x-show="warehouses.length > 1"><i class="fa-solid fa-warehouse"></i><select x-model="filter.wh" aria-label="المخزن"><option value="">كل المخازن</option><template x-for="w in warehouses" :key="w.ID"><option :value="w.ID" :selected="String(filter.wh) === String(w.ID)" x-text="w.Name"></option></template></select></label>
+    <button type="button" @click="exportAllExcel()" class="o-btn" title="كل البيانات في ملف Excel واحد"><i class="fa-solid fa-file-excel"></i> كل البيانات</button>
+  </div>
+  <div class="o-bar o-perb" x-show="vwMenu === 'per'">
+    <template x-for="p in periodPresets" :key="p[0]"><button type="button" class="o-chip" :class="periodNow === p[0] ? 'on' : ''" @click="setPeriod(p[0]); vwMenu = ''" x-text="p[1]"></button></template>
+    <span class="o-fr"><input type="date" x-model="filter.from" aria-label="من تاريخ"><i class="fa-solid fa-arrow-left"></i><input type="date" x-model="filter.to" aria-label="إلى تاريخ"></span>
+  </div>
+
+  <div class="o-scr-b">
+    <div class="o-kpis">
+      <div class="o-kpi"><b x-text="fmt(stats.buyTotal)"></b><small x-text="'المشتريات · ' + stats.buyCount + ' حركة'"></small></div>
+      <div class="o-kpi"><b x-text="fmt(stats.sellTotal)"></b><small x-text="'المبيعات · ' + stats.sellCount + ' حركة'"></small></div>
+      <div class="o-kpi" x-show="!seeAll"><b x-text="fmt(stats.expenses)"></b><small>المصروفات</small></div>
+      <div class="o-kpi" x-show="seeAll"><b dir="ltr" x-text="fmt(stats.grossProfit)"></b><small>مجمل ربح المبيعات</small></div>
+      <div class="o-kpi kpi-net" x-show="seeAll"><b dir="ltr" :class="stats.netProfit >= 0 ? 'o-green' : 'o-red'" x-text="fmt(stats.netProfit)"></b><small>صافي ربح الفترة</small></div>
+    </div>
+
+    <div class="o-2c w21">
+      <section class="o-pn">
+        <header class="o-pn-h"><h2 x-text="'المبيعات والمشتريات ' + (dailySeries.monthly ? 'بالشهر' : 'باليوم')"></h2><button type="button" @click="showDailyTable = !showDailyTable" class="o-lnk" x-text="showDailyTable ? 'اعرض الرسم' : 'اعرض كجدول'"></button></header>
+        <template x-if="!showDailyTable"><div class="o-pn-b" data-ch="daily" x-init="graphSize($el)" x-html="graphHtml('daily', dailySeries, { h: 270 })" @mousemove="vwHover($event)" @mouseleave="chartTip.show = false" @focusin="vwHover($event)" @focusout="chartTip.show = false"></div></template>
+        <template x-if="showDailyTable"><div class="o-rtw rp-tall"><table class="o-rt">
+          <thead><tr><th x-text="dailySeries.monthly ? 'الشهر' : 'اليوم'"></th><th class="n">المبيعات</th><th class="n">المشتريات</th></tr></thead>
+          <tbody><template x-for="(l, i) in dailySeries.labels" :key="l"><tr><td x-text="graphDay(l).l"></td><td class="n" :class="dailySeries.series[0].values[i] ? '' : 'zero'" x-text="fmt(dailySeries.series[0].values[i])"></td><td class="n" :class="dailySeries.series[1].values[i] ? '' : 'zero'" x-text="fmt(dailySeries.series[1].values[i])"></td></tr></template></tbody>
+        </table></div></template>
+      </section>
+
+      <template x-if="seeAll">
+        <section class="o-pn">
+          <header class="o-pn-h"><h2>صافي الربح جه منين</h2><button type="button" x-show="vwMay('ledpl')" @click="openRep('ledpl')" class="o-lnk rp-go">افتح التقرير</button></header>
+          <table class="o-rt">
+            <tbody><template x-for="r in plRows" :key="r.l"><tr><td><span x-text="r.l"></span><small x-show="r.d" x-text="r.d"></small></td><td class="n" :class="r.v < 0 ? 'neg' : (r.v ? '' : 'zero')"><bdi dir="ltr" x-text="fmt(r.v)"></bdi></td></tr></template></tbody>
+            <tfoot><tr class="big"><td>صافي الربح</td><td class="n" :class="stats.netProfit < 0 ? 'neg' : ''"><bdi dir="ltr" x-text="fmt(stats.netProfit)"></bdi></td></tr></tfoot>
+          </table>
+        </section>
+      </template>
+    </div>
+
+    <div class="o-2c">
+      <template x-if="seeAll">
+        <section class="o-pn">
+          <header class="o-pn-h"><h2>مجمل الربح حسب الصنف</h2><button type="button" x-show="vwMay('salesan')" @click="openRep('salesan')" class="o-lnk rp-go">افتح التقرير</button></header>
+          <div class="o-pn-b o-bars">
+            <template x-for="r in profitByMaterial" :key="r.name"><div><p><span x-text="r.name"></span><small x-text="qtyT(r.qty, r.unit)"></small><b dir="ltr" :class="r.profit < 0 ? 'o-red' : ''" x-text="fmt(r.profit)"></b></p><i :style="'width:' + r.pct + '%'" :class="r.profit < 0 ? 'neg' : ''"></i></div></template>
+            <p x-show="!profitByMaterial.length" class="o-none">مفيش مبيعات في الفترة</p>
+          </div>
+        </section>
+      </template>
+      <template x-if="seeAll">
+        <section class="o-pn">
+          <header class="o-pn-h"><h2>الربح حسب المخزن</h2><button type="button" x-show="vwMay('whprofit')" @click="openRep('whprofit')" class="o-lnk rp-go">افتح التقرير</button></header>
+          <table class="o-rt stk">
+            <thead><tr><th>المخزن</th><th class="n">المبيعات</th><th class="n">مجمل الربح</th><th class="n">مصروفات</th><th class="n">رواتب</th><th class="n">هالك</th><th class="n">الصافي</th></tr></thead>
+            <tbody><template x-for="r in whReport" :key="r.name"><tr>
+              <td class="hd1"><b x-text="r.name"></b></td><td class="n" data-l="المبيعات" x-text="fmt(r.sales)"></td><td class="n" data-l="مجمل الربح"><bdi dir="ltr" x-text="fmt(r.gross)"></bdi></td><td class="n" data-l="مصروفات" x-text="fmt(r.expenses)"></td><td class="n" data-l="رواتب" x-text="fmt(r.salaries)"></td><td class="n" data-l="هالك" x-text="fmt(r.waste)"></td><td class="n bl" :class="r.net < 0 ? 'neg' : ''"><bdi dir="ltr" x-text="fmt(r.net)"></bdi></td>
+            </tr></template></tbody>
+          </table>
+        </section>
+      </template>
+    </div>
+
+    <!-- حركة الأصناف -->
+    <section class="o-pn">
+      <header class="o-pn-h"><h2>حركة الأصناف في الفترة</h2><button type="button" x-show="vwMay('matsum')" @click="openRep('matsum')" class="o-lnk rp-go">افتح التقرير</button></header>
+      <table class="o-rt stk" x-show="materialReport.length">
+        <thead><tr><th>الصنف</th><th class="n">مشتريات</th><th class="n">قيمة الشراء</th><th class="n">مبيعات</th><th class="n">قيمة البيع</th><th class="n">هالك</th></tr></thead>
+        <tbody><template x-for="r in materialReport" :key="r.id"><tr>
+          <td class="hd"><b x-text="r.name"></b></td><td class="n" data-l="مشتريات" x-text="qtyT(r.inQty, unitOf(r.id))"></td><td class="n" data-l="بقيمة" x-text="fmt(r.inValue)"></td><td class="n" data-l="مبيعات" x-text="qtyT(r.outQty, unitOf(r.id))"></td><td class="n" data-l="بقيمة" x-text="fmt(r.outValue)"></td><td class="n" data-l="هالك" :class="r.wasteQty ? 'neg' : 'e zero'" x-text="qtyT(r.wasteQty, unitOf(r.id))"></td>
+        </tr></template></tbody>
+      </table>
+      <p x-show="!materialReport.length" class="o-none">مفيش حركات في الفترة دي</p>
+    </section>
+
+    <!-- أعمار الديون -->
+    <section class="o-pn">
+      <header class="o-pn-h"><h2>أعمار الديون</h2><small>اللي لينا عند الناس لحد النهارده</small>
+        <span class="o-pn-a" x-show="aging.length"><button type="button" x-show="vwMay('aging')" @click="openRep('aging')" class="o-lnk rp-go">افتح التقرير</button><button type="button" @click="printAging()" class="o-btn o-sml"><i class="fa-solid fa-print"></i> طباعة</button><button type="button" @click="asPdf(() => printAging())" class="o-btn o-sml"><i class="fa-solid fa-file-pdf"></i> PDF</button><button type="button" @click="asXls(() => printAging())" class="o-btn o-sml"><i class="fa-solid fa-file-excel"></i> Excel</button></span></header>
+      <table class="o-rt stk" x-show="aging.length">
+        <thead><tr><th>العميل</th><th class="n">حتى 30 يوم</th><th class="n">31-60</th><th class="n">61-90</th><th class="n">أكثر من 90</th><th class="n">الإجمالي</th><th class="w1"></th></tr></thead>
+        <tbody><template x-for="r in aging" :key="r.name"><tr class="go" @click="openLedger('party', r.name)">
+          <td class="hd1"><b x-text="r.name"></b> <span x-show="partyLimit(r.name) && partyBalance(r.name) > partyLimit(r.name)" class="o-badge ob-r">فوق الحد</span></td>
+          <template x-for="(v, k) in r.b" :key="k"><td class="n" :data-l="['لحد 30 يوم', 'من 31 لـ 60 يوم', 'من 61 لـ 90 يوم', 'أكتر من 90 يوم'][k]" :class="!v ? 'zero e' : (k === 3 ? 'neg' : '')" x-text="v ? fmt(v) : '—'"></td></template>
+          <td class="n bl"><b x-text="fmt(r.total)"></b></td>
+          <td class="w1 ac" @click.stop><button type="button" @click="waReminder(r.name)" class="o-ico" title="تذكير واتساب"><i class="fa-brands fa-whatsapp o-green"></i></button></td>
+        </tr></template></tbody>
+        <tfoot><tr><td class="hd1">الإجمالي</td><template x-for="(v, k) in agingTot()" :key="k"><td class="n" :class="k === 4 ? 'bl' : ''" :data-l="['لحد 30 يوم', 'من 31 لـ 60 يوم', 'من 61 لـ 90 يوم', 'أكتر من 90 يوم', ''][k]" x-text="fmt(v)"></td></template><td></td></tr></tfoot>
+      </table>
+      <p x-show="!aging.length" class="o-none">مفيش ديون مستحقة</p>
+    </section>
+
+    <!-- الفترات المقفلة -->
+    <section x-show="seeAll && periods.length" class="o-pn">
+      <header class="o-pn-h"><h2>الفترات المقفلة</h2><button type="button" x-show="vwMay('periods')" @click="openRep('periods')" class="o-lnk rp-go">افتح التقرير</button></header>
+      <table class="o-rt">
+        <tbody><template x-for="p in periods" :key="p.ID"><tr class="go" tabindex="0" @click="pushRec('periods', p.ID)" @keydown.enter="pushRec('periods', p.ID)">
+          <td><b x-text="'حتى ' + fmtDate(p.Cutoff)"></b><small x-text="(p.s.from ? 'من ' + fmtDate(p.s.from) + ' · ' : '') + p.s.sales.count + ' بيع · ' + p.s.purchases.count + ' شراء'"></small></td>
+          <td class="n" :class="p.s.netProfit >= 0 ? '' : 'neg'"><bdi dir="ltr" x-text="fmt(p.s.netProfit)"></bdi><small>صافي الربح</small></td>
+        </tr></template></tbody>
+      </table>
+    </section>
+  </div>
+</section>

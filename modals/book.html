@@ -1,119 +1,81 @@
-<!-- ===================== سجّل من الدفتر ===================== -->
-<div x-show="book.show" x-cloak class="page-modal fixed inset-0 z-[500] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4">
-  <div class="bg-white w-full max-w-3xl rounded-t-lg sm:rounded-lg max-h-[96vh] overflow-y-auto custom-scrollbar inv-sheet book-sheet">
-    <div class="pm-head inv-head">
-      <button @click="bookClose()" class="inv-x" title="إغلاق"><i class="fa-solid fa-xmark"></i></button>
-      <h3 class="font-black text-xl flex-1 min-w-0 truncate">سجّل من الدفتر</h3>
-      <div class="tseg bk-types">
-        <template x-for="t in ['شراء', 'بيع', 'مصروف']" :key="t">
-          <button @click="bookSetType(t)" :class="book.type === t ? (t === 'شراء' ? 'on-g' : t === 'بيع' ? 'on-b' : 'on-a') : ''"><span x-text="t"></span><em x-show="book.type !== t && bookPending(t)" x-text="bookPending(t)"></em></button>
-        </template>
-      </div>
-    </div>
+<!-- ===================== سجّل من الدفتر (صفحة إدخال) ===================== -->
+<div x-show="book.show" x-cloak class="o-page top book-sheet" role="region" :aria-label="'سجّل من الدفتر'">
+  <div class="o-cp">
+    <div class="o-cp-1 pm-head"><button type="button" @click="bookClose()" class="o-ico o-back" title="رجوع من غير حفظ" aria-label="رجوع من غير حفظ"><i class="fa-solid fa-arrow-right"></i></button><nav class="o-bc" aria-label="المسار"><span><button type="button" @click="bookClose()" x-text="backTitle"></button></span><h3 class="last"><b x-text="'سجّل من الدفتر'"></b></h3></nav></div>
+    <div class="o-cp-2"><div class="o-sw bk-types" role="group" aria-label="النوع"><template x-for="t in ['شراء', 'بيع', 'مصروف']" :key="t"><button type="button" @click="bookSetType(t)" :aria-pressed="book.type === t" :class="book.type === t ? 'on' : ''"><span x-text="t"></span><em x-show="book.type !== t && bookPending(t)" x-text="bookPending(t)"></em></button></template></div></div>
+  </div>
+  <div class="o-fbar bk-foot">
+    <button type="button" @click="bookSave()" class="o-btn o-pri btn-save" :class="bookSum.n ? '' : 'dim'" x-text="bookSaveLabel"></button>
+    <button type="button" @click="bookClose()" class="o-btn o-cancel">إلغاء</button>
+    <div class="bk-fs o-tot"><span><b x-text="bookReadyText"></b><button type="button" x-show="bookBad.length" @click="bookGoBad()" class="bk-badn" x-text="bookBad.length + (bookBad.length === 1 ? ' محتاج مراجعة' : ' محتاجين مراجعة')"></button></span> <span class="n"><span x-show="bookSum.qty" x-text="bookSum.qty + ' · '"></span><b x-text="fmt(bookSum.amt) + ' ج'"></b></span></div>
+  </div>
+  <div class="o-page-b"><div class="o-sheet bk-body">
+    <p x-show="book.saved" class="o-al g saved-msg"><i class="fa-solid fa-circle-check"></i><span x-text="book.saved"></span></p>
+    <p x-show="bookDateIssue" class="o-al wbox" :class="bookDateIssue && bookDateIssue.lvl === 'err' ? 'r' : 'a'"><i class="fa-solid fa-calendar-xmark"></i><span x-text="bookDateIssue ? bookDateIssue.t : ''"></span></p>
 
     <!-- ثابت لكل السطور -->
-    <div class="wctx bk-ctx" :class="bookIsExp ? 'exp' : ''">
-      <label class="wc" x-show="!bookIsExp"><small>المخزن</small>
-        <select x-model="book.wh" @change="bookWhChange()"><template x-for="w in myWarehouses" :key="w.ID"><option :value="w.ID" x-text="w.Name" :selected="w.ID === book.wh"></option></template></select>
-      </label>
-      <label class="wc" x-show="!bookIsExp"><small>الدفع</small>
-        <select x-model="book.pay" @change="bookPersist()"><option value="cash">كاش</option><option value="credit">آجل</option></select>
-      </label>
-      <label class="wc" :class="!bookIsExp && book.pay === 'credit' ? 'dim' : ''"><small x-text="book.type === 'بيع' ? 'الاستلام في' : 'الدفع من'"></small>
-        <select x-model="book.src" @change="bookPersist()"><template x-for="o in bookSrcOptions" :key="o.v"><option :value="o.v" x-text="o.n" :selected="o.v === book.src"></option></template></select>
-      </label>
-      <div class="wc" x-show="!bookIsExp"><small>السعر</small>
-        <div class="wc-seg"><button type="button" @click="bookSetTon(false)" :class="!book.ton ? 'on' : ''" x-text="bookAllKg ? 'بالكيلو' : 'للوحدة'"></button><button type="button" @click="bookSetTon(true)" :class="book.ton ? 'on' : ''">بالطن</button></div>
-      </div>
+    <div class="o-g c2 bk-ctx">
+      <div class="o-fl"><label class="lbl" for="bk-date">التاريخ</label><div class="bk-date" :class="book.date !== today() ? 'old' : ''">
+        <button type="button" @click="bookShift(-1)" class="o-ico arr" title="اليوم اللي قبله" aria-label="اليوم اللي قبله"><i class="fa-solid fa-chevron-right"></i></button>
+        <span class="d"><b x-text="dayLabel(book.date)"></b><input id="bk-date" type="date" x-model="book.date" :max="today()" @change="bookPersist()" @click="bookPick($el)" aria-label="تاريخ الدفتر"></span>
+        <button type="button" @click="bookShift(1)" class="o-ico arr" :class="book.date >= today() ? 'off' : ''" title="اليوم اللي بعده" aria-label="اليوم اللي بعده"><i class="fa-solid fa-chevron-left"></i></button>
+        <small x-text="book.date === today() ? 'النهارده — ثابت لكل السطور' : relDay(book.date) + ' — مش النهارده، ثابت لكل السطور'"></small>
+      </div></div>
+      <div class="o-fl wc" x-show="!bookIsExp"><label class="lbl" for="bk-wh">المخزن</label><select id="bk-wh" x-model="book.wh" @change="bookWhChange()" class="inp"><template x-for="w in myWarehouses" :key="w.ID"><option :value="w.ID" x-text="w.Name" :selected="w.ID === book.wh"></option></template></select></div>
+      <div class="o-fl wc" x-show="!bookIsExp"><label class="lbl" for="bk-pay">الدفع</label><select id="bk-pay" x-model="book.pay" @change="bookPersist()" class="inp"><option value="cash">كاش</option><option value="credit">آجل</option></select></div>
+      <div class="o-fl wc" :class="!bookIsExp && book.pay === 'credit' ? 'dim' : ''"><label class="lbl" for="bk-src" x-text="book.type === 'بيع' ? 'الاستلام في' : 'الدفع من'"></label><select id="bk-src" x-model="book.src" @change="bookPersist()" class="inp"><template x-for="o in bookSrcOptions" :key="o.v"><option :value="o.v" x-text="o.n" :selected="o.v === book.src"></option></template></select></div>
+      <div class="o-fl wc" x-show="!bookIsExp"><span class="lbl">السعر</span><div class="o-rd wc-seg" role="group" aria-label="السعر"><button type="button" @click="bookSetTon(false)" :aria-pressed="!book.ton" :class="!book.ton ? 'on' : ''" x-text="bookAllKg ? 'بالكيلو' : 'للوحدة'"></button><button type="button" @click="bookSetTon(true)" :aria-pressed="book.ton" :class="book.ton ? 'on' : ''">بالطن</button></div></div>
     </div>
 
-    <div class="pm-body bk-body">
-      <!-- التاريخ -->
-      <div class="bk-date" :class="book.date !== today() ? 'old' : ''">
-        <button type="button" @click="bookShift(-1)" class="arr" title="اليوم اللي قبله"><i class="fa-solid fa-chevron-right"></i></button>
-        <div class="d">
-          <b x-text="dayLabel(book.date)"></b>
-          <small x-text="book.date === today() ? 'النهارده — ثابت لكل السطور' : relDay(book.date) + ' — مش النهارده، ثابت لكل السطور'"></small>
-          <input type="date" x-model="book.date" :max="today()" @change="bookPersist()" @click="bookPick($el)" aria-label="تاريخ الدفتر">
-        </div>
-        <button type="button" @click="bookShift(1)" class="arr" :class="book.date >= today() ? 'off' : ''" title="اليوم اللي بعده"><i class="fa-solid fa-chevron-left"></i></button>
+    <!-- فواتير: سطر لكل فاتورة -->
+    <template x-if="!bookIsExp"><div class="bk-tbl">
+      <div class="bk-hd">
+        <span>#</span><span x-text="book.type === 'بيع' ? 'العميل' : 'المورد'"></span><span>الصنف</span>
+        <span class="n" x-text="bookAllKg ? (book.ton ? 'طن' : 'كجم') : 'الكمية'"></span><span class="n" x-text="book.ton ? 'سعر طن' : 'السعر'"></span><span class="n">الإجمالي</span><span></span>
       </div>
-      <p x-show="bookDateIssue" class="wbox" :class="bookDateIssue && bookDateIssue.lvl === 'err' ? 'wb-err' : 'wb-warn'"><i class="fa-solid fa-calendar-xmark"></i><span x-text="bookDateIssue ? bookDateIssue.t : ''"></span></p>
-      <p x-show="book.saved" class="saved-msg"><i class="fa-solid fa-circle-check"></i><span class="flex-1" x-text="book.saved"></span></p>
-
-      <!-- فواتير: سطر لكل فاتورة -->
-      <template x-if="!bookIsExp">
-        <div class="bk-tbl">
-          <div class="bk-hd">
-            <span>#</span><span x-text="book.type === 'بيع' ? 'العميل' : 'المورد'"></span><span>الصنف</span>
-            <span class="n" x-text="bookAllKg ? (book.ton ? 'طن' : 'كجم') : 'الكمية'"></span><span class="n" x-text="book.ton ? 'سعر طن' : 'السعر'"></span><span class="n">الإجمالي</span>
-          </div>
-          <template x-for="v in bookView" :key="v.r.k">
-            <div class="bk-r" :class="'st-' + v.state + (v.warn && v.state === 'ready' ? ' has-w' : '')">
-              <div class="bk-row">
-                <button type="button" class="rn" @click="bookDel(v.i)" :title="v.typed ? 'امسح السطر ' + (v.i + 1) : ''" :tabindex="-1"><span x-text="v.i + 1"></span></button>
-                <input type="text" :data-bk="v.i + '-party'" x-model="v.r.party" @input="bookTouch(v.i)" @keydown.enter.prevent="bookNext(v.i, 'party')" :list="book.type === 'بيع' ? 'sellParties' : 'buyParties'" :placeholder="v.partyGhost || (book.pay === 'credit' ? 'الاسم' : 'نقدي')" :class="'c-' + (v.cell.party || '')" autocomplete="off" enterkeyhint="next">
-                <input type="text" :data-bk="v.i + '-mat'" x-model="v.r.mat" @input="bookTouch(v.i)" @keydown.enter.prevent="bookNext(v.i, 'mat')" list="bookMats" :placeholder="v.matGhost || 'الصنف'" :class="'c-' + (v.cell.mat || '')" autocomplete="off" enterkeyhint="next">
-                <input type="text" inputmode="decimal" :data-bk="v.i + '-qty'" x-model="v.r.qty" @input="bookTouch(v.i)" @change="bookNorm(v.r, 'qty')" @keydown.enter.prevent="bookNext(v.i, 'qty')" placeholder="0" class="n" :class="'c-' + (v.cell.qty || '')" autocomplete="off" enterkeyhint="next">
-                <input type="text" inputmode="decimal" :data-bk="v.i + '-price'" x-model="v.r.price" @input="bookTouch(v.i)" @change="bookNorm(v.r, 'price')" @keydown.enter.prevent="bookNext(v.i, 'price')" :placeholder="v.priceGhost !== undefined ? fmt(v.priceGhost) : ''" class="n" :class="['c-' + (v.cell.price || ''), v.priceRef ? 'ref' : '']" autocomplete="off" enterkeyhint="next">
-                <span class="tot n" x-text="v.typed && v.qty > 0 && v.price !== null ? fmt(v.total) : ''"></span>
-              </div>
-              <div x-show="v.typed && v.issues.length" class="bk-iss">
-                <template x-for="(x, j) in v.issues" :key="j">
-                  <p :class="x.lvl === 'err' ? (v.acked ? 'lv-ok' : 'lv-err') : 'lv-warn'">
-                    <i class="fa-solid" :class="x.lvl === 'err' ? (v.acked ? 'fa-circle-check' : 'fa-circle-exclamation') : 'fa-triangle-exclamation'"></i>
-                    <span class="flex-1" x-text="x.t"></span>
-                    <button type="button" x-show="x.fix && !v.acked" @click="x.fix && x.fix.fn(); bookTouch(v.i)" class="mini-use" x-text="x.fix ? x.fix.label : ''"></button>
-                  </p>
-                </template>
-                <label x-show="v.ackable" class="bk-ack" :class="v.r.ack ? 'on' : ''"><input type="checkbox" x-model="v.r.ack" @change="bookBump()"> <span x-text="v.r.ack ? 'متأكد — هيتسجل كده' : 'متأكد؟ علّم هنا وهيتسجل كده'"></span></label>
-              </div>
-            </div>
-          </template>
+      <template x-for="v in bookView" :key="v.r.k"><div class="bk-r" :class="'st-' + v.state + (v.warn && v.state === 'ready' ? ' has-w' : '')">
+        <div class="bk-row">
+          <span class="rn" x-text="v.i + 1"></span>
+          <input type="text" :data-bk="v.i + '-party'" x-model="v.r.party" @input="bookTouch(v.i)" @keydown.enter.prevent="bookNext(v.i, 'party')" :list="book.type === 'بيع' ? 'sellParties' : 'buyParties'" :placeholder="v.partyGhost || (book.pay === 'credit' ? 'الاسم' : 'نقدي')" :class="'c-' + (v.cell.party || '')" autocomplete="off" enterkeyhint="next" :aria-label="(book.type === 'بيع' ? 'العميل' : 'المورد') + ' سطر ' + (v.i + 1)">
+          <input type="text" :data-bk="v.i + '-mat'" x-model="v.r.mat" @input="bookTouch(v.i)" @keydown.enter.prevent="bookNext(v.i, 'mat')" list="bookMats" :placeholder="v.matGhost || 'الصنف'" :class="'c-' + (v.cell.mat || '')" autocomplete="off" enterkeyhint="next" :aria-label="'الصنف سطر ' + (v.i + 1)">
+          <input type="text" inputmode="decimal" :data-bk="v.i + '-qty'" x-model="v.r.qty" @input="bookTouch(v.i)" @change="bookNorm(v.r, 'qty')" @keydown.enter.prevent="bookNext(v.i, 'qty')" placeholder="0" class="n" :class="'c-' + (v.cell.qty || '')" autocomplete="off" enterkeyhint="next" :aria-label="'الكمية سطر ' + (v.i + 1)">
+          <input type="text" inputmode="decimal" :data-bk="v.i + '-price'" x-model="v.r.price" @input="bookTouch(v.i)" @change="bookNorm(v.r, 'price')" @keydown.enter.prevent="bookNext(v.i, 'price')" :placeholder="v.priceGhost !== undefined ? fmt(v.priceGhost) : ''" class="n" :class="['c-' + (v.cell.price || ''), v.priceRef ? 'ref' : '']" autocomplete="off" enterkeyhint="next" :aria-label="'السعر سطر ' + (v.i + 1)">
+          <span class="tot n" x-text="v.typed && v.qty > 0 && v.price !== null ? fmt(v.total) : ''"></span>
+          <button type="button" class="o-ico bk-x" x-show="v.typed" @click="bookDel(v.i)" :title="'امسح السطر ' + (v.i + 1)" :aria-label="'امسح السطر ' + (v.i + 1)" tabindex="-1"><i class="fa-regular fa-trash-can"></i></button>
         </div>
-      </template>
-
-      <!-- مصاريف: سطر لكل مصروف -->
-      <template x-if="bookIsExp">
-        <div class="bk-tbl exp">
-          <div class="bk-hd"><span>#</span><span>البند</span><span>تفاصيل</span><span class="n">المبلغ</span></div>
-          <template x-for="v in bookView" :key="v.r.k">
-            <div class="bk-r" :class="'st-' + v.state + (v.warn && v.state === 'ready' ? ' has-w' : '')">
-              <div class="bk-row">
-                <button type="button" class="rn" @click="bookDel(v.i)" :title="v.typed ? 'امسح السطر ' + (v.i + 1) : ''" :tabindex="-1"><span x-text="v.i + 1"></span></button>
-                <input type="text" :data-bk="v.i + '-cat'" x-model="v.r.cat" @input="bookTouch(v.i)" @keydown.enter.prevent="bookNext(v.i, 'cat')" list="expCatList" placeholder="بنزين، أكل..." :class="'c-' + (v.cell.cat || '')" autocomplete="off" enterkeyhint="next">
-                <input type="text" :data-bk="v.i + '-desc'" x-model="v.r.desc" @input="bookTouch(v.i)" @keydown.enter.prevent="bookNext(v.i, 'desc')" placeholder="اختياري" :class="'c-' + (v.cell.desc || '')" autocomplete="off" enterkeyhint="next">
-                <input type="text" inputmode="decimal" :data-bk="v.i + '-amt'" x-model="v.r.amt" @input="bookTouch(v.i)" @change="bookNorm(v.r, 'amt')" @keydown.enter.prevent="bookNext(v.i, 'amt')" placeholder="0" class="n" :class="'c-' + (v.cell.amt || '')" autocomplete="off" enterkeyhint="next">
-              </div>
-              <div x-show="v.typed && v.issues.length" class="bk-iss">
-                <template x-for="(x, j) in v.issues" :key="j">
-                  <p :class="x.lvl === 'err' ? (v.acked ? 'lv-ok' : 'lv-err') : 'lv-warn'">
-                    <i class="fa-solid" :class="x.lvl === 'err' ? (v.acked ? 'fa-circle-check' : 'fa-circle-exclamation') : 'fa-triangle-exclamation'"></i>
-                    <span class="flex-1" x-text="x.t"></span>
-                  </p>
-                </template>
-                <label x-show="v.ackable" class="bk-ack" :class="v.r.ack ? 'on' : ''"><input type="checkbox" x-model="v.r.ack" @change="bookBump()"> <span x-text="v.r.ack ? 'متأكد — هيتسجل كده' : 'متأكد؟ علّم هنا وهيتسجل كده'"></span></label>
-              </div>
-            </div>
-          </template>
+        <div x-show="v.typed && v.issues.length" class="bk-iss">
+          <template x-for="(x, j) in v.issues" :key="j"><p :class="x.lvl === 'err' ? (v.acked ? 'lv-ok' : 'lv-err') : 'lv-warn'">
+            <i class="fa-solid" :class="x.lvl === 'err' ? (v.acked ? 'fa-circle-check' : 'fa-circle-exclamation') : 'fa-triangle-exclamation'"></i><span x-text="x.t"></span>
+            <button type="button" x-show="x.fix && !v.acked" @click="x.fix && x.fix.fn(); bookTouch(v.i)" class="o-btn o-sml mini-use" x-text="x.fix ? x.fix.label : ''"></button>
+          </p></template>
+          <label x-show="v.ackable" class="o-ck bk-ack" :class="v.r.ack ? 'on' : ''"><input type="checkbox" x-model="v.r.ack" @change="bookBump()"><span x-text="v.r.ack ? 'متأكد — هيتسجل كده' : 'متأكد؟ علّم هنا وهيتسجل كده'"></span></label>
         </div>
-      </template>
+      </div></template>
+    </div></template>
 
-      <div class="bk-tips">
-        <p><i class="fa-solid fa-lightbulb"></i> <span x-text="bookIsExp ? 'كل سطر مصروف لوحده — اكتب البند والمبلغ واضغط Enter للسطر اللي بعده.' : 'الخانة الرمادي بتاخد قيمة السطر اللي فوقها — اكتب الوزن بس واضغط Enter للسطر اللي بعده.'"></span></p>
-        <p x-show="!bookIsExp"><i class="fa-solid fa-file-invoice"></i> <span x-text="'كل سطر بيتسجل فاتورة لوحده' + (book.pay === 'credit' ? ' آجل على ' + (book.type === 'بيع' ? 'العميل' : 'المورد') : (book.type === 'بيع' ? '، فلوسها في ' : '، مدفوعة من ') + srcName(book.src)) + '.'"></span></p>
-        <p class="bk-links"><span>اضغط على رقم السطر عشان تمسحه</span><button type="button" x-show="bookPending(book.type)" @click="bookClear()">امسح كل السطور</button></p>
-      </div>
-
-      <!-- الإجمالي والحفظ -->
-      <div class="bk-foot">
-        <div class="bk-fs">
-          <span><b x-text="bookReadyText"></b><button type="button" x-show="bookBad.length" @click="bookGoBad()" class="bk-badn" x-text="bookBad.length + (bookBad.length === 1 ? ' محتاج مراجعة' : ' محتاجين مراجعة')"></button></span>
-          <span class="n"><span x-show="bookSum.qty" x-text="bookSum.qty + ' · '"></span><b x-text="fmt(bookSum.amt) + ' ج'"></b></span>
+    <!-- مصاريف: سطر لكل مصروف -->
+    <template x-if="bookIsExp"><div class="bk-tbl exp">
+      <div class="bk-hd"><span>#</span><span>البند</span><span>تفاصيل</span><span class="n">المبلغ</span><span></span></div>
+      <template x-for="v in bookView" :key="v.r.k"><div class="bk-r" :class="'st-' + v.state + (v.warn && v.state === 'ready' ? ' has-w' : '')">
+        <div class="bk-row">
+          <span class="rn" x-text="v.i + 1"></span>
+          <input type="text" :data-bk="v.i + '-cat'" x-model="v.r.cat" @input="bookTouch(v.i)" @keydown.enter.prevent="bookNext(v.i, 'cat')" list="expCatList" placeholder="بنزين، أكل..." :class="'c-' + (v.cell.cat || '')" autocomplete="off" enterkeyhint="next" :aria-label="'البند سطر ' + (v.i + 1)">
+          <input type="text" :data-bk="v.i + '-desc'" x-model="v.r.desc" @input="bookTouch(v.i)" @keydown.enter.prevent="bookNext(v.i, 'desc')" placeholder="اختياري" :class="'c-' + (v.cell.desc || '')" autocomplete="off" enterkeyhint="next" :aria-label="'تفاصيل سطر ' + (v.i + 1)">
+          <input type="text" inputmode="decimal" :data-bk="v.i + '-amt'" x-model="v.r.amt" @input="bookTouch(v.i)" @change="bookNorm(v.r, 'amt')" @keydown.enter.prevent="bookNext(v.i, 'amt')" placeholder="0" class="n" :class="'c-' + (v.cell.amt || '')" autocomplete="off" enterkeyhint="next" :aria-label="'المبلغ سطر ' + (v.i + 1)">
+          <button type="button" class="o-ico bk-x" x-show="v.typed" @click="bookDel(v.i)" :title="'امسح السطر ' + (v.i + 1)" :aria-label="'امسح السطر ' + (v.i + 1)" tabindex="-1"><i class="fa-regular fa-trash-can"></i></button>
         </div>
-        <button type="button" @click="bookSave()" class="btn-save" :class="[book.type === 'شراء' ? 'bg-emerald-600' : book.type === 'بيع' ? 'bg-blue-600' : 'bk-save-exp', bookSum.n ? '' : 'opacity-50']"><i class="fa-solid fa-floppy-disk"></i> <span x-text="bookSaveLabel"></span></button>
-      </div>
+        <div x-show="v.typed && v.issues.length" class="bk-iss">
+          <template x-for="(x, j) in v.issues" :key="j"><p :class="x.lvl === 'err' ? (v.acked ? 'lv-ok' : 'lv-err') : 'lv-warn'"><i class="fa-solid" :class="x.lvl === 'err' ? (v.acked ? 'fa-circle-check' : 'fa-circle-exclamation') : 'fa-triangle-exclamation'"></i><span x-text="x.t"></span></p></template>
+          <label x-show="v.ackable" class="o-ck bk-ack" :class="v.r.ack ? 'on' : ''"><input type="checkbox" x-model="v.r.ack" @change="bookBump()"><span x-text="v.r.ack ? 'متأكد — هيتسجل كده' : 'متأكد؟ علّم هنا وهيتسجل كده'"></span></label>
+        </div>
+      </div></template>
+    </div></template>
+
+    <div class="bk-tips">
+      <p x-text="bookIsExp ? 'كل سطر مصروف لوحده — اكتب البند والمبلغ واضغط Enter للسطر اللي بعده.' : 'الخانة الرمادي بتاخد قيمة السطر اللي فوقها — اكتب الوزن بس واضغط Enter للسطر اللي بعده.'"></p>
+      <p x-show="!bookIsExp" x-text="'كل سطر بيتسجل فاتورة لوحده' + (book.pay === 'credit' ? ' آجل على ' + (book.type === 'بيع' ? 'العميل' : 'المورد') : (book.type === 'بيع' ? '، فلوسها في ' : '، مدفوعة من ') + srcName(book.src)) + '.'"></p>
+      <button type="button" x-show="bookPending(book.type)" @click="bookClear()" class="o-lnk">امسح كل السطور</button>
     </div>
-    <datalist id="bookMats"><template x-for="n in bookMatNames" :key="n"><option :value="n"></option></template></datalist>
-  </div>
+  </div></div>
+  <datalist id="bookMats"><template x-for="n in bookMatNames" :key="n"><option :value="n"></option></template></datalist>
 </div>

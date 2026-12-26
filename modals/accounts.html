@@ -1,164 +1,101 @@
 <!-- ===================== جرد حساب عميل / مورد ===================== -->
-<div x-show="jrd.show && !limited" x-cloak class="fixed inset-0 z-[450] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4" @keydown.escape.window="jrd.show && (jrd.show = false)">
-  <div class="jr-box bg-white w-full max-w-2xl rounded-t-lg sm:rounded-lg max-h-[96vh] flex flex-col">
-    <div class="jr-top">
-      <div class="flex justify-between items-center gap-2">
-        <h3 class="font-black text-lg min-w-0 truncate"><i class="fa-solid fa-boxes-stacked ml-1 text-amber-600"></i> جرد حساب: <span x-text="jrd.name"></span></h3>
-        <div class="flex gap-1 shrink-0">
-          <button @click="waJard()" class="p-2 bg-emerald-50 rounded-xl text-emerald-700" title="واتساب"><i class="fa-brands fa-whatsapp"></i></button>
-          <button @click="printJard()" class="p-2 bg-slate-100 rounded-xl text-slate-600" title="طباعة"><i class="fa-solid fa-print"></i></button>
-          <button @click="asPdf(() => printJard())" class="p-2 bg-rose-50 rounded-xl text-rose-700" title="PDF"><i class="fa-solid fa-file-pdf"></i></button>
-          <button @click="jrd.show = false" class="p-2 text-slate-400 text-xl" title="إغلاق"><i class="fa-solid fa-xmark"></i></button>
-        </div>
+<div x-show="jrd.show && !limited" x-cloak class="o-page up jr-box" role="region" :aria-label="'جرد حساب: ' + jrd.name">
+  <div class="o-cp">
+    <div class="o-cp-1"><button type="button" data-x @click="jrd.show = false" class="o-ico o-back" title="رجوع" aria-label="رجوع"><i class="fa-solid fa-arrow-right"></i></button><nav class="o-bc" aria-label="المسار"><span><button type="button" @click="jrd.show = false" x-text="backTitle"></button></span><span class="last"><b x-text="'جرد حساب: ' + jrd.name"></b></span></nav></div>
+    <div class="o-cp-2"><div class="o-flt">
+      <div class="o-sw" role="group" aria-label="الفترة"><template x-for="o in [{k:'all',n:'الكل'},{k:'month',n:'الشهر ده'},{k:'last',n:'الشهر اللي فات'},{k:'year',n:'السنة دي'}]" :key="o.k"><button type="button" @click="jardPreset(o.k)" :aria-pressed="jrd.preset === o.k" :class="jrd.preset === o.k ? 'on' : ''" x-text="o.n"></button></template></div>
+      <label class="o-ff"><i class="fa-regular fa-calendar"></i><span>من</span><input type="date" x-model="jrd.from" @change="jrd.preset = ''" class="jr-from"></label><label class="o-ff"><span>إلى</span><input type="date" x-model="jrd.to" @change="jrd.preset = ''" class="jr-to"></label>
+      <div class="o-sw" role="group" aria-label="وحدة الجرد"><button type="button" @click="jrd.unit = 'طن'" :aria-pressed="jrd.unit === 'طن'" :class="jrd.unit === 'طن' ? 'on' : ''" class="jr-u-ton">طن</button><button type="button" @click="jrd.unit = 'كجم'" :aria-pressed="jrd.unit === 'كجم'" :class="jrd.unit === 'كجم' ? 'on' : ''" class="jr-u-kg">كجم</button></div>
+      <button type="button" @click="jrd.det = !jrd.det" class="o-ff" :class="jrd.det ? 'on' : ''" :aria-pressed="!!jrd.det"><i class="fa-solid fa-list"></i> كل سطر</button>
+    </div></div>
+    <div class="o-cp-3">
+      <button type="button" @click="printJard()" class="o-btn" title="طباعة"><i class="fa-solid fa-print"></i><span class="o-hm">طباعة</span></button>
+      <button type="button" @click="asPdf(() => printJard())" class="o-btn" title="مشاركة PDF"><i class="fa-solid fa-file-pdf"></i><span class="o-hm">PDF</span></button>
+      <button type="button" @click="asXls(() => printJard())" class="o-btn" title="تصدير Excel"><i class="fa-solid fa-file-excel"></i><span class="o-hm">Excel</span></button>
+      <button type="button" @click="waJard()" class="o-btn o-wa" title="واتساب"><i class="fa-brands fa-whatsapp"></i><span class="o-hm">واتساب</span></button>
+    </div>
+  </div>
+  <div class="o-page-b">
+    <div class="o-rep">
+      <div class="o-rep-h"><div><h2 x-text="'جرد حساب ' + jrd.name"></h2><small x-text="(jrd.from ? 'من ' + jrd.from : 'من البداية') + ' إلى ' + (jrd.to || today())"></small></div><button type="button" @click="const n = jrd.name; jrd.show = false; openLedger('party', n)" class="o-lnk">كشف الحساب بالتفصيل</button></div>
+      <div class="o-kpis">
+        <div class="o-kpi"><small>إجمالي التعاملات</small><b class="jr-total" x-text="fmt(jard.total)"></b><em x-text="jard.count + ' فاتورة'"></em></div>
+        <div class="o-kpi"><small>الحالة آخر المدة</small><b class="jr-state" :class="jard.end > 0.009 ? 'o-red' : jard.end < -0.009 ? 'o-green' : ''" x-text="jardState(jard.end)"></b><em class="jr-end" x-text="Math.abs(jard.end) >= 0.01 ? fmt(Math.abs(jard.end)) + ' ج' : '—'"></em></div>
       </div>
-      <div class="jr-chips">
-        <template x-for="o in [{k:'all',n:'الكل'},{k:'month',n:'الشهر ده'},{k:'last',n:'الشهر اللي فات'},{k:'year',n:'السنة دي'}]" :key="o.k">
-          <button @click="jardPreset(o.k)" :class="jrd.preset === o.k ? 'on' : ''" x-text="o.n"></button>
-        </template>
+      <div class="o-2">
+        <div><h4>الأصناف</h4>
+          <table class="o-rt jr-tbl">
+            <thead><tr><th>الصنف</th><th class="n">الكمية</th><th class="n">الإجمالي</th></tr></thead>
+            <tbody>
+              <template x-for="m in jard.mats" :key="m.type + m.id"><tr>
+                <td><b x-text="m.name"></b> <span class="o-badge" :class="m.type === 'بيع' ? 'ob-g' : 'ob-b'" x-text="m.type === 'بيع' ? 'بعنا' : 'اشترينا'"></span></td>
+                <td class="n" x-text="qfmt(m.qty) + ' ' + m.unit"></td><td class="n" x-text="fmt(m.total)"></td>
+              </tr></template>
+              <tr x-show="!jard.mats.length"><td colspan="3" class="o-none">مفيش فواتير في الفترة دي</td></tr>
+            </tbody>
+          </table></div>
+        <div><h4>الحساب</h4>
+          <table class="o-rt"><tbody>
+            <tr><td>رصيد أول المدة</td><td class="n" x-text="balanceText(jard.open)"></td></tr>
+            <tr x-show="jard.buy"><td x-text="'اشترينا منه (' + qfmt(jard.buyQty) + ' ' + jrd.unit + ')'"></td><td class="n" x-text="fmt(jard.buy)"></td></tr>
+            <tr x-show="jard.sell"><td x-text="'بعنا له (' + qfmt(jard.sellQty) + ' ' + jrd.unit + ')'"></td><td class="n" x-text="fmt(jard.sell)"></td></tr>
+            <tr x-show="jard.invPaid"><td>اتصرف له كاش على الفواتير</td><td class="n" x-text="fmt(jard.invPaid)"></td></tr>
+            <tr x-show="jard.invRecv"><td>اتقبض منه كاش على الفواتير</td><td class="n" x-text="fmt(jard.invRecv)"></td></tr>
+            <tr x-show="jard.recv"><td>قبضنا منه (سندات)</td><td class="n" x-text="fmt(jard.recv)"></td></tr>
+            <tr x-show="jard.paid"><td>صرفنا له (سندات)</td><td class="n" x-text="fmt(jard.paid)"></td></tr>
+            <tr x-show="jard.other"><td>تسويات تانية (تحويل / شطب / مصاريف)</td><td class="n" x-text="fmt(jard.other)"></td></tr>
+            <tr class="tot"><td>الرصيد آخر المدة</td><td class="n" x-text="jardState(jard.end) + (Math.abs(jard.end) >= 0.01 ? ' ' + fmt(Math.abs(jard.end)) : '')"></td></tr>
+          </tbody></table></div>
       </div>
-      <div class="jr-unit"><span>وحدة الجرد:</span>
-        <button @click="jrd.unit = 'طن'" :class="jrd.unit === 'طن' ? 'on' : ''" class="jr-u-ton">طن</button>
-        <button @click="jrd.unit = 'كجم'" :class="jrd.unit === 'كجم' ? 'on' : ''" class="jr-u-kg">كجم</button>
-      </div>
-      <div class="grid grid-cols-2 gap-2">
-        <div><label class="lbl">من</label><input type="date" x-model="jrd.from" @change="jrd.preset = ''" class="inp inp-sm jr-from"></div>
-        <div><label class="lbl">إلى</label><input type="date" x-model="jrd.to" @change="jrd.preset = ''" class="inp inp-sm jr-to"></div>
+      <div x-show="jrd.det">
+        <h4>كل سطر</h4>
+        <table class="o-rt stk">
+          <thead><tr><th>التاريخ</th><th>النوع</th><th>الصنف</th><th class="n">الكمية</th><th class="n">السعر</th><th class="n">الإجمالي</th></tr></thead>
+          <tbody><template x-for="t in (jrd.det ? jard.lines : [])" :key="t.ID"><tr class="jr-ln"><td x-text="fmtDate(t.Date)"></td><td x-text="t.Type"></td><td class="hd1"><b x-text="t.Material_Name"></b></td><td class="n" x-text="qfmt(jardLine(t).qty) + ' ' + jardLine(t).unit"></td><td class="n" data-l="×" x-text="fmt(jardLine(t).price)"></td><td class="n" data-l="="><b x-text="fmt(t.Total)"></b></td></tr></template></tbody>
+        </table>
       </div>
     </div>
-    <div class="overflow-y-auto custom-scrollbar flex-1 p-4 space-y-3">
-      <div class="jr-sum">
-        <div><small>إجمالي التعاملات</small><b class="jr-total" x-text="fmt(jard.total)"></b><em x-text="jard.count + ' فاتورة'"></em></div>
-        <div :class="jard.end > 0.009 ? 'dr' : jard.end < -0.009 ? 'cr' : ''"><small>الحالة آخر المدة</small><b class="jr-state" x-text="jardState(jard.end)"></b><em class="jr-end" x-text="Math.abs(jard.end) >= 0.01 ? fmt(Math.abs(jard.end)) + ' ج' : '—'"></em></div>
-      </div>
-      <table class="jr-tbl">
-        <thead><tr><th class="text-right">الصنف</th><th>الكمية</th><th>الإجمالي</th></tr></thead>
+  </div>
+</div>
+
+<!-- ===================== حساب شهر العامل (قسيمة) ===================== -->
+<div x-show="wm.show && !limited" x-cloak class="o-page up" role="region" :aria-label="'حساب ' + (wmData ? wmData.w.Name : '')">
+  <div class="o-cp">
+    <div class="o-cp-1"><button type="button" data-x @click="wm.show = false" class="o-ico o-back" title="رجوع" aria-label="رجوع"><i class="fa-solid fa-arrow-right"></i></button><nav class="o-bc" aria-label="المسار"><span><button type="button" @click="wm.show = false" x-text="backTitle"></button></span><span class="last"><b x-text="'حساب ' + (wmData ? wmData.w.Name : '')"></b></span></nav></div>
+    <div class="o-cp-2"><div class="o-flt wr">
+      <span class="o-ff wm-nav"><button type="button" @click="wmShift(-1)" class="o-ico" title="اللي قبله" aria-label="اللي قبله"><i class="fa-solid fa-chevron-right"></i></button><b class="wm-per" x-text="!wmData ? '' : wmData.weekly ? 'أسبوع' : 'شهر ' + wmData.period"></b><button type="button" @click="wmShift(1)" class="o-ico" title="اللي بعده" aria-label="اللي بعده"><i class="fa-solid fa-chevron-left"></i></button></span>
+      <button type="button" x-show="isAdmin" @click="wmPay(false)" class="o-btn o-pri wm-pay" x-text="wmData && wmData.recorded ? 'صرف دفعة تانية' : 'اقفل الفترة واصرف'"></button>
+      <button type="button" x-show="isAdmin && wmData && wmData.early" @click="wmPay(true)" class="o-btn wm-early-btn">إنهاء الشهر بدري</button>
+      <label x-show="wmData && !wmData.weekly && isAdmin" class="o-ff wm-start"><span>الشهر بيبدأ يوم</span><select :value="payStart" @change="setPayStart($event.target.value)" class="wm-start-sel"><template x-for="d in 28" :key="d"><option :value="d" :selected="d === payStart" x-text="d"></option></template></select></label>
+    </div></div>
+    <div class="o-cp-3">
+      <button type="button" @click="printWorkerMonth()" class="o-btn" title="طباعة"><i class="fa-solid fa-print"></i><span class="o-hm">طباعة</span></button>
+      <button type="button" @click="asPdf(() => printWorkerMonth())" class="o-btn" title="مشاركة PDF"><i class="fa-solid fa-file-pdf"></i><span class="o-hm">PDF</span></button>
+      <button type="button" @click="asXls(() => printWorkerMonth())" class="o-btn" title="تصدير Excel"><i class="fa-solid fa-file-excel"></i><span class="o-hm">Excel</span></button>
+    </div>
+  </div>
+  <div class="o-page-b">
+    <template x-if="wmData"><div class="o-rep nar">
+      <div class="o-rep-h"><div><h2 x-text="wmData.w.Name"></h2><small x-text="(wmData.weekly ? 'أسبوع ' : 'شهر ' + wmData.period + ' — ') + shortRange(wmData.period) + (wmData.cur ? ' · فات ' + wmData.passed + ' من ' + wmData.span + ' يوم' : '')"></small></div><span class="o-badge" :class="wmData.recorded ? 'ob-g' : 'ob-o'" x-text="wmData.recorded ? 'راتب الفترة دي متسجل' : 'لسه ما اتصرفش'"></span></div>
+      <p x-show="wmData.early" class="o-al b wm-early"><i class="fa-solid fa-circle-info"></i><span>لو اتقفل الشهر دلوقتي على الحضور: <b x-text="fmt(wmData.w.Rate) + ' ÷ 30 × ' + fmt(wmData.days) + ' = ' + fmt(wmData.early)"></b>، والباقي له يبقى <b x-text="workerText(round(wmData.remain - wmData.gross + wmData.early))"></b></span></p>
+      <table class="o-rt">
+        <thead><tr><th>البند</th><th class="n">المبلغ</th></tr></thead>
         <tbody>
-          <template x-for="m in jard.mats" :key="m.type + m.id">
-            <tr>
-              <td><span class="jr-t" :class="m.type === 'بيع' ? 's' : 'b'" x-text="m.type === 'بيع' ? 'بعنا' : 'اشترينا'"></span> <b x-text="m.name"></b></td>
-              <td class="n" x-text="qfmt(m.qty) + ' ' + m.unit"></td>
-              <td class="n font-black" x-text="fmt(m.total)"></td>
-            </tr>
-          </template>
-          <tr x-show="!jard.mats.length"><td colspan="3" class="text-center text-slate-400 py-4">مفيش فواتير في الفترة دي</td></tr>
+          <tr><td>رصيد قبل الفترة</td><td class="n" :class="wmData.before < -0.009 ? 'neg' : ''" x-text="workerText(wmData.before)"></td></tr>
+          <tr><td>الأجر المستحق <small x-text="'(' + wmData.how + ')'"></small></td><td class="n wm-gross" x-text="fmt(wmData.gross)"></td></tr>
+          <tr><td>+ الحوافز</td><td class="n" :class="wmData.inc ? 'pos' : 'zero'" x-text="fmt(wmData.inc)"></td></tr>
+          <tr><td>− الخصومات</td><td class="n" :class="wmData.ded ? 'neg' : 'zero'" x-text="fmt(wmData.ded)"></td></tr>
+          <tr><td>− السلف</td><td class="n" :class="wmData.adv ? 'neg' : 'zero'" x-text="fmt(wmData.adv)"></td></tr>
+          <tr><td>− اتصرف من الراتب</td><td class="n" :class="wmData.paid ? 'neg' : 'zero'" x-text="fmt(wmData.paid)"></td></tr>
+          <tr class="tot big"><td x-text="wmData.remain < -0.009 ? 'عليه' : 'الباقي له'"></td><td class="n wm-remain" :class="wmData.remain < -0.009 ? 'neg' : ''" x-text="fmt(Math.abs(wmData.remain))"></td></tr>
         </tbody>
       </table>
-      <div class="jr-lines">
-        <p><span>رصيد أول المدة</span><b x-text="balanceText(jard.open)"></b></p>
-        <p x-show="jard.buy"><span x-text="'اشترينا منه (' + qfmt(jard.buyQty) + ' ' + jrd.unit + ')'"></span><b x-text="fmt(jard.buy)"></b></p>
-        <p x-show="jard.sell"><span x-text="'بعنا له (' + qfmt(jard.sellQty) + ' ' + jrd.unit + ')'"></span><b x-text="fmt(jard.sell)"></b></p>
-        <p x-show="jard.invPaid"><span>اتصرف له كاش على الفواتير</span><b x-text="fmt(jard.invPaid)"></b></p>
-        <p x-show="jard.invRecv"><span>اتقبض منه كاش على الفواتير</span><b x-text="fmt(jard.invRecv)"></b></p>
-        <p x-show="jard.recv"><span>قبضنا منه (سندات)</span><b x-text="fmt(jard.recv)"></b></p>
-        <p x-show="jard.paid"><span>صرفنا له (سندات)</span><b x-text="fmt(jard.paid)"></b></p>
-        <p x-show="jard.other"><span>تسويات تانية (تحويل / شطب / مصاريف)</span><b x-text="fmt(jard.other)"></b></p>
-        <p class="tot"><span>الرصيد آخر المدة</span><b x-text="jardState(jard.end) + (Math.abs(jard.end) >= 0.01 ? ' ' + fmt(Math.abs(jard.end)) : '')"></b></p>
-      </div>
-      <label class="flex items-center gap-2 text-xs font-black"><input type="checkbox" x-model="jrd.det" class="w-4 h-4 accent-amber-600"> اعرض كل سطر</label>
-      <div x-show="jrd.det" class="space-y-1">
-        <template x-for="t in (jrd.det ? jard.lines : [])" :key="t.ID">
-          <div class="jr-ln"><span x-text="fmtDate(t.Date)"></span><span x-text="t.Type + ' ' + t.Material_Name"></span><span class="n" x-text="qfmt(jardLine(t).qty) + ' ' + jardLine(t).unit + ' × ' + fmt(jardLine(t).price)"></span><b class="n" x-text="fmt(t.Total)"></b></div>
-        </template>
-      </div>
-      <button @click="jrd.show = false; openLedger('party', jrd.name)" class="w-full py-2 bg-slate-100 rounded-xl text-xs font-black"><i class="fa-solid fa-file-lines ml-1"></i> كشف الحساب بالتفصيل</button>
-    </div>
-  </div>
-</div>
-
-<!-- ===================== حساب شهر العامل ===================== -->
-<div x-show="wm.show && !limited" x-cloak class="fixed inset-0 z-[450] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4" @keydown.escape.window="wm.show && !salModal.show && (wm.show = false)">
-  <div class="bg-white w-full max-w-md rounded-t-lg sm:rounded-lg max-h-[96vh] flex flex-col">
-    <template x-if="wmData">
-      <div class="flex flex-col min-h-0">
-        <div class="p-4 border-b">
-          <div class="flex justify-between items-center">
-            <h3 class="font-black text-lg"><i class="fa-solid fa-calculator ml-1 text-sky-600"></i> حساب <span x-text="wmData.w.Name"></span></h3>
-            <div class="flex gap-1">
-              <button @click="printWorkerMonth()" class="p-2 bg-slate-100 rounded-xl text-slate-600" title="طباعة"><i class="fa-solid fa-print"></i></button>
-              <button @click="wm.show = false" class="p-2 text-slate-400 text-xl" title="إغلاق"><i class="fa-solid fa-xmark"></i></button>
-            </div>
-          </div>
-          <div class="wm-nav">
-            <button @click="wmShift(-1)" title="اللي قبله"><i class="fa-solid fa-chevron-right"></i></button>
-            <div><b class="wm-per" x-text="wmData.weekly ? 'أسبوع' : 'شهر ' + wmData.period"></b><small x-text="shortRange(wmData.period) + (wmData.cur ? ' · فات ' + wmData.passed + ' من ' + wmData.span + ' يوم' : '')"></small></div>
-            <button @click="wmShift(1)" title="اللي بعده"><i class="fa-solid fa-chevron-left"></i></button>
-          </div>
-          <label x-show="!wmData.weekly && isAdmin" class="wm-start">الشهر بيبدأ يوم
-            <select :value="payStart" @change="setPayStart($event.target.value)" class="inp inp-sm wm-start-sel">
-              <template x-for="d in 28" :key="d"><option :value="d" :selected="d === payStart" x-text="d"></option></template>
-            </select>
-          </label>
-          <p x-show="!wmData.weekly && !isAdmin" class="text-[11px] font-bold text-slate-400 mt-1" x-text="'الشهر بيبدأ يوم ' + payStart"></p>
-        </div>
-        <div class="overflow-y-auto custom-scrollbar p-4 space-y-3">
-          <div class="wm-lines">
-            <p><span>رصيد قبل الفترة</span><b :class="wmData.before < -0.009 ? 'neg' : ''" x-text="workerText(wmData.before)"></b></p>
-            <p><span>الأجر المستحق <small x-text="'(' + wmData.how + ')'"></small></span><b class="wm-gross" x-text="fmt(wmData.gross)"></b></p>
-            <p><span>+ الحوافز</span><b class="pos" x-text="fmt(wmData.inc)"></b></p>
-            <p><span>− الخصومات</span><b class="neg" x-text="fmt(wmData.ded)"></b></p>
-            <p><span>− السلف</span><b class="neg" x-text="fmt(wmData.adv)"></b></p>
-            <p><span>− اتصرف من الراتب</span><b class="neg" x-text="fmt(wmData.paid)"></b></p>
-            <p class="tot" :class="wmData.remain < -0.009 ? 'neg' : ''"><span x-text="wmData.remain < -0.009 ? 'عليه' : 'الباقي له'"></span><b class="wm-remain" x-text="fmt(Math.abs(wmData.remain))"></b></p>
-          </div>
-          <p class="text-[11px] font-black text-sky-700" x-text="'حضور الفترة: ' + fmt(wmData.days) + ' يوم'"></p>
-          <div x-show="wmData.early" class="wm-early">
-            <p>لو اتقفل الشهر دلوقتي على الحضور: <b x-text="fmt(wmData.w.Rate) + ' ÷ 30 × ' + fmt(wmData.days) + ' = ' + fmt(wmData.early)"></b></p>
-            <p>والباقي له يبقى <b x-text="workerText(round(wmData.remain - wmData.gross + wmData.early))"></b></p>
-          </div>
-          <div x-show="wmData.recorded" class="text-[11px] font-black text-emerald-700"><i class="fa-solid fa-circle-check"></i> راتب الفترة دي متسجل</div>
-          <div x-show="isAdmin" class="grid gap-2" :class="wmData.early ? 'grid-cols-2' : 'grid-cols-1'">
-            <button @click="wmPay(false)" class="py-3 bg-sky-600 text-white rounded-xl text-xs font-black wm-pay" x-text="wmData.recorded ? 'صرف دفعة تانية' : 'اقفل الفترة واصرف'"></button>
-            <button x-show="wmData.early" @click="wmPay(true)" class="py-3 bg-amber-600 text-white rounded-xl text-xs font-black wm-early-btn">إنهاء الشهر بدري</button>
-          </div>
-          <div class="space-y-1">
-            <p class="text-xs font-black text-slate-500">حركات الفترة</p>
-            <template x-for="t in wmData.items" :key="t.ID">
-              <div class="jr-ln"><span x-text="fmtDate(t.Date)"></span><span x-text="wmRowText(t)"></span><b class="n" :class="t.Type === 'حافز' ? 'text-emerald-700' : t.Type === 'راتب' ? '' : 'text-rose-600'" x-text="(t.Type === 'حافز' ? '+' : '−') + fmt(t.Amount)"></b></div>
-            </template>
-            <p x-show="!wmData.items.length" class="text-center text-slate-400 text-xs font-bold py-2">مفيش حركات في الفترة</p>
-          </div>
-          <button @click="wm.show = false; openLedger('worker', wm.id)" class="w-full py-2 bg-slate-100 rounded-xl text-xs font-black"><i class="fa-solid fa-file-lines ml-1"></i> الكشف الكامل</button>
-        </div>
-      </div>
-    </template>
-  </div>
-</div>
-
-<!-- ===================== تقرير الخصومات ===================== -->
-<div x-show="dsc.show && !limited" x-cloak class="fixed inset-0 z-[450] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4" @keydown.escape.window="dsc.show && (dsc.show = false)">
-  <div class="dsc-box bg-white w-full max-w-2xl rounded-t-lg sm:rounded-lg max-h-[96vh] flex flex-col">
-    <div class="jr-top">
-      <div class="flex justify-between items-center">
-        <h3 class="font-black text-lg"><i class="fa-solid fa-scissors ml-1 text-amber-600"></i> تقرير الخصومات</h3>
-        <div class="flex gap-1">
-          <button @click="printDiscounts()" class="p-2 bg-slate-100 rounded-xl text-slate-600" title="طباعة"><i class="fa-solid fa-print"></i></button>
-          <button @click="asPdf(() => printDiscounts())" class="p-2 bg-rose-50 rounded-xl text-rose-700" title="PDF"><i class="fa-solid fa-file-pdf"></i></button>
-          <button @click="dsc.show = false" class="p-2 text-slate-400 text-xl" title="إغلاق"><i class="fa-solid fa-xmark"></i></button>
-        </div>
-      </div>
-      <div class="grid grid-cols-2 gap-2">
-        <div><label class="lbl">من</label><input type="date" x-model="dsc.from" class="inp inp-sm"></div>
-        <div><label class="lbl">إلى</label><input type="date" x-model="dsc.to" class="inp inp-sm"></div>
-      </div>
-      <div class="jr-chips">
-        <template x-for="o in [{k:'',n:'الكل'},{k:'شراء',n:'الشراء'},{k:'بيع',n:'البيع'}]" :key="o.k"><button @click="dsc.type = o.k" :class="dsc.type === o.k ? 'on' : ''" x-text="o.n"></button></template>
-        <button @click="dsc.from = ''" :class="!dsc.from ? 'on' : ''">من البداية</button>
-      </div>
-      <input type="text" x-model="dsc.q" placeholder="بحث بالعميل أو المورد أو الصنف..." class="inp inp-sm">
-    </div>
-    <div class="overflow-y-auto custom-scrollbar flex-1 p-4 space-y-3">
-      <div class="jr-sum">
-        <div class="dr"><small>خصومات الشراء (لينا)</small><b class="dsc-buy" x-text="fmt(discSum['شراء'].all)"></b><em x-text="discSum['شراء'].n + ' سطر · وزن ' + fmt(discSum['شراء'].dq) + ' · مبلغ ' + fmt(discSum['شراء'].da)"></em></div>
-        <div class="cr"><small>خصومات البيع (علينا)</small><b class="dsc-sell" x-text="fmt(discSum['بيع'].all)"></b><em x-text="discSum['بيع'].n + ' سطر · وزن ' + fmt(discSum['بيع'].dq) + ' · مبلغ ' + fmt(discSum['بيع'].da)"></em></div>
-      </div>
-      <template x-for="r in discRows" :key="r.t.ID">
-        <div class="dsc-row" @click="isAdmin && openEdit({type:'inv', rec: invoices.find(i => i.ID === (r.t.Invoice_ID || r.t.ID))})">
-          <div class="flex justify-between gap-2"><b x-text="r.party"></b><span class="jr-t" :class="r.type === 'بيع' ? 's' : 'b'" x-text="r.type"></span></div>
-          <p><span x-text="fmtDate(r.date) + ' · ' + r.mat"></span></p>
-          <p class="font-black"><span x-show="r.dq" x-text="'وزن ' + qtyT(r.dq, r.unit) + ' (' + fmt(r.dqv) + ' ج)'"></span><span x-show="r.dq && r.da"> + </span><span x-show="r.da" x-text="'مبلغ ' + fmt(r.da) + ' ج'"></span><span class="float-left" x-text="'= ' + fmt(r.all) + ' ج'"></span></p>
-        </div>
-      </template>
-      <p x-show="!discRows.length" class="text-center text-slate-400 font-bold py-6">مفيش خصومات في الفترة دي</p>
-    </div>
+      <p class="o-hint"><span x-text="'حضور الفترة: ' + fmt(wmData.days) + ' يوم'"></span><span x-show="!wmData.weekly && !isAdmin" x-text="' · الشهر بيبدأ يوم ' + payStart"></span></p>
+      <h4 class="o-h4b"><span>حركات الفترة</span><button type="button" @click="const id = wm.id; wm.show = false; openLedger('worker', id)" class="o-lnk">الكشف الكامل</button></h4>
+      <table class="o-rt"><thead><tr><th>التاريخ</th><th>البيان</th><th class="n">المبلغ</th></tr></thead><tbody>
+        <template x-for="t in wmData.items" :key="t.ID"><tr><td x-text="fmtDate(t.Date)"></td><td x-text="wmRowText(t)"></td><td class="n" :class="t.Type === 'حافز' ? 'pos' : t.Type === 'راتب' ? '' : 'neg'" x-text="(t.Type === 'حافز' ? '+' : '−') + fmt(t.Amount)"></td></tr></template>
+        <tr x-show="!wmData.items.length"><td colspan="3" class="o-none">مفيش حركات في الفترة</td></tr>
+      </tbody></table>
+    </div></template>
   </div>
 </div>

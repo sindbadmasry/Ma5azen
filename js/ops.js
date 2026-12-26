@@ -1,7 +1,6 @@
 /* التشغيل: العربيات والنقل (اختياري)، ربحية العملاء والموردين، ميزانية المصروفات */
 window.KhordaParts.push(() => ({
-  veh: { show: false, tab: 'report', form: null, from: '', to: '' },
-  prof: { show: false, tab: 'c', from: '', to: '', q: '' },
+  veh: { show: false, form: null },
   bud: { show: false, month: '', edit: null },
 
   /* ---------- العربيات ---------- */
@@ -18,16 +17,16 @@ window.KhordaParts.push(() => ({
     if (v.Plate) f.Truck_No = v.Plate;
     if (v.Owner === 'خارجي' && f.T) { f.T.on = true; if (v.Owner_Party) { f.T.Party = v.Owner_Party; f.T.Pay = 'credit'; } }
   },
-  openVehicles(tab) { this.veh = { show: true, tab: tab || 'report', form: null, from: this.thisMonth() + '-01', to: '' }; },
-  newVehicle(v) { this.veh.form = v ? { ID: v.ID, Name: v.Name, Plate: v.Plate, Owner: v.Owner || 'شركة', Owner_Party: v.Owner_Party || '', Driver: v.Driver, Active: v.Active !== 'لا', Notes: v.Notes } : { ID: '', Name: '', Plate: '', Owner: 'شركة', Owner_Party: '', Driver: '', Active: true, Notes: '' }; this.veh.tab = 'list'; },
-  async saveVehicle() { if (await this.run('saveVehicle', this.veh.form, 'تم الحفظ')) this.veh.form = null; },
+  openVehicles(tab) { this.openRep(tab === 'list' ? 'vehicles' : 'fleetrep'); },
+  newVehicle(v) { this.veh.show = true; this.veh.form = v ? { ID: v.ID, Name: v.Name, Plate: v.Plate, Owner: v.Owner || 'شركة', Owner_Party: v.Owner_Party || '', Driver: v.Driver, Active: v.Active !== 'لا', Notes: v.Notes } : { ID: '', Name: '', Plate: '', Owner: 'شركة', Owner_Party: '', Driver: '', Active: true, Notes: '' }; },
+  async saveVehicle() { if (await this.run('saveVehicle', this.veh.form, 'تم الحفظ')) this.veh = { show: false, form: null }; },
   async toggleVehicles(on) {
     await this.secSave('Feature_Vehicles', on ? 'نعم' : '', on ? 'العربيات والنقل اتفعلت' : 'العربيات والنقل اتقفلت');
   },
-  /* تقرير النقل: نقلات وأطنان ومصاريف كل عربية، وتكلفة نقل الطن */
-  get vehicleReport() {
-    const { from, to } = this.veh, inR = d => { const k = this.dateKey(d); return (!from || k >= from) && (!to || k <= to); };
-    const R = {};
+  /* تقرير النقل للفترة المختارة: نقلات وأطنان ومصاريف كل عربية، وتكلفة نقل الطن */
+  get vehicleReport() { return memo('vehRep:' + this.filter.from + ':' + this.filter.to, this.data, () => this.vehicleRep()); },
+  vehicleRep() {
+    const inR = d => this.inRange(d), R = {};
     const row = id => R[id] || (R[id] = { id, name: id === 'SUP' ? 'على المورد / العميل' : id === '' ? 'نقل من غير عربية محددة' : this.vehicleName(id) || id, owner: id === 'SUP' ? 'الطرف' : id === '' ? '' : (this.vehicleById(id) || {}).Owner || '', trips: 0, kg: 0, cost: 0, fuel: 0, inv: [] });
     this.invoices.filter(i => inR(i.Date)).forEach(i => {
       const vid = String((i.lines[0] || {}).Vehicle_ID || '');
@@ -41,14 +40,23 @@ window.KhordaParts.push(() => ({
       if (!vid && e.Ref_ID) { const i = this.invoices.find(x => x.ID === e.Ref_ID); vid = i ? String((i.lines[0] || {}).Vehicle_ID || '') : ''; if (vid === 'SUP') vid = ''; }
       const r = row(vid); r.cost += this.num(e.Amount); if (!e.Ref_ID) r.fuel += this.num(e.Amount);
     });
-    const rows = Object.values(R).map(r => ({ ...r, tons: this.round(r.kg / 1000, 3), cost: this.round(r.cost), perTon: r.kg > 0 ? this.round(r.cost / (r.kg / 1000)) : 0 }));
+    const rows = Object.values(R).map(r => ({ ...r, tons: this.rnd(r.kg / 1000, 3), cost: this.round(r.cost), perTon: r.kg > 0 ? this.round(r.cost / (r.kg / 1000)) : 0 }));
     const ext = rows.filter(r => r.owner === 'خارجي' && r.kg > 0), extT = ext.reduce((s, r) => s + r.kg, 0), extAvg = extT ? ext.reduce((s, r) => s + r.cost, 0) / (extT / 1000) : 0;
     rows.forEach(r => { r.vsExt = r.owner === 'شركة' && extAvg && r.perTon ? this.round(r.perTon - extAvg) : null; });
     return { rows: rows.sort((a, b) => b.kg - a.kg), extAvg: this.round(extAvg) };
   },
+  vehVs(r) { return r.vsExt === null ? '' : r.vsExt > 0 ? 'أغلى من الخارجي بـ ' + this.fmt(r.vsExt) : 'أوفر من الخارجي بـ ' + this.fmt(-r.vsExt); },
+  printVehicles(rows) {
+    const V = this.vehicleReport, R = rows || V.rows, S = k => this.round(R.reduce((s, r) => s + this.num(r[k]), 0), 3);
+    this.printHtml('تقرير النقل', this.docHtml({
+      title: 'تقرير النقل', info: [['الفترة', this.docRange(this.filter.from, this.filter.to)], ['متوسط الطن بالخارجي', V.extAvg && this.fmt(V.extAvg) + ' ج']],
+      tables: [{ none: 'مفيش نقلات في الفترة دي', head: ['العربية', 'الملكية', 'نقلات', 'طن', 'التكلفة', 'الطن بكام', 'المقارنة'], cls: ['r', 'r', 'n', 'n', 'n', 'n', 'r'],
+        rows: R.map(r => [r.name, r.owner === 'شركة' ? 'ملك الشركة' : r.owner === 'خارجي' ? 'خارجية' : '', r.trips, this.qfmt(r.tons), r.cost, r.perTon || '—', this.vehVs(r)]).concat(R.length ? [{ k: 't', c: [{ t: 'الإجمالي', s: 2 }, S('trips'), this.qfmt(R.reduce((s, r) => s + r.tons, 0)), S('cost'), { t: '', s: 2 }] }] : []) }],
+      notes: ['التكلفة = أجرة النقل في الفواتير + مصاريف العربية (سولار، سواق، صيانة) اللي اتسجلت عليها.']
+    }));
+  },
 
-  /* ---------- ربحية العملاء والموردين ---------- */
-  openProfit() { this.prof = { show: true, tab: 'c', from: this.thisMonth().slice(0, 4) + '-01-01', to: '', q: '' }; },
+  /* ---------- ربحية العملاء (tab = c) وتقييم الموردين (tab = s) للفترة المختارة ---------- */
   /* متوسط أيام التحصيل: المدفوعات بتسدد أقدم فلوس الأول */
   payDays(name, side) {
     const rows = this.partyRows(name), deb = side === 'c' ? 'a' : 'b', cre = side === 'c' ? 'b' : 'a';
@@ -60,9 +68,9 @@ window.KhordaParts.push(() => ({
     });
     return s ? Math.round(w / s) : null;
   },
-  get profitRows() {
-    const { from, to, tab } = this.prof, inR = d => { const k = this.dateKey(d); return (!from || k >= from) && (!to || k <= to); };
-    const sale = tab === 'c', P = {};
+  profitList(tab) { return memo('prof:' + tab + ':' + this.filter.from + ':' + this.filter.to, this.data, () => this.profitCalc(tab)); },
+  profitCalc(tab) {
+    const inR = d => this.inRange(d), sale = tab === 'c', P = {};
     const row = n => P[n] || (P[n] = { name: n, total: 0, cost: 0, kg: 0, disc: 0, wo: 0, count: 0, discKg: 0, tr: 0, mats: {} });
     this.invoices.filter(i => inR(i.Date) && i.Type === (sale ? 'بيع' : 'شراء')).forEach(i => {
       const r = row(String(i.Party).trim()); r.count++; r.total += this.num(i.Total); r.cost += this.num(i.Cost);
@@ -84,17 +92,31 @@ window.KhordaParts.push(() => ({
       const gross = this.round(r.total - r.cost), net = this.round(gross - r.wo);
       let idx = null;
       if (!sale) { let base = 0, paid = 0; Object.entries(r.mats).forEach(([id, m]) => { if (avg[id] && avg[id].kg) { base += m.kg * avg[id].v / avg[id].kg; paid += m.v; } }); idx = base ? this.round((paid / base - 1) * 100, 1) : null; }
-      return { ...r, total: this.round(r.total), cost: this.round(r.cost), gross, net, margin: r.total ? this.round(net / r.total * 100, 1) : 0, tons: this.round(r.kg / 1000, 3),
+      return { ...r, total: this.round(r.total), cost: this.round(r.cost), gross, net, margin: r.total ? this.round(net / r.total * 100, 1) : 0, tons: this.rnd(r.kg / 1000, 3),
         perTon: r.kg ? this.round(r.total / (r.kg / 1000)) : 0, idx, impurity: r.kg + r.discKg ? this.round(r.discKg / (r.kg + r.discKg) * 100, 1) : 0,
         trTon: r.kg ? this.round(r.tr / (r.kg / 1000)) : 0, days: this.payDays(r.name, sale ? 'c' : 's'), bal: this.round(this.partyBalance(r.name)) };
-    }).filter(r => !this.prof.q || r.name.includes(this.prof.q)).sort((a, b) => sale ? b.net - a.net : b.total - a.total);
+    }).sort((a, b) => sale ? b.net - a.net : b.total - a.total);
   },
-  exportProfit() {
-    const sale = this.prof.tab === 'c', R = this.profitRows;
+  printProfit(tab, rows) {
+    const sale = tab !== 's', R = rows || this.profitList(tab || 'c'), title = sale ? 'ربحية العملاء' : 'تقييم الموردين';
+    const S = k => this.round(R.reduce((s, r) => s + this.num(r[k]), 0)), days = v => v === null ? '—' : v + ' يوم', T = S('total'), tons = this.qfmt(R.reduce((s, r) => s + r.tons, 0));
+    const total = !R.length ? [] : [{ k: 't', c: sale ? ['الإجمالي', tons, T, S('wo') || '—', S('net'), (T ? this.round(S('net') / T * 100, 1) : 0) + '%', '', S('bal')] : ['الإجمالي', tons, T, { t: '', s: 5 }] }];
+    this.printHtml(title, this.docHtml({
+      title, info: [['الفترة', this.docRange(this.filter.from, this.filter.to)], [sale ? 'عدد العملاء' : 'عدد الموردين', R.length]],
+      tables: [Object.assign({ none: 'مفيش فواتير في الفترة دي' }, sale ? { head: ['العميل', 'أطنان', 'مبيعات', 'خصم/معدوم', 'صافي الربح', 'هامش', 'بيسدد بعد', 'رصيده'], cls: ['r', 'n', 'n', 'n', 'n', 'n', 'n', 'n'],
+        rows: R.map(r => [r.name, this.qfmt(r.tons), r.total, r.wo || '—', r.net, r.margin + '%', days(r.days), r.bal || '—']).concat(total) }
+        : { head: ['المورد', 'أطنان', 'مشتريات', 'متوسط الطن', 'مقارنة بالباقيين', 'شوائب', 'نقل الطن', 'بندفع له بعد'], cls: ['r', 'n', 'n', 'n', 'n', 'n', 'n', 'n'],
+          rows: R.map(r => [r.name, this.qfmt(r.tons), r.total, r.perTon || '—', this.profIdx(r), r.impurity + '%', r.trTon || '—', days(r.days)]).concat(total) })],
+      notes: [sale ? 'صافي الربح = المبيعات − تكلفتها − الخصم المسموح والديون المعدومة. «بيسدد بعد» = متوسط الأيام من الفاتورة لحد ما فلوسها اتحصلت.' : '«مقارنة بالباقيين» = سعره قصاد متوسط سعر نفس الأصناف عند كل الموردين في الفترة. «شوائب» = خصم الوزن من بضاعته.']
+    }));
+  },
+  profIdx(r) { return r.idx === null ? '—' : r.idx > 0 ? 'أغلى ' + r.idx + '%' : r.idx < 0 ? 'أرخص ' + (-r.idx) + '%' : 'زي المتوسط'; },
+  exportProfit(tab, list) {
+    const sale = tab !== 's', R = list || this.profitList(tab || 'c');
     const head = sale ? ['العميل', 'الفواتير', 'أطنان', 'المبيعات', 'التكلفة', 'مجمل الربح', 'خصم وديون معدومة', 'صافي الربح', 'الهامش %', 'متوسط أيام التحصيل', 'عليه دلوقتي']
       : ['المورد', 'الفواتير', 'أطنان', 'المشتريات', 'متوسط الطن', 'أغلى/أرخص من المتوسط %', 'خصم الوزن (شوائب) %', 'نقل الطن', 'متوسط أيام الدفع', 'له دلوقتي'];
     const rows = R.map(r => sale ? [r.name, r.count, r.tons, r.total, r.cost, r.gross, r.wo, r.net, r.margin, r.days, r.bal] : [r.name, r.count, r.tons, r.total, r.perTon, r.idx, r.impurity, r.trTon, r.days, -r.bal]);
-    this.exportExcel(sale ? 'customers-profit' : 'suppliers', [{ name: sale ? 'ربحية العملاء' : 'تقييم الموردين', head, rows }], (sale ? 'ربحية العملاء' : 'تقييم الموردين') + ' ' + (this.prof.from || 'من البداية') + ' — ' + (this.prof.to || this.today()));
+    this.exportExcel(sale ? 'customers-profit' : 'suppliers', [{ name: sale ? 'ربحية العملاء' : 'تقييم الموردين', head, rows }], (sale ? 'ربحية العملاء' : 'تقييم الموردين') + ' ' + (this.filter.from || 'من البداية') + ' — ' + (this.filter.to || this.today()));
   },
 
   /* ---------- ميزانية المصروفات الشهرية ---------- */
@@ -109,12 +131,22 @@ window.KhordaParts.push(() => ({
     return cats.map(c => { const b = this.num(B[c]), s = this.round(spent[c] || 0); return { cat: c, budget: b, spent: s, pct: b ? Math.round(s / b * 100) : null, left: b ? this.round(b - s) : null, pace: b && passed < days ? this.round(s / passed * days) : null }; })
       .sort((a, b) => (b.pct === null ? -1 : b.pct) - (a.pct === null ? -1 : a.pct) || b.spent - a.spent);
   },
+  budgetText(r) { return r.budget ? (r.pct >= 100 ? 'عدّى الميزانية بـ ' + this.fmt(-r.left) : 'فاضل ' + this.fmt(r.left)) + (r.pace && r.pace > r.budget && r.pct < 100 ? ' — بالمعدل ده هيوصل ' + this.fmt(r.pace) : '') : 'من غير ميزانية'; },
+  get budMonth() { return this.bud.month || this.thisMonth(); },
+  printBudgets(rows) {
+    const R = rows || this.budgetRows(this.budMonth), S = k => this.round(R.reduce((s, r) => s + this.num(r[k]), 0));
+    this.printHtml('ميزانية المصروفات', this.docHtml({
+      title: 'ميزانية المصروفات', no: 'شهر ' + this.budMonth, info: [['عدد البنود', R.length], ['عدّى الميزانية', R.filter(r => r.pct >= 100).length + ' بند'], ['حتى', this.today()]],
+      tables: [{ none: 'مفيش مصروفات ولا ميزانية للشهر ده', head: ['البند', 'اتصرف', 'الميزانية', 'النسبة', 'الموقف'], cls: ['r', 'n', 'n', 'n', 'r'],
+        rows: R.map(r => [r.cat, r.spent, r.budget || '—', r.budget ? r.pct + '%' : '—', this.budgetText(r)]).concat(R.length ? [{ k: 't', c: ['الإجمالي', S('spent'), S('budget') || '—', '', ''] }] : []) }]
+    }));
+  },
   get budgetNow() { return this.budgetRows(this.thisMonth()); },
-  openBudgets() { this.bud = { show: true, month: this.thisMonth(), edit: null }; },
-  editBudgets() { const B = this.budgets; this.bud.edit = this.budgetCats.map(c => ({ cat: c, v: B[c] || '' })).concat([{ cat: '', v: '' }]); },
+  openBudgets() { this.bud = { show: false, month: this.thisMonth(), edit: null }; this.openRep('budget'); },
+  editBudgets() { const B = this.budgets; this.bud.show = true; this.bud.edit = this.budgetCats.map(c => ({ cat: c, v: B[c] || '' })).concat([{ cat: '', v: '' }]); },
   async saveBudgets() {
     const o = {}; (this.bud.edit || []).forEach(r => { const c = String(r.cat || '').trim(); if (c && this.num(r.v) > 0) o[c] = this.num(r.v); });
-    if (await this.secSave('Budgets', JSON.stringify(o), 'اتحفظت الميزانية')) this.bud.edit = null;
+    if (await this.secSave('Budgets', JSON.stringify(o), 'اتحفظت الميزانية')) { this.bud.edit = null; this.bud.show = false; }
   },
   /* تنبيه في شاشة المصروف لو هيعدّي ميزانية البند */
   get expBudgetNote() {

@@ -14,7 +14,7 @@ const cap=()=>app(x=>Math.abs(x.capital.diff)<1);
 
 // إضافة أصل من الواجهة
 await app(x=>x.go('cash'));await p.waitForTimeout(300);
-await p.locator('#assets-card button:has-text("+ أصل")').click();await p.waitForTimeout(200);
+await p.locator('#assets-card button:has-text("أصل جديد")').click();await p.waitForTimeout(200);
 const M=p.locator('div[x-show="faModal.show"]');
 eq('asset modal',await M.isVisible(),true);
 await M.locator('#fa-name').fill('ميزان بسكول');await M.locator('#fa-cost').fill('60000');await M.locator('#fa-years').fill('5');

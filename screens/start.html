@@ -1,36 +1,58 @@
-<!-- شاشة البداية: شركة واحدة لكل مشروع (جاري الاتصال / أول مرة / خطأ اتصال) -->
-<div x-show="!isLoggedIn && !company" x-cloak class="fixed inset-0 z-[2100] login-hero overflow-y-auto p-5 flex items-center">
-  <div class="w-full max-w-md mx-auto space-y-4 py-4 text-center">
-    <img src="icon-192.png" alt="" class="w-24 h-24 rounded-full mx-auto mb-3 shadow-xl shadow-amber-200">
-    <h2 class="text-2xl font-black text-white">مخزن الخردة</h2>
-    <p x-show="boot === 'loading'" class="text-slate-300 font-bold text-sm"><i class="fa-solid fa-spinner fa-spin ml-1"></i> جاري الاتصال...</p>
-    <div x-show="boot === 'error'" class="bg-white p-5 rounded-2xl space-y-3">
-      <p class="font-black text-rose-600"><i class="fa-solid fa-wifi ml-1"></i> تعذر الاتصال</p>
-      <p class="text-[11px] font-bold text-slate-500">أول فتح للتطبيق على الجهاز محتاج إنترنت. اتأكد من الاتصال وحاول تاني.</p>
-      <button @click="retryBoot()" class="w-full py-3 bg-amber-600 text-white rounded-2xl font-black">إعادة المحاولة</button>
+<!-- ===================== شاشة الدخول: شركة واحدة لكل مشروع (جاري الاتصال / أول مرة / خطأ اتصال / الدخول) ===================== -->
+<div x-show="!isLoggedIn" x-cloak class="lg">
+  <div class="lg-card">
+    <div class="lg-brand">
+      <img src="icon-192.png" alt="">
+      <h2 x-text="company ? company.name : 'مخزن الخردة'"></h2>
+      <p x-text="company ? (isOffline ? 'وضع تجريبي — على هذا الجهاز' : 'أونلاين — تحديث لحظي') : boot === 'setup' ? (cloudReady ? 'أهلاً بك! أنشئ شركتك (أول مرة فقط)' : 'وضع تجريبي على هذا الجهاز') : 'نظام إدارة مخزن الخردة'"></p>
     </div>
-    <div x-show="boot === 'setup'" class="bg-white p-5 rounded-2xl space-y-3">
-      <p class="font-black" x-text="cloudReady ? 'أهلاً بك! أنشئ شركتك (أول مرة فقط)' : 'وضع تجريبي على هذا الجهاز'"></p>
-      <p class="text-[11px] font-bold text-slate-500" x-text="cloudReady ? 'التطبيق ده شركة واحدة. اللي ينشئها يبقى المدير، وبعد كده يضيف الموظفين من الإعدادات وهم يدخلوا من نفس الرابط.' : 'مفيش إعدادات Firebase، فالبيانات هتتحفظ على الجهاز ده بس (للتجربة).'"></p>
-      <button @click="openWizard(cloudReady ? 'cloud' : 'offline')" class="w-full py-3 bg-amber-600 text-white rounded-2xl font-black">إنشاء الشركة</button>
+
+    <div x-show="updateInfo" class="lg-note"><span x-text="'تحديث جديد متاح: ' + (updateInfo ? updateInfo.version : '')"></span><button @click="openUpdate()" class="o-btn o-sml" x-text="isNative ? 'تنزيل' : 'تحديث الآن'"></button></div>
+
+    <p x-show="!company && boot === 'loading'" class="lg-wait"><i class="fa-solid fa-spinner fa-spin"></i> جاري الاتصال...</p>
+
+    <div x-show="!company && boot === 'error'" class="space-y-3">
+      <p class="lg-err"><i class="fa-solid fa-wifi"></i> تعذر الاتصال</p>
+      <p class="lg-hint">أول فتح للتطبيق على الجهاز محتاج إنترنت. اتأكد من الاتصال وحاول تاني.</p>
+      <button @click="retryBoot()" class="o-btn o-pri w-full">إعادة المحاولة</button>
     </div>
+
+    <div x-show="!company && boot === 'setup'" class="space-y-3">
+      <p class="lg-hint" x-text="cloudReady ? 'التطبيق ده شركة واحدة. اللي ينشئها يبقى المدير، وبعد كده يضيف الموظفين من الإعدادات وهم يدخلوا من نفس الرابط.' : 'مفيش إعدادات Firebase، فالبيانات هتتحفظ على الجهاز ده بس (للتجربة).'"></p>
+      <button @click="openWizard(cloudReady ? 'cloud' : 'offline')" class="o-btn o-pri w-full">إنشاء الشركة</button>
+    </div>
+
+    <form x-show="company" @submit.prevent="login()" class="space-y-3">
+      <div><label class="lbl" for="lg-u">اسم المستخدم</label><input id="lg-u" type="text" x-model="loginForm.username" placeholder="اسم المستخدم" autocapitalize="none" autocomplete="username" class="inp"></div>
+      <div><label class="lbl" for="lg-p">كلمة المرور</label><input id="lg-p" type="password" x-model="loginForm.password" placeholder="كلمة المرور" autocomplete="current-password" class="inp"></div>
+      <button type="submit" class="o-btn o-pri w-full lg-go">دخول</button>
+    </form>
   </div>
 </div>
 
-<!-- شاشة الدخول -->
-<div x-show="!isLoggedIn && company" x-cloak class="fixed inset-0 z-[2000] login-hero flex items-center justify-center p-6 overflow-y-auto">
-  <div class="w-full max-w-md bg-white p-8 rounded-lg shadow-2xl">
-    <div class="text-center mb-6">
-      <img src="icon-192.png" alt="" class="w-24 h-24 rounded-full mx-auto mb-4 shadow-xl shadow-amber-200">
-      <h2 class="text-2xl font-black text-slate-800" x-text="company ? company.name : ''"></h2>
-      <p class="text-[11px] font-black mt-1" :class="isOffline ? 'text-slate-500' : 'text-emerald-700'" x-text="isOffline ? 'وضع تجريبي — على هذا الجهاز' : 'أونلاين — تحديث لحظي'"></p>
-    </div>
-    <div x-show="updateInfo" class="mb-4 p-3 bg-sky-50 rounded-2xl text-xs font-black text-sky-800 flex justify-between items-center"><span x-text="'تحديث جديد متاح: ' + (updateInfo ? updateInfo.version : '')"></span><button @click="openUpdate()" class="mini bg-white" x-text="isNative ? 'تنزيل' : 'تحديث الآن'"></button></div>
-    <div class="space-y-4">
-      <input type="text" x-model="loginForm.username" placeholder="اسم المستخدم" class="inp p-5 text-center">
-      <input type="password" x-model="loginForm.password" @keyup.enter="login()" placeholder="كلمة المرور" class="inp p-5 text-center">
-      <button @click="login()" class="w-full py-5 bg-amber-600 hover:bg-amber-700 text-white rounded-2xl font-black text-lg shadow-lg shadow-amber-200 transition-all active:scale-95">دخول</button>
-    </div>
-  </div>
-</div>
+<!-- ===================== إنشاء الشركة (أول مرة فقط) ===================== -->
+<div x-show="wizard.show" x-cloak class="o-dlg-bg o-up" x-effect="dlgFx($el, wizard.show)">
+  <form class="o-dlg" role="dialog" aria-modal="true" aria-label="إنشاء الشركة" @submit.prevent="wizard.mode === 'offline' ? createOffline() : createCloud()">
+    <header><h3 x-text="wizard.mode === 'offline' ? 'إنشاء الشركة (تجريبي على الجهاز)' : 'إنشاء الشركة'"></h3><button type="button" data-x @click="wizard.show = false" class="o-ico" title="إغلاق" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
+    <div class="o-dlg-b">
+      <p class="o-hint" x-text="wizard.mode === 'offline' ? 'كل البيانات بتتحفظ على الجهاز ده وبتشتغل من غير إنترنت، ومعاها نسخة احتياطية يومية لوحدها.' : 'البيانات على Firebase وبتتزامن لحظياً بين كل الأجهزة. بعد الإنشاء ضيف الموظفين من «المستخدمين» وابعتلهم QR الشركة.'"></p>
 
+      <div x-show="wizard.mode === 'cloud' && !cloudReady" class="o-fl wide"><label class="lbl" for="wz-cfg">إعدادات Firebase</label>
+        <textarea id="wz-cfg" x-model="wizard.cfg" rows="5" dir="ltr" class="inp o-code" placeholder="const firebaseConfig = { apiKey: ..., projectId: ... }"></textarea>
+        <small class="o-hint">أول مرة بس: انسخ firebaseConfig من Firebase Console ← Project settings ← Your apps (Web)</small></div>
+
+      <div class="o-g">
+        <div class="o-fl"><label class="lbl" for="wz-name">اسم الشركة</label><input id="wz-name" type="text" x-model="wizard.name" class="inp"></div>
+        <div class="o-fl"><span class="lbl">لون الشركة</span><div class="co-colors"><template x-for="(h, i) in CO_COLORS" :key="h"><button type="button" @click="wizard.color = i" :class="wizard.color === i ? 'on' : ''" :style="'background:' + h" :aria-label="'لون ' + (i + 1)" :aria-pressed="wizard.color === i"></button></template></div></div>
+      </div>
+
+      <div class="o-g">
+        <h4 class="o-sep">حساب المدير</h4>
+        <div class="o-fl"><label class="lbl" for="wz-user">اسم المستخدم</label><input id="wz-user" type="text" x-model="wizard.adminUser" class="inp" dir="ltr" autocapitalize="none" autocomplete="username"></div>
+        <div class="o-fl"><label class="lbl" for="wz-p1">كلمة المرور</label><input id="wz-p1" type="password" x-model="wizard.pass" class="inp" autocomplete="new-password" :placeholder="wizard.mode === 'cloud' ? '6 حروف أو أرقام على الأقل' : ''"></div>
+        <div class="o-fl"><label class="lbl" for="wz-p2">تأكيد كلمة المرور</label><input id="wz-p2" type="password" x-model="wizard.pass2" class="inp" autocomplete="new-password"></div>
+      </div>
+    </div>
+    <footer><button type="submit" class="o-btn o-pri lg-go">إنشاء الشركة</button><button type="button" @click="wizard.show = false" class="o-btn">إلغاء</button></footer>
+  </form>
+</div>

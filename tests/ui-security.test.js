@@ -82,7 +82,7 @@ await W(200);
 eq('read banner visible',await p.locator('.rd-banner:visible').count(),1);
 await p.click('.rd-banner button:has-text("تقرير الفرق")');await W(200);
 eq('report modal',await p.locator('.rd-sum:visible').count(),1);
-const [dl]=await Promise.all([p.waitForEvent('download'),p.click('button:has-text("تصدير التقرير")')]);
+const [dl]=await Promise.all([p.waitForEvent('download'),p.click('button[title="تصدير Excel"]:visible')]);
 eq('report exported',/read-diff/.test(dl.suggestedFilename()),true);
 await p.click('button:has-text("إنهاء القراءة") >> nth=-1');await W(500);
 eq('back to live',await app((x,n)=>[x.readMode.on,x.data.Payments.length===n],rd.liveN),[false,true]);

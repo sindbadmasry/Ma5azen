@@ -1,0 +1,47 @@
+<!-- ===================== قايمة أوامر السجل ===================== -->
+<div x-show="rowPop.show" x-cloak class="o-dd rm-menu o-rowpop" :style="{ left: rowPop.x + 'px', top: rowPop.y + 'px' }" @click.outside="rowPop.show = false" role="menu">
+  <template x-for="it in rowPop.items" :key="it.l"><button type="button" role="menuitem" @click="rowPopRun(it)" :class="it.del ? 'del' : ''"><i :class="icCls(it.i)"></i><span x-text="it.l"></span></button></template>
+</div>
+
+<!-- ===================== قيمة العمود تحت المؤشر ===================== -->
+<div x-show="chartTip.show" x-cloak class="o-tip" :style="{ left: chartTip.x + 'px', top: chartTip.y + 'px' }" aria-hidden="true">
+  <p x-text="chartTip.t"></p>
+  <template x-for="(r, i) in chartTip.rows" :key="i"><div><i :style="'background:' + (r.c || 'transparent')"></i><b x-text="r.v"></b><span x-text="r.l"></span></div></template>
+</div>
+
+<!-- ===================== البحث السريع والأوامر (Ctrl+K) ===================== -->
+<div x-show="gOpen" x-cloak class="o-pal" @click.self="gOpen = false">
+  <div class="gsearch" role="dialog" aria-label="بحث سريع">
+    <div class="o-pal-in"><i class="fa-solid fa-magnifying-glass"></i><input type="search" x-model="gq" @input="palI = 0" @keydown="palKey($event)" placeholder="عميل، صنف، فاتورة، رقم عربية، أو اسم شاشة..." aria-label="بحث عام" autocomplete="off"><button type="button" @click="gOpen = false" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="gs-drop custom-scrollbar">
+      <template x-for="(r, i) in palRows" :key="i">
+        <div>
+          <p x-show="r.head" class="gs-group" x-text="r.g"></p>
+          <button type="button" @click="gPick(r)" @mousemove="palI = i" class="gs-item" :class="palI === i ? 'on' : ''"><i :class="r.icon"></i><span class="min-w-0"><b x-text="r.t"></b><small x-show="r.s" x-text="r.s"></small></span></button>
+        </div>
+      </template>
+      <p x-show="!palRows.length" class="gs-empty">لا توجد نتائج</p>
+    </div>
+    <p class="o-pal-f"><kbd>↑</kbd><kbd>↓</kbd> تنقل <kbd>Enter</kbd> فتح <kbd>Esc</kbd> إغلاق</p>
+  </div>
+</div>
+
+<!-- ===================== تفضيلاتي ===================== -->
+<div x-show="prefW.show" x-cloak class="o-dlg-bg" x-effect="dlgFx($el, prefW.show)">
+  <div class="o-dlg" role="dialog" aria-modal="true" aria-label="تفضيلاتي">
+    <header><h3>تفضيلاتي</h3><button type="button" data-x @click="prefW.show = false" class="o-ico" title="إغلاق" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
+    <div class="o-dlg-b"><div class="o-g">
+      <div class="o-fl"><label class="lbl" for="pf-home">أول شاشة بعد الدخول</label><select id="pf-home" x-model="prefW.home" class="inp"><option value="apps">شاشة التطبيقات</option><template x-for="a in apps.filter(z => !z.run)" :key="a.id"><option :value="a.id" x-text="a.name" :selected="prefW.home === a.id"></option></template></select></div>
+      <div class="o-fl"><label class="lbl" for="pf-wh">المخزن الافتراضي</label><div><select id="pf-wh" x-model="defaultWh" @change="storageSet(ck('scrap_default_wh'), defaultWh)" class="inp"><option value="">المخزن الرئيسي</option><template x-for="w in warehouses" :key="w.ID"><option :value="w.ID" x-text="w.Name"></option></template></select><small class="o-hint">على الجهاز ده بس</small></div></div>
+    </div></div>
+    <footer><button type="button" @click="savePrefs()" class="o-btn o-pri">حفظ</button><button type="button" @click="prefW.show = false" class="o-btn">إلغاء</button><button type="button" @click="prefW.show = false; openPw()" class="o-btn o-end">تغيير كلمة المرور</button></footer>
+  </div>
+</div>
+
+<!-- ===================== اختصارات لوحة المفاتيح ===================== -->
+<div x-show="keysW.show" x-cloak class="o-dlg-bg" x-effect="dlgFx($el, keysW.show)" @click.self="keysW.show = false">
+  <div class="o-dlg" role="dialog" aria-modal="true" aria-label="اختصارات لوحة المفاتيح">
+    <header><h3>اختصارات لوحة المفاتيح</h3><button type="button" data-x @click="keysW.show = false" class="o-ico" title="إغلاق" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
+    <div class="o-dlg-b"><dl class="o-keys"><template x-for="k in shortcuts" :key="k[0]"><div><dt><kbd x-text="k[0]" dir="ltr"></kbd></dt><dd x-text="k[1]"></dd></div></template></dl></div>
+  </div>
+</div>

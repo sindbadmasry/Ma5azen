@@ -1,53 +1,58 @@
 <!-- ===================== لوحة أسعار اليوم ===================== -->
-<div x-show="priceBoard.show" x-cloak class="fixed inset-0 z-[500] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4">
-  <div class="bg-white w-full max-w-2xl rounded-t-lg sm:rounded-lg p-5 max-h-[94vh] flex flex-col">
-    <div class="flex justify-between items-center mb-2">
-      <h3 class="font-black text-xl"><i class="fa-solid fa-tags ml-1 text-amber-600"></i> أسعار اليوم</h3>
-      <button @click="priceBoard.show = false" class="text-slate-400 text-xl"><i class="fa-solid fa-xmark"></i></button>
-    </div>
-    <label class="flex items-center gap-2 text-xs font-black mb-2"><input type="checkbox" x-model="priceBoard.scalePacks" class="w-4 h-4 accent-amber-600"> تعديل أسعار العبوات بنفس نسبة التغيير</label>
-    <div class="overflow-auto custom-scrollbar flex-1">
-      <table class="w-full text-xs">
-        <thead class="bg-slate-50 text-slate-500 sticky top-0"><tr><th class="p-2 text-right">الصنف</th><th class="p-2">شراء</th><th class="p-2">بيع</th><th class="p-2" x-show="sortSources.length">استخلاص</th><th class="p-2">التغيير</th></tr></thead>
+<div x-show="priceBoard.show" x-cloak class="o-page" role="region" aria-label="أسعار اليوم">
+  <div class="o-cp">
+    <div class="o-cp-1"><button type="button" data-x @click="priceBoard.show = false" class="o-ico o-back" title="رجوع" aria-label="رجوع"><i class="fa-solid fa-arrow-right"></i></button><nav class="o-bc" aria-label="المسار"><span><button type="button" @click="priceBoard.show = false" x-text="backTitle"></button></span><span class="last"><b>أسعار اليوم</b></span></nav></div>
+    <div class="o-cp-2"><div class="o-flt wr">
+      <label class="o-ff"><i class="fa-solid fa-magnifying-glass"></i><input type="search" x-model="priceBoard.q" placeholder="بحث عن صنف" aria-label="بحث عن صنف"></label>
+      <label class="o-ff o-ck"><input type="checkbox" x-model="priceBoard.scalePacks"><span>تعديل أسعار العبوات بنفس نسبة التغيير</span></label>
+    </div></div>
+  </div>
+  <div class="o-fbar">
+    <button type="button" @click="savePriceBoard()" class="o-btn o-pri">حفظ الأسعار المعدّلة</button>
+    <button type="button" @click="priceBoard.show = false" class="o-btn o-cancel">إلغاء</button>
+    <span class="o-tot o-grow" x-show="priceBoard.show && priceBoard.rows.some(r => pbDirty(r))"><span>اتغيّر</span> <b x-text="priceBoard.show ? priceBoard.rows.filter(r => pbDirty(r)).length + ' صنف' : ''"></b></span>
+  </div>
+  <div class="o-page-b">
+    <template x-if="priceBoard.show"><div class="o-rep">
+      <table class="o-rt o-edit stk">
+        <thead><tr><th>الصنف</th><th class="n">شراء</th><th class="n">بيع</th><th class="n" x-show="sortSources.length">استخلاص</th><th class="n">التغيير</th></tr></thead>
         <tbody>
-          <template x-for="r in priceBoard.rows" :key="r.id">
-            <tr class="border-t font-bold" :class="(num(r.buy) !== r.oldBuy || num(r.sell) !== r.oldSell || (!r.mix && num(r.ex) !== r.oldEx)) ? 'bg-amber-50' : ''">
-              <td class="p-2"><span x-text="r.name"></span><p class="text-[10px] text-slate-400" x-text="'/ ' + r.unit"></p></td>
-              <td class="p-1"><input type="number" step="any" x-model="r.buy" class="w-24 inp inp-sm text-center"></td>
-              <td class="p-1"><input type="number" step="any" x-model="r.sell" class="w-24 inp inp-sm text-center"></td>
-              <td class="p-1" x-show="sortSources.length"><input x-show="!r.mix" type="number" step="any" x-model="r.ex" class="w-24 inp inp-sm text-center" placeholder="—"><span x-show="r.mix" class="text-[10px] text-teal-700">خلطة فرز</span></td>
-              <td class="p-2 text-center text-[10px]" :class="r.change > 0 ? 'text-emerald-700' : (r.change < 0 ? 'text-rose-600' : 'text-slate-400')" x-text="r.change ? (r.change > 0 ? '▲ ' : '▼ ') + fmt(Math.abs(r.change)) : '—'"></td>
-            </tr>
-          </template>
+          <template x-for="r in priceBoard.rows.filter(x => !priceBoard.q || x.name.includes(priceBoard.q.trim()))" :key="r.id"><tr :class="pbDirty(r) ? 'mod' : ''">
+            <td class="hd"><b x-text="r.name"></b><small x-text="'/ ' + r.unit"></small></td>
+            <td class="n" data-l="شراء"><input type="number" step="any" inputmode="decimal" x-model="r.buy" class="inp" :aria-label="'سعر شراء ' + r.name"></td>
+            <td class="n" data-l="بيع"><input type="number" step="any" inputmode="decimal" x-model="r.sell" class="inp" :aria-label="'سعر بيع ' + r.name"></td>
+            <td class="n" data-l="استخلاص" x-show="sortSources.length"><input x-show="!r.mix" type="number" step="any" inputmode="decimal" x-model="r.ex" class="inp" placeholder="—" :aria-label="'سعر استخلاص ' + r.name"><span x-show="r.mix" class="o-badge ob-t">خلطة فرز</span></td>
+            <td class="n" data-l="التغيير" :class="r.change > 0 ? 'pos' : (r.change < 0 ? 'neg' : 'zero')" x-text="r.change ? (r.change > 0 ? '▲ ' : '▼ ') + fmt(Math.abs(r.change)) : '—'"></td>
+          </tr></template>
+          <tr x-show="!priceBoard.rows.length"><td colspan="5" class="o-none">لا توجد أصناف</td></tr>
         </tbody>
       </table>
-    </div>
-    <p class="text-[10px] font-bold text-slate-400 mt-2">"التغيير" = فرق سعر البيع عن آخر تعديل مسجّل. "استخلاص" = سعر تقييم الصنف لما يطلع من خلطة الفرز.</p>
-    <button @click="savePriceBoard()" class="w-full mt-2 py-3 bg-amber-600 text-white rounded-2xl font-black">حفظ الأسعار المعدّلة</button>
+      <p class="o-hint">«التغيير» = فرق سعر البيع عن آخر تعديل مسجّل. «استخلاص» = سعر تقييم الصنف لما يطلع من خلطة الفرز.</p>
+    </div></template>
   </div>
 </div>
 
 <!-- ===================== سجل أسعار صنف ===================== -->
-<div x-show="priceHist.show" x-cloak class="fixed inset-0 z-[500] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4">
-  <div class="bg-white w-full max-w-2xl rounded-t-lg sm:rounded-lg p-5 max-h-[94vh] overflow-y-auto custom-scrollbar viz">
-    <div class="flex justify-between items-center mb-2">
-      <h3 class="font-black text-xl" x-text="'سجل أسعار: ' + (materialById(priceHist.id) ? materialById(priceHist.id).Name : '')"></h3>
-      <button @click="priceHist.show = false" class="text-slate-400 text-xl"><i class="fa-solid fa-xmark"></i></button>
+<div x-show="priceHist.show" x-cloak class="o-page up" role="region" :aria-label="'سجل أسعار: ' + (materialById(priceHist.id) ? materialById(priceHist.id).Name : '')">
+  <div class="o-cp">
+    <div class="o-cp-1"><button type="button" data-x @click="priceHist.show = false" class="o-ico o-back" title="رجوع" aria-label="رجوع"><i class="fa-solid fa-arrow-right"></i></button><nav class="o-bc" aria-label="المسار"><span><button type="button" @click="priceHist.show = false" x-text="backTitle"></button></span><span class="last"><b x-text="'سجل أسعار: ' + (materialById(priceHist.id) ? materialById(priceHist.id).Name : '')"></b></span></nav></div>
+    <div class="o-cp-3">
+      <button type="button" @click="printPriceHistory()" class="o-btn" title="طباعة"><i class="fa-solid fa-print"></i><span class="o-hm">طباعة</span></button>
+      <button type="button" @click="asPdf(() => printPriceHistory())" class="o-btn" title="مشاركة PDF"><i class="fa-solid fa-file-pdf"></i><span class="o-hm">PDF</span></button>
+      <button type="button" @click="asXls(() => printPriceHistory())" class="o-btn" title="تصدير Excel"><i class="fa-solid fa-file-excel"></i><span class="o-hm">Excel</span></button>
     </div>
-    <div class="flex gap-4 text-[11px] font-bold text-slate-600 mb-1">
-      <template x-for="s in priceSeries.series" :key="s.name"><span class="flex items-center gap-1"><span class="inline-block w-3 rounded" :style="'background:' + s.color + ';height:3px'"></span><span x-text="s.name"></span></span></template>
-    </div>
-    <div class="relative" @pointermove="chartMove($event, 'price', priceSeries.labels.length)" @pointerleave="hover.price = null">
-      <div x-html="lineChart('price', priceSeries)"></div>
-      <div x-show="hover.price !== null && priceSeries.labels[hover.price] !== undefined" class="absolute top-0 bg-white border shadow-lg rounded-xl px-3 py-2 text-[11px] pointer-events-none whitespace-nowrap" :style="tipStyle('price', priceSeries.labels.length)">
-        <p class="font-black text-slate-500" x-text="priceSeries.labels[hover.price]"></p>
-        <template x-for="s in priceSeries.series" :key="s.name"><p><b class="tabular-nums" x-text="fmt(s.values[hover.price])"></b> <span class="text-slate-500" x-text="s.name"></span></p></template>
-      </div>
-    </div>
-    <table class="w-full text-xs mt-3">
-      <thead class="bg-slate-50 text-slate-500"><tr><th class="p-2 text-right">التاريخ</th><th class="p-2">شراء</th><th class="p-2">بيع</th><th class="p-2">بواسطة</th></tr></thead>
-      <tbody><template x-for="r in priceRows.slice().reverse()" :key="r.ID"><tr class="border-t font-bold"><td class="p-2" x-text="fmtDate(r.Date, true)"></td><td class="p-2 text-center" x-text="fmt(r.Buy_Price)"></td><td class="p-2 text-center" x-text="fmt(r.Sell_Price)"></td><td class="p-2 text-center text-slate-400" x-text="r.User"></td></tr></template></tbody>
-    </table>
+  </div>
+  <div class="o-page-b">
+    <template x-if="priceHist.show"><div class="o-rep viz">
+      <div class="o-rep-h"><h2 x-text="materialById(priceHist.id) ? materialById(priceHist.id).Name : ''"></h2><small x-text="priceRows.length + ' تعديل متسجل'"></small></div>
+      <div class="rp-ch" data-ch="price" x-init="graphSize($el)" x-html="graphHtml('price', priceSeries, { type: 'line', h: 250, unit: ' ج' })" @mousemove="vwHover($event)" @mouseleave="chartTip.show = false" @focusin="vwHover($event)" @focusout="chartTip.show = false"></div>
+      <table class="o-rt">
+        <thead><tr><th>التاريخ</th><th class="n">شراء</th><th class="n">بيع</th><th>بواسطة</th></tr></thead>
+        <tbody>
+          <template x-for="r in priceRows.slice().reverse()" :key="r.ID"><tr><td x-text="fmtDate(r.Date, true)"></td><td class="n" x-text="fmt(r.Buy_Price)"></td><td class="n" x-text="fmt(r.Sell_Price)"></td><td x-text="r.User"></td></tr></template>
+          <tr x-show="!priceRows.length"><td colspan="4" class="o-none">مفيش تعديلات أسعار متسجلة على الصنف ده</td></tr>
+        </tbody>
+      </table>
+    </div></template>
   </div>
 </div>
-
