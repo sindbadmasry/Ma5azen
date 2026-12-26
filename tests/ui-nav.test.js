@@ -109,7 +109,10 @@ eq('greeting above card',await p.evaluate(()=>{const a=document.querySelector('.
 
 // الموظف: من غير شركاء ولا جرد ولا حافز
 await app(async x=>{x.logout();x.loginForm={username:'ali',password:'ali'};await x.login();});await W(600);
-eq('login lands on the home page',await app(x=>[x.launcher,x.scr]),[false,'home']);await p.click('nav.bottombar >> text=الرئيسية');await W(150);
+eq('login lands on the home page',await app(x=>[x.launcher,x.scr]),[false,'home']);
+await p.click('nav.bottombar >> text=الرئيسية');await W(150);eq('bottom home opens the apps screen',await app(x=>[x.launcher,x.atHome]),[true,true]);
+eq('home stays highlighted on the apps screen',await p.locator('nav.bottombar button.active').textContent().then(s=>s.trim()),'الرئيسية');
+await p.click('.o-app[data-app="board"]');await W(150);eq('the home app opens the home page',await app(x=>[x.launcher,x.scr]),[false,'home']);
 await p.click('.nb-plus');await W(200);
 eq('worker plus groups',await p.locator('.ps-gh > span').allTextContents(),['فواتير','فلوس','مخزون','عمال']);
 eq('worker: no inventory / bonus',[await p.locator('.ps-it:has-text("جرد")').count(),await p.locator('.ps-it:has-text("حافز")').count()],[0,0]);
@@ -118,7 +121,7 @@ eq('worker home: actions & recent',[await p.locator('.hm-act').count(),await app
 eq('worker empty recent hint',await p.locator('text=لسه ما سجلتش حاجة').isVisible(),true);
 
 // المراقب: مفيش ➕ ولا زراير تسجيل
-await app(async x=>{x.logout();x.loginForm={username:'mona',password:'mona'};await x.login();});await W(600);await p.click('nav.bottombar >> text=الرئيسية');await W(150);
+await app(async x=>{x.logout();x.loginForm={username:'mona',password:'mona'};await x.login();});await W(600);
 eq('viewer: no plus, 4 places',await p.locator('nav.bottombar button:visible').count(),4);
 eq('viewer: no actions on home',[await p.locator('.hm-act:visible').count(),await p.locator('.bk-home:visible').count()],[0,0]);
 eq('viewer: today card',await p.locator('.hm-today').isVisible(),true);

@@ -135,9 +135,9 @@
     </main>
   </div>
 
-  <!-- شريط التنقل (موبايل): 4 أماكن + زرار ➕ لكل العمليات -->
+  <!-- شريط التنقل (موبايل): 4 أماكن + زرار ➕ لكل العمليات. «الرئيسية» بتفتح شاشة التطبيقات -->
   <nav class="bottombar" :class="canWrite ? 'has-plus' : ''">
-    <button @click="go('home')" :class="!launcher && (currentTab === 'home' || currentTab === 'reports') ? 'active' : ''"><i class="fa-solid fa-house"></i><span>الرئيسية</span></button>
+    <button @click="openLauncher()" :class="launcher || currentTab === 'home' || currentTab === 'reports' ? 'active' : ''"><i class="fa-solid fa-house"></i><span>الرئيسية</span></button>
     <button @click="go('moves')" :class="!launcher && currentTab === 'moves' ? 'active' : ''"><i class="fa-solid fa-right-left"></i><span>الحركات</span></button>
     <button x-show="canWrite" @click="plusOpen = true" class="nb-plus" aria-label="تسجيل جديد"><span><i class="fa-solid fa-plus"></i></span></button>
     <button @click="go('stock')" :class="!launcher && currentTab === 'stock' ? 'active' : ''"><i class="fa-solid fa-warehouse"></i><span>المخازن</span></button>

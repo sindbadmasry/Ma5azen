@@ -29,7 +29,7 @@ c('saveMaterial',{ID:mix,Name:'خردة مخلوطة',Unit:'كجم',Buy_Price:20
  await p.screenshot({path:require('os').tmpdir()+'/partners_cash.png',fullPage:true});
  const A=rows('Partners')[0].ID,Mh=rows('Partners')[1].ID,L=rows('Partners')[2].ID;
  // purchase paid by partner
- await p.click('nav.bottombar >> text=الرئيسية');await p.click('.hm-act:has-text("شراء")');const im=M('invModal');
+ await p.click('nav.bottombar >> text=الرئيسية');await p.click('.o-app[data-app="board"]');await p.click('.hm-act:has-text("شراء")');const im=M('invModal');
  await im.locator('#inv-party').fill('مورد خردة');
  const L0=im.locator('div.line-card').nth(0);await L0.locator('select').first().selectOption(mix);
  await L0.locator('input[type=number]:visible').nth(0).fill('1000');await L0.locator('input[type=number]:visible').nth(1).fill('20');
@@ -49,7 +49,7 @@ c('saveMaterial',{ID:mix,Name:'خردة مخلوطة',Unit:'كجم',Buy_Price:20
  await pb.locator('button:has-text("حفظ الأسعار")').click();await p.waitForTimeout(500);
  eq('extract prices saved',[rows('Materials').find(m=>m.ID===cu).Extract_Price,rows('Materials').find(m=>m.ID===fe).Extract_Price],[250,15]);
  // extraction via UI
- await p.click('nav.bottombar >> text=الرئيسية');await p.click('.nb-plus');await p.click('.ps-it:has-text("استخلاص")');const xm=M('exModal');
+ await p.click('nav.bottombar >> text=الرئيسية');await p.click('.o-app[data-app="board"]');await p.click('.nb-plus');await p.click('.ps-it:has-text("استخلاص")');const xm=M('exModal');
  eq('single mix preselected',await app(x=>x.exForm.Source_ID),mix);
  const out=i=>xm.locator('.ex-out').nth(i);
  await out(0).locator('select').selectOption(cu);await out(0).locator('input').nth(0).fill('100');

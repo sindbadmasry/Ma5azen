@@ -86,7 +86,7 @@
   const tax = x => x.seeAll && (x.taxOn || (x.data.Taxes || []).length > 0);
   DO.apps = [
     { id: 'board', name: 'الرئيسية', icon: 'fa-house', c: ['#714b67', '#a3698f'], go: 'home', badge: x => x.seeAll && !x.limited ? x.alertCount : 0, menus: [
-      { l: 'الرئيسية', go: 'home' }, run('التنبيهات', x => x.openAlerts(), x => x.seeAll && !x.limited), act('المراجع الذكي', 'auditor', null, seeAll), run('تجهيز الشركة', x => x.openSetup(), admin)] },
+      run('التنبيهات', x => x.openAlerts(), x => x.seeAll && !x.limited), act('المراجع الذكي', 'auditor', null, seeAll), run('تجهيز الشركة', x => x.openSetup(), admin)] },
     { id: 'book', name: 'الدفتر', icon: 'fa-book-open', c: ['#0b7285', '#22b8cf'], show: write, run: x => x.openBook(), badge: x => x.bookPendingAll, hint: 'سطر ورا سطر — شراء وبيع ومصروفات' },
     { id: 'sales', name: 'المبيعات', icon: 'fa-file-invoice-dollar', c: ['#c2410c', '#fb923c'], act: 'sales', menus: [
       grp('الفواتير', [act('فواتير البيع', 'sales'), act('كل الفواتير', 'invoices'), act('سندات القبض', 'payments', { flt: { in: true } }), act('ضريبة المبيعات', 'taxes', { flt: { out: true } }, tax)]),
