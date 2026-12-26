@@ -112,7 +112,7 @@ await app(async x=>{x.logout();x.loginForm={username:'ali',password:'ali'};await
 eq('login lands on the apps screen',await app(x=>[x.launcher,x.atHome]),[true,true]);
 await p.click('.o-app[data-app="board"]');await W(150);await p.click('nav.bottombar >> text=الرئيسية');await W(150);eq('bottom home opens the apps screen',await app(x=>[x.launcher,x.atHome]),[true,true]);
 eq('home stays highlighted on the apps screen',await p.locator('nav.bottombar button.active').textContent().then(s=>s.trim()),'الرئيسية');
-await p.click('.o-app[data-app="board"]');await W(150);eq('the review app opens the home page',await app(x=>[x.launcher,x.scr,x.curApp.name]),[false,'home','المراجعة']);
+await p.click('.o-app[data-app="board"]');await W(150);eq('the review app opens the home page',await app(x=>[x.launcher,x.scr,x.curApp.name]),[false,'home','المتابعة']);
 await p.click('.nb-plus');await W(200);
 eq('worker plus groups',await p.locator('.ps-gh > span').allTextContents(),['فواتير','فلوس','مخزون','عمال']);
 eq('worker: no inventory / bonus',[await p.locator('.ps-it:has-text("جرد")').count(),await p.locator('.ps-it:has-text("حافز")').count()],[0,0]);

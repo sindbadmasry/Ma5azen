@@ -17,8 +17,8 @@ await app(async x=>{
 const V=require('./helpers/view')(p);
 eq('desktop mode',await app(x=>x.deskW),true);
 eq('starts on the apps screen',[await app(x=>x.launcher),await p.locator('.o-app:visible').count()>10],[true,true]);
-eq('the review app',await p.locator('.o-app[data-app="board"]').innerText().then(s=>s.includes('المراجعة')),true);
-await p.click('.o-app[data-app="board"]');await p.waitForTimeout(200);eq('it opens the quick entry and today numbers',[await app(x=>[x.launcher,x.scr,x.curApp.name]),await p.locator('.hm-act:visible').count()],[[false,'home','المراجعة'],4]);
+eq('the review app',await p.locator('.o-app[data-app="board"]').innerText().then(s=>s.includes('المتابعة')),true);
+await p.click('.o-app[data-app="board"]');await p.waitForTimeout(200);eq('it opens the quick entry and today numbers',[await app(x=>[x.launcher,x.scr,x.curApp.name]),await p.locator('.hm-act:visible').count()],[[false,'home','المتابعة'],4]);
 eq('bottom bar hidden',await p.locator('nav.bottombar').isVisible(),false);
 // الحركات: جدول
 await app(x=>x.go('moves'));await p.waitForTimeout(300);
