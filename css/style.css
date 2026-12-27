@@ -69,7 +69,7 @@ table { border-collapse: collapse; }
 .dtable th { background: #f3f4f6; color: #4b5563; font-weight: 600; font-size: 12px; text-align: right; padding: 10px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; user-select: none; }
 .dtable th.s { cursor: pointer; } .dtable th.s:hover { color: var(--brand); }
 .dtable th i { margin-right: 4px; font-size: 11px; }
-.dtable td { padding: 9px 12px; border-bottom: 1px solid #eef0f2; vertical-align: middle; font-weight: 600; color: #374151; }
+.dtable td { padding: 9px 12px; border-bottom: 1px solid var(--line-r, #eef0f2); vertical-align: middle; font-weight: 600; color: #374151; }
 .dtable tbody tr.r:hover td { background: #f7f8f9; }
 .dtable tbody tr.r { cursor: pointer; }
 .dtable tbody tr.open td { background: #f5f0f4; }

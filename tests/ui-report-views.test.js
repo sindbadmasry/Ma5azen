@@ -32,6 +32,9 @@ await seed();
 await V.reports();
 const cards=()=>p.locator('.o-view .o-card:visible'),titles=()=>p.locator('.o-view .o-card-t:visible').allTextContents(),at=()=>app(x=>[x.vw&&x.vw.act,x.vw&&x.vw.type,x.nav.length]);
 eq('التقارير بتفتح كروت',await at(),['reports','kanban',1]);
+// حدود الكروت ومربعات الأرقام والجداول في التقارير أوضح من باقي الشاشات، والشاشة بعرضها كله
+const edges=()=>p.evaluate(()=>{const s=document.querySelector('.o-vw'),c=e=>e?getComputedStyle(e).borderTopColor:'',v=document.querySelector('.o-view');return [s.classList.contains('vw-rep'),c(v.querySelector('.o-kpi')),c(v.querySelector('.o-card')),getComputedStyle(s).maxWidth,getComputedStyle(s).borderTopWidth];});
+eq('حدود التقارير أوضح',await edges(),[true,'rgb(197, 201, 207)','rgb(197, 201, 207)','none','0px']);
 const total=await cards().count(),names=await titles();
 eq('كل كارت لتقرير مختلف',[total>30,new Set(names).size===total],[true,true]);
 eq('كروت كل الأقسام بترتيبها',await p.locator('.o-ksec > h3:visible').evaluateAll(l=>l.map(h=>h.firstChild.textContent.trim())),['المتابعة','البيع والأسعار','الشراء والموردين','المخزون والفرز','العملاء والفلوس','المحاسبة','الشركاء والعمال']);
@@ -161,5 +164,8 @@ const seen=[];for(const a of ['salesan','purchan','stocklines','itemmoves'])for(
 eq('العامل مبيشوفش ربح ولا تكلفة في أي شكل عرض',seen,[]);
 await app(x=>x.logout());await W(300);await login('admin','1234');
 
+// باقي الشاشات حدودها زي ما هي
+await app(x=>{x.go('home');x.openAct('materials',{type:'kanban'});});await p.locator('.o-view .o-card:visible').first().waitFor();
+eq('حدود باقي الشاشات زي ما هي',(await edges()).slice(0,1).concat((await edges()).slice(2,3)),[false,'rgb(216, 218, 221)']);
 eq('no errors',errs,[]);
 console.log('\n'+ok+' passed, '+fail+' failed');await b.close();srv.close();process.exit(fail?1:0);})().catch(e=>{console.error(e);process.exit(1);});

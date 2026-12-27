@@ -1,6 +1,6 @@
 <!-- ===================== العروض: شريط التحكم + قايمة / كروت / رسم / جدول محوري / تقويم / صفحة سجل ===================== -->
 <template x-if="vwOn">
-<section class="o-vw" :class="'t-' + (vwRec ? 'form' : vwT) + (vwA && vwA.nodoc ? ' nodoc' : '')">
+<section class="o-vw" :class="'t-' + (vwRec ? 'form' : vwT) + (vwA && vwA.nodoc ? ' nodoc' : '') + (vwRep ? ' vw-rep' : '')">
   <div class="o-cp" :class="vwMenu === 'search' ? 'up' : ''">
     <!-- جديد + المسار + الأدوات -->
     <div class="o-cp-1">
