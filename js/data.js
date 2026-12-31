@@ -137,7 +137,7 @@ window.KhordaParts.push(() => ({
       if (this.company) this.dropSession(this.company.id);
       this.closeForms();
       this.isLoggedIn = false; this.token = ''; this.user = { username: '', role: '' };
-      this.data = EMPTY_DATA(); this.navReset();
+      this.data = EMPTY_DATA(); this.rawData = null; this.navReset();
     },
     /* fresh: زرار التحديث — يقرأ من السيرفر مباشرة بدل نسخة الذاكرة */
     async fetchData(fresh) {
@@ -153,7 +153,10 @@ window.KhordaParts.push(() => ({
     applyData(res, cache = true) {
       if (res && res.__co && this.company && res.__co !== this.company.id) return;
       if (this.readMode && this.readMode.on) cache = false;
-      this.data = Object.assign(EMPTY_DATA(), res);
+      // البيانات كلها في rawData، والمعروض حسب الحسابات المفتوحة (الشركة أو مخزن خاص) — js/books.js
+      if (!this.rawData) this.whBook = this.storageGet('scrap_book') || '';
+      this.rawData = Object.assign(EMPTY_DATA(), res);
+      this.data = this.scopeData(this.rawData);
       this.refreshUsage();
       if (this.defaultWh && !this.whById(this.defaultWh)) this.defaultWh = '';
       if (!(this.readMode && this.readMode.on)) this.syncCompany();
@@ -228,7 +231,7 @@ window.KhordaParts.push(() => ({
     get generalCb() { const c = (this.data.Cashboxes || []).find(x => x.Is_General === 'نعم'); return c ? c.ID : ''; },
     get workWh() { return this.defaultWh || this.mainWh; },
     whById(id) { return this.warehouses.find(w => String(w.ID) === String(id)); },
-    whName(id) { const w = this.whById(id); return w ? w.Name : (id ? '؟' : '-'); },
+    whName(id) { const w = this.whById(id) || (this.rawData && (this.rawData.Warehouses || []).find(x => String(x.ID) === String(id))); return w ? w.Name : (id ? '؟' : '-'); },
     cbName(id) { const c = (this.data.Cashboxes || []).find(x => String(x.ID) === String(id)); return c ? c.Name : '؟'; },
     whCashbox(whId) { const w = this.whById(whId); return (w && w.Cashbox_ID) || this.generalCb; },
     materialById(id) { return this.materials.find(m => String(m.ID) === String(id)); },

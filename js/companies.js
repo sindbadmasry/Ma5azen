@@ -44,7 +44,7 @@ window.KhordaParts.push(() => ({
       this.storageSet(CURRENT_KEY, c.id);
       this.hookCloud(c);
       this.isLoggedIn = false; this.token = ''; this.user = { username: '', role: '' };
-      this.data = EMPTY_DATA(); this.localPhotos = {}; this.offlineSnaps = []; this.backupReminder = ''; this.alertAudit = []; this.revAudit = [];
+      this.data = EMPTY_DATA(); this.rawData = null; this.localPhotos = {}; this.offlineSnaps = []; this.backupReminder = ''; this.alertAudit = []; this.revAudit = [];
       try { this.gdrive = Object.assign({ email: '', folderId: '', last: '', token: '', exp: 0 }, JSON.parse(this.storageGet('khorda_gdrive:' + c.id) || '{}')); } catch (e) { this.gdrive = { email: '', folderId: '', last: '', token: '', exp: 0 }; }
       this.openRow = ''; this.filter.wh = ''; this.stockWh = ''; this.stockCat = '';
       this.defaultWh = this.storageGet(this.ck('scrap_default_wh')) || '';

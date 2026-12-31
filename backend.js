@@ -210,6 +210,8 @@ function runAction_(action, data, user) {
     getAudit:           seeAll(() => getAudit_(data)),
     // الإعدادات والمستخدمين
     saveSetting:        admin(() => saveSetting_(data.key, data.value)),
+    setPrivateWh:       admin(() => setPrivateWh_(data, user)),
+    setClosedWh:        admin(() => setClosedWh_(data, user)),
     addUser:            admin(() => addUser_(data)),
     updateUser:         admin(() => updateUser_(data, user)),
     deleteUser:         admin(() => deleteUser_(data, user)),
@@ -225,8 +227,8 @@ function runAction_(action, data, user) {
 }
 
 /* ====================== الأمان: صاحب الشركة، الموافقات، قفل الفترة ====================== */
-const SEC_KEYS = ['Owner_User', 'Approval_On', 'Approval_Limit', 'Lock_Date', 'Perms'];
-const OWNER_ACTIONS = ['addUser', 'updateUser', 'deleteUser', 'closePeriod', 'restoreAll', 'requestCode'];
+const SEC_KEYS = ['Owner_User', 'Approval_On', 'Approval_Limit', 'Lock_Date', 'Perms', 'Private_WH', 'Closed_WH'];
+const OWNER_ACTIONS = ['addUser', 'updateUser', 'deleteUser', 'closePeriod', 'restoreAll', 'requestCode', 'setPrivateWh', 'setClosedWh'];
 // حاجات بتتنفذ على طول من غير موافقة حتى لو الموافقة شغالة
 const FREE_ACTIONS = ['saveAttendance', 'uploadPhoto', 'changePassword', 'decideApproval', 'cancelApproval', 'saveSetting'];
 // تعديل/حذف حاجات مهمة حتى من غير ID
@@ -1237,6 +1239,7 @@ function editWithRollback_(sheetName, data, user, removeFn, createFn, toInput) {
 }
 
 function saveStockMove_(data, user) {
+  if (clean_(data.From_Warehouse) && clean_(data.To_Warehouse)) bookGuard_(whBook_(data.From_Warehouse), whBook_(data.To_Warehouse), 'تنقل بضاعة');
   if (data.ID) {
     const old = findById_('StockMoves', data.ID);
     if (old && data.Type === 'إضافة' && old.Type !== 'إضافة') throw new Error('إضافة المخزون لازم يكون ليها مصدر — سجّلها «إضافة مخزون» من صنف تاني (بتتحسب فرز)');
@@ -2012,6 +2015,7 @@ function saveCashTransfer_(data, user) {
   if (!from || !to || from === to) throw new Error('اختر خزنتين مختلفتين');
   if (!findById_('Cashboxes', from) || !findById_('Cashboxes', to)) throw new Error('الخزنة غير موجودة');
   if (amount <= 0) throw new Error('أدخل المبلغ');
+  bookGuard_(cbBook_(from), cbBook_(to), 'تحوّل فلوس');
   checkMoney_(user, { Cashbox_ID: from, Advance_Holder: '' });
   return upsert_('CashTransfers', data, { Date: dateOf_(data.Date), From_Cashbox: from, To_Cashbox: to, Amount: amount, Notes: clean_(data.Notes) }, 'CT', user);
 }
@@ -2263,8 +2267,64 @@ function settingValue_(key) {
   return s ? s.Value : '';
 }
 
+/* ====================== المخزن الخاص: حساباته منفصلة عن حسابات الشركة ======================
+ * Settings.Private_WH = [أرقام المخازن الخاصة]. الفصل نفسه بيحصل في عرض البيانات (js/books.js)،
+ * وهنا: تحويل/إلغاء بكود تأكيد لصاحب الشركة، ومفيش نقل بضاعة أو تحويل فلوس بين حسابات مختلفة */
+function whSet_(key) {
+  try { const a = JSON.parse(settingValue_(key) || '[]'); return Array.isArray(a) ? a.map(String) : []; } catch (e) { return []; }
+}
+function privateWhs_() { return whSet_('Private_WH'); }
+function whBook_(w) { w = clean_(w); return w && privateWhs_().indexOf(w) >= 0 ? w : ''; }
+function cbBook_(cb) {
+  cb = clean_(cb); if (!cb) return '';
+  const c = findById_('Cashboxes', cb);
+  let w = c ? clean_(c.Warehouse_ID) : '';
+  if (!w) { const h = readSheet_('Warehouses').filter(x => clean_(x.Cashbox_ID) === cb)[0]; w = h ? clean_(h.ID) : ''; }
+  return whBook_(w);
+}
+function bookGuard_(a, b, what) {
+  if (a === b) return;
+  throw new Error('مينفعش ' + what + ' بين مخزن خاص وحسابات تانية — كل مخزن خاص حساباته لوحده');
+}
+function setPrivateWh_(data, user) {
+  const id = clean_(data.id), wh = findById_('Warehouses', id);
+  if (!wh) throw new Error('المخزن مش موجود');
+  const on = data.on === true || data.on === 'نعم';
+  checkCode_('private', data.code, user);
+  const list = privateWhs_().filter(x => x !== id);
+  if (on) {
+    const closed = whSet_('Closed_WH');
+    const left = readSheet_('Warehouses').filter(w => clean_(w.ID) !== id && list.indexOf(clean_(w.ID)) < 0 && closed.indexOf(clean_(w.ID)) < 0);
+    if (!left.length) throw new Error('لازم يفضل للشركة مخزن واحد على الأقل مش خاص');
+    list.push(id);
+  }
+  saveSetting_('Private_WH', JSON.stringify(list));
+  audit_(user, on ? 'مخزن خاص' : 'دمج مخزن خاص', 'Warehouses', id, null, { Name: wh.Name, Private: on });
+  return { success: true };
+}
+
+/** إنهاء عمل مخزن: لازم يكون اتسوّى (مفيهوش بضاعة)، وبعدها بيختفي من البرنامج واسمه بس في المخازن */
+function setClosedWh_(data, user) {
+  const id = clean_(data.id), wh = findById_('Warehouses', id);
+  if (!wh) throw new Error('المخزن مش موجود');
+  const on = data.on === true || data.on === 'نعم';
+  checkCode_('private', data.code, user);
+  const list = whSet_('Closed_WH').filter(x => x !== id);
+  if (on) {
+    const left = readSheet_('Stock').filter(s => clean_(s.Warehouse_ID) === id && Math.abs(num_(s.Qty)) > 0.0001);
+    if (left.length) throw new Error('لسه فيه بضاعة في ' + wh.Name + ' — سوّيها الأول');
+    const priv = privateWhs_();
+    const open = readSheet_('Warehouses').filter(w => clean_(w.ID) !== id && list.indexOf(clean_(w.ID)) < 0 && priv.indexOf(clean_(w.ID)) < 0);
+    if (!open.length) throw new Error('لازم يفضل للشركة مخزن واحد على الأقل شغال');
+    list.push(id);
+  }
+  saveSetting_('Closed_WH', JSON.stringify(list));
+  audit_(user, on ? 'إنهاء مخزن' : 'رجوع مخزن', 'Warehouses', id, null, { Name: wh.Name, Closed: on });
+  return { success: true };
+}
+
 function requestCode_(data, user) {
-  const purpose = data.purpose === 'restore' ? 'restore' : 'close';
+  const purpose = ['restore', 'private'].indexOf(data.purpose) >= 0 ? data.purpose : 'close';
   const code = String(Math.floor(100000 + Math.random() * 900000));
   HOST.props.set('CONFIRM_CODE', JSON.stringify({ code: code, purpose: purpose, user: user.username, exp: Date.now() + 5 * 60 * 1000, tries: 0 }));
   return { success: true, code: code };

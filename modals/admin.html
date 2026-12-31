@@ -81,3 +81,22 @@
     <footer><button type="button" @click="savePerms()" class="o-btn o-pri perm-save">حفظ</button><button type="button" @click="permEd = null" class="o-btn">إلغاء</button></footer>
   </div>
 </div></template>
+
+<!-- المخزن الخاص والإقفال: تنبيه وكود تأكيد (js/books.js) -->
+<div x-show="privW.show" x-cloak class="o-dlg-bg o-cf" x-effect="dlgFx($el, privW.show)">
+  <div class="o-dlg o-dlg-s o-privw" role="alertdialog" aria-modal="true" :aria-label="privTitle">
+    <header><h3 x-text="privTitle"></h3><button type="button" data-x @click="privW.show = false" class="o-ico" title="إغلاق" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
+    <div class="o-dlg-b">
+      <div class="o-al a"><ul><template x-for="n in privW.notes" :key="n"><li x-text="n"></li></template></ul></div>
+      <p x-show="privW.block" class="o-al r pv-block" x-text="privW.block"></p>
+      <div x-show="!privW.block" class="pv-code">
+        <button x-show="!privW.code" type="button" class="o-btn" @click="privCode()"><i class="fa-solid fa-key"></i> اطلب كود التأكيد</button>
+        <div x-show="privW.code"><p>كود التأكيد: <b class="pv-c" x-text="privW.code"></b> — اكتبه عشان تأكد:</p><input type="text" class="inp" inputmode="numeric" x-model="privW.input" aria-label="كود التأكيد" @keydown.enter="privW.input.trim() === privW.code && privRun()"></div>
+      </div>
+    </div>
+    <footer>
+      <button type="button" class="o-btn o-pri o-dng bg-rose-600 pv-ok" :disabled="!!privW.block || !privW.code || privW.input.trim() !== privW.code" @click="privRun()">تأكيد</button>
+      <button type="button" class="o-btn" @click="privW.show = false">إلغاء</button>
+    </footer>
+  </div>
+</div>

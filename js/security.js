@@ -174,7 +174,7 @@ window.KhordaParts.push(() => ({
   async enterRead(json, name) {
     let b; try { b = JSON.parse(json); } catch (e) { throw new Error('الملف ده مش JSON. اختار ملف الاسترجاع (.json)'); }
     const d = this.backupToData(b);
-    if (!this.readMode.on) this.readMode.live = this.data;
+    if (!this.readMode.on) this.readMode.live = this.rawData || this.data;
     this.readMode.on = true; this.readMode.name = name; this.readMode.at = b.exported_at || '';
     this.applyData(d, false);
     this.readW.show = false; this.sec.show = false;
@@ -209,7 +209,7 @@ window.KhordaParts.push(() => ({
     if (!this.readMode.on || !this.readMode.live) return null;
     const bk = this.data, live = this.readMode.live;
     const mb = this.readMetrics();
-    this.data = live; let ml; try { ml = this.readMetrics(); } finally { this.data = bk; }
+    this.data = this.scopeData(live); let ml; try { ml = this.readMetrics(); } finally { this.data = bk; }
     const bal = [];
     Object.keys(mb).forEach(g => {
       const keys = [...new Set(Object.keys(mb[g]).concat(Object.keys(ml[g])))];

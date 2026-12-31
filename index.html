@@ -67,6 +67,12 @@
       <div x-show="navOpen === 'co'" class="o-dd o-dd-co">
         <p class="o-dd-h o-who o-co-who"><b x-text="company ? company.name : ''"></b><small x-text="isOffline ? 'على الجهاز ده (تجريبي)' : 'أونلاين — تحديث لحظي'"></small></p>
         <button type="button" x-show="isAdmin" @click="navOpen = ''; openCoEd()"><i class="fa-solid fa-store"></i>بيانات الشركة واللوجو</button>
+        <!-- الحسابات: الشركة أو مخزن خاص (js/books.js) -->
+        <template x-if="privateWhs.length && !bookLocked && seeAll"><div class="o-books">
+          <hr>
+          <button type="button" @click="switchBook('')" :class="!whBook ? 'on' : ''"><i class="fa-solid fa-building"></i>حسابات الشركة</button>
+          <template x-for="id in privateWhs" :key="id"><button type="button" @click="switchBook(id)" :class="whBook === id ? 'on' : ''"><i class="fa-solid fa-lock"></i><span x-text="'حسابات ' + whName(id) + ' (خاص)'"></span></button></template>
+        </div></template>
         <button type="button" @click="go('settings')"><i class="fa-solid fa-gear"></i>الإعدادات</button>
       </div>
     </div>
@@ -109,6 +115,7 @@
   <div class="app-main" :class="vwOn && deskW ? 'fit' : ''">
     <!-- تنبيهات فوق الشاشة -->
     <div class="alerts">
+      <div x-show="whBook" x-cloak class="alert v o-book-bar"><i class="fa-solid fa-lock"></i><span x-text="'إنت في حسابات «' + bookName + '» — مخزن خاص، حساباته وتقاريره منفصلة عن الشركة'"></span><button type="button" x-show="!bookLocked" @click="switchBook('')" class="o-lnk">رجوع لحسابات الشركة</button></div>
       <div x-show="updateInfo" x-cloak class="alert v"><i class="fa-solid fa-circle-arrow-up"></i><span x-text="'فيه تحديث جديد للتطبيق: ' + (updateInfo ? updateInfo.version : '')"></span><button type="button" @click="openUpdate()" class="o-lnk" x-text="isNative ? 'تنزيل التحديث' : 'حدّث دلوقتي'"></button></div>
       <div x-show="usageWarn" x-cloak class="alert r"><i class="fa-solid fa-gauge-high"></i><span x-text="usageWarn"></span><button type="button" @click="go('settings')" class="o-lnk">التفاصيل</button></div>
       <div x-show="readMode.on" x-cloak class="alert b rd-banner"><i class="fa-solid fa-book-open-reader"></i><span>وضع القراءة: نسخة <b x-text="readMode.at ? fmtDate(readMode.at, true) : readMode.name"></b> — للفرجة بس</span><button type="button" @click="showReadReport()" class="o-lnk">تقرير الفرق</button><button type="button" @click="endRead()" class="o-lnk">إنهاء القراءة</button></div>
@@ -194,6 +201,7 @@
 <script src="js/ledger.js"></script>
 <script src="js/security.js"></script>
 <script src="js/money.js"></script>
+<script src="js/books.js"></script>
 <script src="js/ops.js"></script>
 <script src="js/tax.js"></script>
 <script src="js/accounts.js"></script>
