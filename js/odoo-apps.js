@@ -89,12 +89,12 @@
       run('التنبيهات', x => x.openAlerts(), x => x.seeAll && !x.limited), act('المراجع الذكي', 'auditor', null, seeAll), run('تجهيز الشركة', x => x.openSetup(), admin)] },
     { id: 'book', name: 'الدفتر', icon: 'fa-book-open', c: ['#0b7285', '#22b8cf'], show: write, run: x => x.openBook(), badge: x => x.bookPendingAll, hint: 'سطر ورا سطر — شراء وبيع ومصروفات' },
     { id: 'sales', name: 'المبيعات', icon: 'fa-file-invoice-dollar', c: ['#c2410c', '#fb923c'], act: 'sales', menus: [
-      grp('الفواتير', [act('فواتير البيع', 'sales'), act('بيع تحت المعاينة', 'holds', { flt: { pend: true, sell: true } }), act('كل الفواتير', 'invoices'), act('سندات القبض', 'payments', { flt: { in: true } }), act('ضريبة المبيعات', 'taxes', { flt: { out: true } }, tax)]),
+      grp('الفواتير', [act('فواتير البيع', 'sales'), act('بيع تحت المعاينة', 'holds', { flt: { pend: true, sell: true } }), act('مرتجع المبيعات', 'sales', { flt: { ret: true } }), act('كل الفواتير', 'invoices'), act('سندات القبض', 'payments', { flt: { in: true } }), act('ضريبة المبيعات', 'taxes', { flt: { out: true } }, tax)]),
       act('العملاء', 'parties', { flt: { cus: true } }),
       grp('الأصناف والأسعار', [act('الأصناف', 'materials'), run('أسعار اليوم', x => x.openPriceBoard(), admin), act('التسعير الذكي', 'pricing', null, seeAll), act('سجل الأسعار', 'prices', null, seeAll)]),
       grp('التقارير', [act('تحليل المبيعات', 'salesan'), act('ربحية العملاء', 'custprofit', null, seeAll), act('الخصومات', 'discounts', null, full)])] },
     { id: 'purchase', name: 'المشتريات', icon: 'fa-truck-ramp-box', c: ['#15803d', '#4ade80'], act: 'purchases', menus: [
-      grp('التوريد', [act('فواتير الشراء', 'purchases'), act('شراء تحت المعاينة', 'holds', { flt: { pend: true, buy: true } }), act('سندات الصرف', 'payments', { flt: { out: true } }), run('سجّل من الدفتر', x => x.openBook('شراء'), write)]),
+      grp('التوريد', [act('فواتير الشراء', 'purchases'), act('شراء تحت المعاينة', 'holds', { flt: { pend: true, buy: true } }), act('مرتجع المشتريات', 'purchases', { flt: { ret: true } }), act('سندات الصرف', 'payments', { flt: { out: true } }), run('سجّل من الدفتر', x => x.openBook('شراء'), write)]),
       act('الموردين', 'parties', { flt: { sup: true } }), act('الأصناف', 'materials'),
       grp('التقارير', [act('تحليل المشتريات', 'purchan'), act('تقييم الموردين', 'supeval', null, seeAll), act('الخصومات', 'discounts', null, full)])] },
     { id: 'stock', name: 'المخزون', icon: 'fa-boxes-stacked', c: ['#6d28d9', '#a78bfa'], act: 'materials', menus: [

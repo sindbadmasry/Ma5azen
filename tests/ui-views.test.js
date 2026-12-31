@@ -120,6 +120,6 @@ eq('bulk delete',[await V.count(),await app(x=>x.materials.find(m=>m.Name==='ح�
 // ---------- المراقب: يشوف من غير أوامر تعديل ----------
 await app(x=>x.logout());await W(300);await p.fill('input[placeholder="اسم المستخدم"] >> visible=true','mona');await p.fill('input[placeholder="كلمة المرور"] >> visible=true','4321');await p.click('button:text-is("دخول")');await W(900);
 await app(x=>{x.setPeriod('all');x.openAct('sales');});await W(300);
-eq('viewer: no new, no delete',[await V.count(),await p.locator('.o-new').isVisible(),await V.items('عميل أ')],[2,false,['طباعة','PDF','واتساب']]);
+eq('viewer: no new, no delete',[await V.count(),await p.locator('.o-new').isVisible(),await V.items('عميل أ')],[2,false,['طباعة','PDF','واتساب','إذن تسليم / استلام']]);
 eq('no errors',errs,[]);
 console.log(ok+' ok, '+fail+' failed');await b.close();srv.close();process.exit(fail?1:0);})().catch(e=>{console.error(e);process.exit(1)});

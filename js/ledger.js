@@ -62,15 +62,17 @@ window.KhordaParts.push(() => ({
       add(OPEN, 'بضاعة أول المدة', null, [['inv', osv], ['opening', -osv]]);
       // الفواتير
       this.invoices.forEach(i => {
-        const party = 'party:' + String(i.Party || '').trim(), ref = { type: 'inv', rec: i }, what = 'فاتورة ' + i.Type + ' - ' + i.Party;
+        const party = 'party:' + String(i.Party || '').trim(), ref = { type: 'inv', rec: i }, ret = !!i.Return_Of, what = (ret ? 'مرتجع ' : 'فاتورة ') + i.Type + ' - ' + i.Party;
         const src = i.Partner_ID ? this.ledPartnerAcc(i.Partner_ID) : String(i.Advance_Holder || '').trim() ? 'holder:' + String(i.Advance_Holder).trim() : 'cash:' + (i.Cashbox_ID || this.generalCb);
         if (i.Type === 'شراء') {
           add(i.Date, what, ref, [['inv', i.Total], [party, -i.Total]]);
-          add(i.Date, 'دفع ' + what, ref, [[party, i.Paid], [src, -i.Paid]]);
+          // فرق قيمة المرتجع عن التكلفة اللي خرج بيها
+          if (ret) add(i.Date, 'فرق تكلفة ' + what, ref, [['waste', i.Total - i.Cost], ['inv', i.Cost - i.Total]]);
+          add(i.Date, (ret ? 'استلام ' : 'دفع ') + what, ref, [[party, i.Paid], [src, -i.Paid]]);
         } else {
           add(i.Date, what, ref, [[party, i.Total], ['sales', -i.Total]]);
           add(i.Date, 'تكلفة ' + what, ref, [['cogs', i.Cost], ['inv', -i.Cost]]);
-          add(i.Date, 'تحصيل ' + what, ref, [[src, i.Paid], [party, -i.Paid]]);
+          add(i.Date, (ret ? 'رد ' : 'تحصيل ') + what, ref, [[src, i.Paid], [party, -i.Paid]]);
         }
       });
       (D.Payments || []).forEach(p => {

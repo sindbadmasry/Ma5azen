@@ -23,7 +23,8 @@ window.KhordaParts.push(() => ({
       const p = this.partnerById(id); if (!p) return [];
       const rows = this.openingRow(p.Opening_Balance, 'رصيد سابق');
       const mine = r => String(r.Partner_ID || '') === String(id);
-      this.invoices.filter(i => mine(i) && i.Paid).forEach(i => rows.push({ date: i.Date, desc: (i.Type === 'شراء' ? 'دفع فاتورة شراء - ' : 'استلم ثمن فاتورة بيع - ') + i.Party + ' (' + this.invSummary(i) + ')', a: i.Type === 'شراء' ? i.Paid : 0, b: i.Type === 'بيع' ? i.Paid : 0, ref: { type: 'inv', rec: i } }));
+      this.invoices.filter(i => mine(i) && i.Paid && i.Return_Of).forEach(i => rows.push({ date: i.Date, desc: 'رد فلوس مرتجع ' + i.Type + ' - ' + i.Party, a: i.Type === 'بيع' ? -i.Paid : 0, b: i.Type === 'شراء' ? -i.Paid : 0, ref: { type: 'inv', rec: i } }));
+      this.invoices.filter(i => mine(i) && i.Paid && !i.Return_Of).forEach(i => rows.push({ date: i.Date, desc: (i.Type === 'شراء' ? 'دفع فاتورة شراء - ' : 'استلم ثمن فاتورة بيع - ') + i.Party + ' (' + this.invSummary(i) + ')', a: i.Type === 'شراء' ? i.Paid : 0, b: i.Type === 'بيع' ? i.Paid : 0, ref: { type: 'inv', rec: i } }));
       (this.data.Payments || []).filter(mine).forEach(r => rows.push({ date: r.Date, desc: (r.Type === 'صرف' ? 'دفع لـ ' : 'استلم من ') + r.Party + (r.Notes ? ' - ' + r.Notes : ''), a: r.Type === 'صرف' ? this.num(r.Amount) : 0, b: r.Type === 'قبض' ? this.num(r.Amount) : 0, ref: { type: 'pay', rec: r } }));
       (this.data.Expenses || []).filter(mine).forEach(e => rows.push({ date: e.Date, desc: 'دفع مصروف: ' + (e.Category || e.Description), a: this.num(e.Amount), b: 0, ref: { type: 'exp', rec: e } }));
       (this.data.AssetTx || []).filter(mine).forEach(t => rows.push(this.assetTxRow(t, t.Type === 'شراء' ? 'a' : 'b')));

@@ -1,5 +1,5 @@
 /* الأمان: صاحب الشركة والموافقات، قفل الفترة، مركز التنبيهات، النسخ اليومي، وجلسة القراءة */
-const APR_SHEETS = { Hold: ['Holds', 'Hold_ID'], Invoice: ['Transactions', 'Invoice_ID'], Transaction: ['Transactions', 'ID'], StockMove: ['StockMoves'], Sort: ['Sorts', 'Batch_ID'], Extract: ['Extracts', 'Batch_ID'],
+const APR_SHEETS = { Return: ['Transactions', 'Invoice_ID'], Hold: ['Holds', 'Hold_ID'], Invoice: ['Transactions', 'Invoice_ID'], Transaction: ['Transactions', 'ID'], StockMove: ['StockMoves'], Sort: ['Sorts', 'Batch_ID'], Extract: ['Extracts', 'Batch_ID'],
   Settlement: ['Settlements'], PartnerTx: ['PartnerTx', 'Batch_ID'], Payment: ['Payments'], CashCount: ['CashCounts'], WriteOff: ['WriteOffs'], Expense: ['Expenses'], CashTransfer: ['CashTransfers'],
   PartyTransfer: ['PartyTransfers'], Advance: ['Advances'], WorkerTx: ['WorkerTx'], AssetTx: ['AssetTx'], Material: ['Materials'], Party: ['Parties'], Worker: ['Workers'], Cashbox: ['Cashboxes'],
   Warehouse: ['Warehouses'], Partner: ['Partners'], Asset: ['Assets'] };

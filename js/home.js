@@ -17,7 +17,7 @@ window.KhordaParts.push(() => ({
         this.invoices.forEach(i => {
           if (!day(i.Date)) return;
           const kg = i.lines.reduce((s, l) => s + (this.isKgMat(this.materialById(l.Material_ID)) ? this.num(l.Qty) : 0), 0);
-          if (i.Type === 'شراء') { o.buy += i.Total; o.buyN++; o.buyKg += kg; } else if (i.Type === 'بيع') { o.sell += i.Total; o.sellN++; o.sellKg += kg; }
+          if (i.Type === 'شراء') { o.buy += i.Total; if (!i.Return_Of) o.buyN++; o.buyKg += kg; } else if (i.Type === 'بيع') { o.sell += i.Total; if (!i.Return_Of) o.sellN++; o.sellKg += kg; }
         });
         (this.data.Expenses || []).forEach(e => { if (day(e.Date)) { o.exp += this.num(e.Amount); o.expN++; } });
         (this.data.Payments || []).forEach(p => { if (day(p.Date)) { o.pay++; } });
@@ -30,7 +30,7 @@ window.KhordaParts.push(() => ({
       const me = String(this.user.username || '');
       const list = memo('homeRecent:' + me, this.data, () => {
         const out = [], mine = r => String(r.User || '') === me;
-        this.invoices.forEach(i => { if (mine(i)) out.push({ k: 'inv' + i.ID, date: i.Date, t: i.Type + ' · ' + (i.Party || '-'), s: this.invSummary(i), amt: i.Total, zero: i.Total <= 0 && i.lines.some(l => !this.num(l.Unit_Price)), ref: { type: 'inv', rec: i }, cls: i.Type === 'شراء' ? 'k-g' : 'k-b' }); });
+        this.invoices.forEach(i => { if (mine(i)) out.push({ k: 'inv' + i.ID, date: i.Date, t: (i.Return_Of ? 'مرتجع ' : '') + i.Type + ' · ' + (i.Party || '-'), s: this.invSummary(i), amt: i.Total, zero: i.Total <= 0 && i.lines.some(l => !this.num(l.Unit_Price)), ref: { type: 'inv', rec: i }, cls: i.Type === 'شراء' ? 'k-g' : 'k-b' }); });
         (this.data.Payments || []).forEach(p => { if (mine(p)) out.push({ k: 'pay' + p.ID, date: p.Date, t: 'سند ' + p.Type + ' · ' + p.Party, s: p.Notes || '', amt: this.num(p.Amount), ref: { type: 'pay', rec: p }, cls: p.Type === 'قبض' ? 'k-g' : 'k-r' }); });
         (this.data.Expenses || []).forEach(e => { if (mine(e) && !e.Ref_ID) out.push({ k: 'exp' + e.ID, date: e.Date, t: 'مصروف · ' + (e.Category || e.Description || ''), s: e.Category ? (e.Description || '') : '', amt: this.num(e.Amount), ref: { type: 'exp', rec: e }, cls: 'k-a' }); });
         (this.data.WorkerTx || []).forEach(w => { if (mine(w)) out.push({ k: 'wtx' + w.ID, date: w.Date, t: w.Type + ' · ' + this.workerName(w.Worker_ID), s: w.Notes || '', amt: this.num(w.Amount), ref: { type: 'wtx', rec: w }, cls: 'k-r' }); });

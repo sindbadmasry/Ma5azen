@@ -34,6 +34,8 @@ window.KhordaParts.push(() => ({
       return l;
     },
     openInvoice(type, mat, inv) {
+      if (inv && inv.Return_Of) return this.notify('المرتجع مابيتعدّلش — احذفه وسجّله من تاني', 'error');
+      if (inv && this.returnsOf(inv.ID).length) return this.notify('الفاتورة دي عليها مرتجع — احذف المرتجع الأول عشان تعدّلها', 'error');
       if (inv) {
         const cash = inv.Party === 'مورد نقدي' || inv.Party === 'عميل نقدي';
         this.invForm = {
@@ -278,10 +280,11 @@ window.KhordaParts.push(() => ({
       return [q ? 'خصم وزن ' + this.qtyT(q, this.unitOf(t.Material_ID)) : '', a ? 'خصم ' + this.fmt(a) + ' ج' : ''].filter(Boolean).join(' + ');
     },
     waInvoice(inv) {
+      const ret = !!inv.Return_Of; if (ret) inv = this.posInv(inv);
       const lines = inv.lines.map(l => '• ' + l.Material_Name + ': ' + this.txQtyText(l) + ' × ' + this.fmt(this.txPrice(l)) + (this.discText(l) ? ' (' + this.discText(l) + ')' : '') + ' = ' + this.fmt(l.Total));
       const rest = inv.Total - inv.Paid;
-      const parts = [this.shopName, 'فاتورة ' + inv.Type + ' رقم ' + inv.ID, 'التاريخ: ' + this.fmtDate(inv.Date, true), inv.Truck_No ? 'رقم العربية: ' + inv.Truck_No : '', '', ...lines, '',
-        'الإجمالي: ' + this.fmt(inv.Total) + ' ج', 'المدفوع: ' + this.fmt(inv.Paid) + ' ج', rest > 0.001 ? 'المتبقي: ' + this.fmt(rest) + ' ج' : ''];
+      const parts = [this.shopName, (ret ? 'مرتجع ' : 'فاتورة ') + inv.Type + ' رقم ' + inv.ID, ret ? 'عن فاتورة رقم: ' + inv.Return_Of : '', 'التاريخ: ' + this.fmtDate(inv.Date, true), inv.Truck_No ? 'رقم العربية: ' + inv.Truck_No : '', '', ...lines, '',
+        'الإجمالي: ' + this.fmt(inv.Total) + ' ج', (ret ? 'اترد: ' : 'المدفوع: ') + this.fmt(inv.Paid) + ' ج', rest > 0.001 ? (ret ? 'على الحساب: ' : 'المتبقي: ') + this.fmt(rest) + ' ج' : ''];
       if (!this.limited && inv.Party !== 'عميل نقدي' && inv.Party !== 'مورد نقدي') parts.push('رصيد الحساب الحالي: ' + this.balanceText(this.partyBalance(inv.Party)));
       this.waOpen(this.partyPhone(inv.Party), parts.filter((x, i, a) => x !== '' || a[i - 1] !== '').join('\n'));
     },

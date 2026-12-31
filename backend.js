@@ -7,14 +7,15 @@
  * الخدمات الخارجية (التخزين، التشفير، الملفات) يوفرها المحرك عبر الكائن HOST.
  */
 
-const SCHEMA_VERSION = '15';
+const SCHEMA_VERSION = '16';
 
 const SHEETS = {
   Warehouses:    ['ID', 'Name', 'Location', 'Cashbox_ID', 'Notes', 'Created_At'],
   Cashboxes:     ['ID', 'Name', 'Warehouse_ID', 'Is_General', 'Opening_Balance', 'Notes', 'Created_At'],
   Materials:     ['ID', 'Name', 'Unit', 'Buy_Price', 'Sell_Price', 'Stock', 'Avg_Cost', 'Min_Stock', 'Notes', 'Created_At', 'Category', 'Packages', 'For_Sorting', 'Extract_Price'],
   Stock:         ['Material_ID', 'Warehouse_ID', 'Qty'],
-  Transactions:  ['ID', 'Date', 'Type', 'Party', 'Material_ID', 'Material_Name', 'Gross', 'Tare', 'Qty', 'Unit_Price', 'Total', 'Paid', 'Cost_Total', 'Notes', 'User', 'Warehouse_ID', 'Cashbox_ID', 'Advance_Holder', 'Pack_Name', 'Pack_Factor', 'Pack_Qty', 'Edited_By', 'Edited_At', 'Invoice_ID', 'Truck_No', 'Driver', 'Photos', 'Partner_ID', 'Disc_Qty', 'Disc_Amount', 'Vehicle_ID'],
+  // المرتجع: نفس النوع بكمية وقيمة ومدفوع وتكلفة بالسالب ، Return_Of = الفاتورة الأصلية ، Return_Line = سطرها
+  Transactions:  ['ID', 'Date', 'Type', 'Party', 'Material_ID', 'Material_Name', 'Gross', 'Tare', 'Qty', 'Unit_Price', 'Total', 'Paid', 'Cost_Total', 'Notes', 'User', 'Warehouse_ID', 'Cashbox_ID', 'Advance_Holder', 'Pack_Name', 'Pack_Factor', 'Pack_Qty', 'Edited_By', 'Edited_At', 'Invoice_ID', 'Truck_No', 'Driver', 'Photos', 'Partner_ID', 'Disc_Qty', 'Disc_Amount', 'Vehicle_ID', 'Return_Of', 'Return_Line'],
   // فواتير تحت المعاينة: البضاعة اتحركت والسعر لسه مش نهائي. Status = معلق ← اعتمد (بقت فاتورة Invoice_ID) أو رجع
   Holds:         ['ID', 'Hold_ID', 'Date', 'Type', 'Party', 'Material_ID', 'Material_Name', 'Gross', 'Tare', 'Qty', 'Unit_Price', 'Total', 'Value', 'Notes', 'User', 'Warehouse_ID', 'Pack_Name', 'Pack_Factor', 'Pack_Qty', 'Truck_No', 'Driver', 'Photos', 'Disc_Qty', 'Disc_Amount', 'Vehicle_ID', 'Status', 'Invoice_ID', 'Reason', 'Decided_By', 'Decided_At', 'Edited_By', 'Edited_At'],
   StockMoves:    ['ID', 'Date', 'Type', 'Material_ID', 'Material_Name', 'From_Warehouse', 'To_Warehouse', 'Qty_Sent', 'Qty_Received', 'Waste_Qty', 'Cost_Value', 'Notes', 'User', 'Pack_Name', 'Pack_Factor', 'Edited_By', 'Edited_At'],
@@ -144,6 +145,7 @@ function runAction_(action, data, user) {
     saveTransaction:    addOrAdminEdit(() => saveInvoice_(singleLine_(data), user)),
     deleteInvoice:      admin(() => withCost_(invoiceMats_(data.id), [], null, true, () => deleteInvoice_(data.id, user))),
     deleteTransaction:  admin(() => deleteInvoice_(data.id, user)),
+    saveReturn:         admin(() => withCost_([], invoiceMats_(data.Return_Of), null, true, () => saveReturn_(data, user))),
     // فواتير تحت المعاينة
     saveHold:           addOrAdminEdit(() => withCost_(data.ID ? holdMats_(data.ID) : [], (Array.isArray(data.lines) ? data.lines : []).map(l => l && l.Material_ID), data.Date, !!data.ID, () => saveHold_(data, user))),
     decideHold:         admin(() => withCost_(holdMats_(data.id), ((data.invoice || {}).lines || []).map(l => l && l.Material_ID), null, true, () => decideHold_(data, user))),
@@ -238,7 +240,7 @@ const OWNER_ACTIONS = ['addUser', 'updateUser', 'deleteUser', 'closePeriod', 're
 // حاجات بتتنفذ على طول من غير موافقة حتى لو الموافقة شغالة
 const FREE_ACTIONS = ['saveAttendance', 'uploadPhoto', 'changePassword', 'decideApproval', 'cancelApproval', 'saveSetting'];
 // تعديل/حذف حاجات مهمة حتى من غير ID
-const RISKY_ACTIONS = ['rebuildCosts', 'distributeProfit', 'saveOpenings', 'saveOpeningStock', 'saveOpeningCash', 'setEquityBase', 'unsellAsset', 'savePrices'];
+const RISKY_ACTIONS = ['rebuildCosts', 'distributeProfit', 'saveOpenings', 'saveOpeningStock', 'saveOpeningCash', 'setEquityBase', 'unsellAsset', 'savePrices', 'saveReturn'];
 /* صلاحيات الموظف بالتفصيل (Settings.Perms = { اسم: { deny: [...], noPrice: true } }) — المدير مش بيتقيد */
 const PERM_ACTIONS = {
   sell: { n: 'البيع' }, buy: { n: 'الشراء' },
@@ -293,7 +295,7 @@ function needsApproval_(action, data, user) {
   const limit = num_(settingValue_('Approval_Limit'));
   return limit > 0 && approvalAmount_(action, data) >= limit;
 }
-const APPROVAL_NAMES = { Hold: 'فاتورة تحت المعاينة', Invoice: 'فاتورة', Transaction: 'فاتورة', StockMove: 'حركة مخزن', Sort: 'فرز', Extract: 'استخلاص', Settlement: 'تصفية', Partner: 'شريك', PartnerTx: 'حركة شريك',
+const APPROVAL_NAMES = { Return: 'مرتجع فاتورة', Hold: 'فاتورة تحت المعاينة', Invoice: 'فاتورة', Transaction: 'فاتورة', StockMove: 'حركة مخزن', Sort: 'فرز', Extract: 'استخلاص', Settlement: 'تصفية', Partner: 'شريك', PartnerTx: 'حركة شريك',
   Payment: 'سند', CashCount: 'جرد خزنة', WriteOff: 'شطب', Expense: 'مصروف', CashTransfer: 'تحويل خزنة', PartyTransfer: 'تحويل بين حسابين', Advance: 'سلفة/عهدة',
   Worker: 'عامل', WorkerTx: 'حركة عامل', Material: 'صنف', Cheque: 'شيك', Vehicle: 'عربية', Warehouse: 'مخزن', Cashbox: 'خزنة', Asset: 'أصل', AssetTx: 'حركة أصل', Party: 'عميل/مورد', OpeningStock: 'بضاعة أول المدة' };
 function approvalSummary_(action, data) {
@@ -340,7 +342,7 @@ function cancelApproval_(data, user) {
   return { success: true };
 }
 /* قفل الفترة: محدش يضيف أو يعدّل أو يحذف عملية بتاريخ لحد يوم القفل */
-const LOCK_SHEETS = { Hold: ['Holds', 'Hold_ID'], Invoice: ['Transactions', 'Invoice_ID'], Transaction: ['Transactions', 'ID'], StockMove: ['StockMoves'], Sort: ['Sorts', 'Batch_ID'], Extract: ['Extracts', 'Batch_ID'],
+const LOCK_SHEETS = { Return: ['Transactions', 'Invoice_ID'], Hold: ['Holds', 'Hold_ID'], Invoice: ['Transactions', 'Invoice_ID'], Transaction: ['Transactions', 'ID'], StockMove: ['StockMoves'], Sort: ['Sorts', 'Batch_ID'], Extract: ['Extracts', 'Batch_ID'],
   Settlement: ['Settlements'], PartnerTx: ['PartnerTx', 'Batch_ID'], Payment: ['Payments'], CashCount: ['CashCounts'], WriteOff: ['WriteOffs'], Expense: ['Expenses'], CashTransfer: ['CashTransfers'],
   PartyTransfer: ['PartyTransfers'], Advance: ['Advances'], WorkerTx: ['WorkerTx'], AssetTx: ['AssetTx'], Attendance: ['Attendance'], Cheque: ['Cheques'] };
 const LOCK_OPENINGS = ['saveOpenings', 'saveOpeningStock', 'deleteOpeningStock', 'saveOpeningCash', 'setEquityBase'];
@@ -1062,6 +1064,8 @@ function saveInvoice_(data, user) {
   if (!data.ID) return createInvoice_(data, user, {});
   const old = invoiceLines_(data.ID);
   if (!old.length) throw new Error('الفاتورة غير موجودة (ربما تم إقفال فترتها)');
+  if (clean_(old[0].Return_Of)) throw new Error('المرتجع مابيتعدّلش — احذفه وسجّله من تاني');
+  noReturns_(data.ID);
   const oldInput = invoiceInput_(old);
   removeTransport_(data.ID);
   removeTax_(data.ID);
@@ -1203,6 +1207,9 @@ function removeTransactionLine_(t) {
       }
       adjustStock_(mat.ID, whId, -qty);
     } else {
+      // حذف مرتجع بيع: البضاعة بتخرج بنفس القيمة اللي رجعت بيها
+      const left = num_(mat.Stock) + qty;
+      if (qty < 0 && left > 0.0001) updateRow_('Materials', mat._row, { Avg_Cost: round_(Math.max(num_(mat.Stock) * matCost_(mat) + num_(t.Cost_Total), 0) / left, 6) });
       adjustStock_(mat.ID, whId, qty);
     }
   }
@@ -1220,11 +1227,88 @@ function deleteInvoice_(id, user) {
     if (t) lines = invoiceLines_(t.Invoice_ID || t.ID);
   }
   if (!lines.length) throw new Error('الفاتورة غير موجودة');
+  noReturns_(lines[0].Invoice_ID || lines[0].ID);
   audit_(user, 'حذف', 'Transactions', lines[0].Invoice_ID || lines[0].ID, lines, null);
   removeTransport_(lines[0].Invoice_ID || lines[0].ID);
   removeTax_(lines[0].Invoice_ID || lines[0].ID);
   removeInvoiceLines_(lines);
   return { success: true };
+}
+
+/* ====================== المرتجعات ======================
+ * المرتجع سطور في الفواتير بالسالب (كمية وقيمة ومدفوع وتكلفة)، فبيتخصم لوحده من الحساب والمبيعات والأرباح.
+ * مرتجع البيع بيدخل بنفس التكلفة اللي خرج بيها ، ومرتجع الشراء بيخرج بتكلفة شرائه (retOutCost_) والفرق عن قيمته في فروق الهالك */
+function returnsOf_(invId) { return readSheet_('Transactions').filter(t => String(t.Return_Of) === String(invId)); }
+function noReturns_(invId) { if (returnsOf_(invId).length) throw new Error('الفاتورة دي عليها مرتجع — احذف المرتجع الأول'); }
+/** قيمة خروج بضاعة راجعة للمورد (base = تكلفة شرائها). لو البضاعة اتخلطت واتباع أغلبها والمتوسط هيتشوّه: بمتوسط التكلفة */
+function retOutCost_(stock, avg, q, base) {
+  const s = Math.max(stock, 0), rem = s - q;
+  if (rem <= 0.0001) return { v: q * avg, avg: avg };
+  const next = (s * avg - base) / rem;
+  return Math.abs(next - avg) <= avg * 0.2 ? { v: base, avg: round_(next, 6) } : { v: q * avg, avg: avg };
+}
+/** { Return_Of, Date, Paid, lines: [{ Line, Qty (بوحدة الصنف), Total }], Notes } */
+function saveReturn_(data, user) {
+  if (data.ID) throw new Error('المرتجع مابيتعدّلش — احذفه وسجّله من تاني');
+  const orig = invoiceLines_(data.Return_Of).map(l => Object.assign({}, l));
+  if (!orig.length) throw new Error('الفاتورة الأصلية غير موجودة (ربما تم إقفال فترتها)');
+  const o = orig[0], buy = o.Type === 'شراء', origId = clean_(o.Invoice_ID) || o.ID;
+  if (clean_(o.Return_Of)) throw new Error('ده مرتجع أصلاً');
+  const wh = resolveWarehouse_(o.Warehouse_ID), date = dateOf_(data.Date), before = returnsOf_(origId);
+  checkWh_(user, wh.ID);
+  if (dayKey_(date) < dayKey_(o.Date)) throw new Error('تاريخ المرتجع قبل تاريخ الفاتورة');
+  const seen = {};
+  const lines = (Array.isArray(data.lines) ? data.lines : []).filter(l => num_(l && l.Qty) !== 0).map(l => {
+    const src = orig.find(x => String(x.ID) === String(l.Line)), q = round_(num_(l.Qty));
+    if (!src || seen[l.Line]) throw new Error('سطر المرتجع مش من الفاتورة دي');
+    seen[l.Line] = true;
+    const mat = findById_('Materials', src.Material_ID);
+    if (!mat) throw new Error('الصنف ' + src.Material_Name + ' غير موجود');
+    const past = before.filter(b => String(b.Return_Line) === String(src.ID)), left = round_(num_(src.Qty) + past.reduce((s, b) => s + num_(b.Qty), 0));
+    if (q < 0 || q > left + 0.0001) throw new Error('أقصى كمية ترجع من ' + src.Material_Name + ' هي ' + left + ' ' + mat.Unit);
+    // آخر جزء بياخد باقي القيمة بالظبط
+    const worth = q >= left - 0.0001 ? round_(num_(src.Total) + past.reduce((s, b) => s + num_(b.Total), 0), 2) : round_(num_(src.Total) * q / num_(src.Qty), 2);
+    const max = round_(num_(src.Total) * q / num_(src.Qty), 2);
+    const total = l.Total === '' || l.Total === undefined || l.Total === null ? Math.max(Math.min(worth, max + 0.05), 0) : round_(num_(l.Total), 2);
+    if (total < 0 || total > max + 0.05) throw new Error('قيمة مرتجع ' + src.Material_Name + ' أكبر من قيمتها في الفاتورة');
+    return { src: src, matId: mat.ID, q: q, total: total, cost: num_(src.Cost_Total) * q / num_(src.Qty) };
+  });
+  if (!lines.length) throw new Error('اكتب الكمية اللي رجعت');
+  if (buy) {
+    const need = {};
+    lines.forEach(l => { need[l.matId] = (need[l.matId] || 0) + l.q; });
+    Object.keys(need).forEach(id => { const a = stockQty_(id, wh.ID); if (need[id] > a + 0.0001) { const m = findById_('Materials', id); throw new Error('المتاح من ' + m.Name + ' في ' + wh.Name + ' هو ' + a + ' ' + m.Unit + ' فقط'); } });
+  }
+  const total = round_(lines.reduce((s, l) => s + l.total, 0), 2), named = o.Party !== 'مورد نقدي' && o.Party !== 'عميل نقدي';
+  const paid = data.Paid === '' || data.Paid === undefined || data.Paid === null ? (named ? 0 : total) : round_(num_(data.Paid), 2);
+  if (paid < 0 || paid > total + 0.001) throw new Error('المبلغ المرتجع أكبر من قيمة المرتجع');
+  if (!named && Math.abs(paid - total) > 0.001) throw new Error('الفاتورة نقدي من غير اسم، فلازم المبلغ كله يترد');
+  const money = resolveMoney_(data, wh, !buy, true);
+  checkMoney_(user, money);
+  const id = newId_(buy ? 'PR' : 'SR');
+  let left = paid;
+  lines.forEach((l, i) => {
+    const mat = findById_('Materials', l.matId), src = l.src, f = clean_(src.Pack_Name) ? num_(src.Pack_Factor) || 1 : 1, stock = num_(mat.Stock), avg = matCost_(mat);
+    const pay = i === lines.length - 1 ? round_(left, 2) : (total > 0 ? round_(paid * l.total / total, 2) : 0);
+    left -= pay;
+    let cost = l.cost, next;
+    if (buy) { const r = retOutCost_(stock, avg, l.q, l.cost); cost = r.v; next = r.avg; } else next = (Math.max(stock, 0) * avg + cost) / (Math.max(stock, 0) + l.q);
+    updateRow_('Materials', mat._row, { Avg_Cost: round_(next, 6) });
+    adjustStock_(mat.ID, wh.ID, buy ? -l.q : l.q);
+    appendObj_('Transactions', {
+      ID: id + '-' + (i + 1), Invoice_ID: id, Return_Of: origId, Return_Line: src.ID, Date: date, Type: o.Type, Party: o.Party, Material_ID: mat.ID, Material_Name: mat.Name, Qty: -l.q,
+      Unit_Price: round_(l.total / (l.q / f), 6), Total: -l.total, Paid: -pay, Cost_Total: -round_(cost, 2), Notes: clean_(data.Notes), User: user.username, Warehouse_ID: wh.ID,
+      Cashbox_ID: money.Cashbox_ID, Advance_Holder: money.Advance_Holder, Partner_ID: money.Partner_ID, Pack_Name: src.Pack_Name, Pack_Factor: src.Pack_Factor, Pack_Qty: clean_(src.Pack_Name) ? -round_(l.q / f) : '',
+      Truck_No: clean_(data.Truck_No), Driver: clean_(data.Driver)
+    });
+  });
+  const tax = readSheet_('Taxes').find(x => String(x.Ref_ID) === String(origId));
+  if (tax && total > 0) {
+    const amount = round_(total * num_(tax.Rate) / 100, 2), full = paid >= total - 0.001 && !money.Advance_Holder && !money.Partner_ID;
+    if (amount > 0) appendObj_('Taxes', { ID: 'TAX-' + id, Date: date, Ref_ID: id, Kind: tax.Kind, Party: o.Party, Base: -total, Rate: tax.Rate, Amount: -amount, Paid: full ? -amount : 0, Cashbox_ID: full ? money.Cashbox_ID : '', User: user.username });
+  }
+  audit_(user, 'مرتجع', 'Transactions', id, null, invoiceLines_(id));
+  return { success: true, id: id, total: total };
 }
 
 /* ====================== فواتير تحت المعاينة ======================
@@ -2670,19 +2754,22 @@ function closePeriod_(data, user) {
     const inv = String(t.Invoice_ID || t.ID);
     const firstLine = !invSeen[inv];
     invSeen[inv] = true;
+    const ret = !!clean_(t.Return_Of);
     if (t.Type === 'بيع') {
-      inn(t, paid);
+      if (ret) out(t, -paid); else inn(t, paid);
       if (clean_(t.Partner_ID)) S.partners.collected += paid;
       add(partyD, t.Party, due);
-      S.sales.count++; S.sales.total += tot; S.sales.paid += paid; S.sales.cost += num_(t.Cost_Total);
-      if (firstLine) S.sales.invoices++;
+      if (!ret) S.sales.count++;
+      S.sales.total += tot; S.sales.paid += paid; S.sales.cost += num_(t.Cost_Total);
+      if (firstLine && !ret) S.sales.invoices++;
       mr.sellQty += num_(t.Qty); mr.sellValue += tot;
     } else {
       out(t, paid);
       if (clean_(t.Partner_ID)) S.partners.paidForCompany += paid;
       add(partyD, t.Party, -due);
-      S.purchases.count++; S.purchases.total += tot; S.purchases.paid += paid;
-      if (firstLine) S.purchases.invoices++;
+      if (!ret) S.purchases.count++; else S.waste.value += tot - num_(t.Cost_Total);
+      S.purchases.total += tot; S.purchases.paid += paid;
+      if (firstLine && !ret) S.purchases.invoices++;
       mr.buyQty += num_(t.Qty); mr.buyValue += tot;
     }
   });
@@ -2874,7 +2961,11 @@ function costEvents_(matId) {
   openingStockList_().filter(r => String(r.Material_ID) === id).forEach(r => push(null, r.ID, { q: num_(r.Qty), v: num_(r.Qty) * num_(r.Cost), opening: true }));
   readSheet_('Transactions').filter(t => String(t.Material_ID) === id).forEach(t => {
     const q = num_(t.Qty);
-    if (t.Type === 'شراء') push(t.Date, t.ID, { q, v: t.Cost_Total === '' || t.Cost_Total === undefined || t.Cost_Total === null ? num_(t.Total) : num_(t.Cost_Total) });
+    if (q < 0) {
+      const src = findById_('Transactions', t.Return_Line), of = clean_(t.Return_Line), tie = { sheet: 'Transactions', rec: t, field: 'Cost_Total' };
+      if (t.Type === 'شراء') push(t.Date, t.ID, Object.assign({ q: q, retOut: src ? num_(src.Cost_Total) * -q / num_(src.Qty) : -num_(t.Cost_Total) }, tie));
+      else push(t.Date, t.ID, Object.assign({ q: -q, v: -num_(t.Cost_Total), retOf: of }, tie));
+    } else if (t.Type === 'شراء') push(t.Date, t.ID, { q, v: t.Cost_Total === '' || t.Cost_Total === undefined || t.Cost_Total === null ? num_(t.Total) : num_(t.Cost_Total) });
     else push(t.Date, t.ID, { q: -q, sheet: 'Transactions', rec: t, field: 'Cost_Total', cq: q });
   });
   // تحت المعاينة: الشراء داخل بقيمته المتوقعة، والبيع خارج بتكلفته لحساب «بضاعة عند العملاء للمعاينة»
@@ -2907,12 +2998,13 @@ function costReplay_(mat, until) {
   }
   if (until !== undefined) ev = ev.filter(e => e.t <= until);
   if (!base && !avg) { const pr = readSheet_('Prices').filter(p => String(p.Material_ID) === String(mat.ID)).sort((a, b) => new Date(a.Date) - new Date(b.Date))[0]; avg = pr ? num_(pr.Buy_Price) : 0; }
-  const fixes = [], pend = [];
-  const done = (e, cost) => { if (!e.rec) return; const c = round_(cost, 2); if (Math.abs(num_(e.rec[e.field]) - c) > 0.005) fixes.push({ sheet: e.sheet, rec: e.rec, field: e.field, from: num_(e.rec[e.field]), to: c }); };
+  const fixes = [], pend = [], unit0 = {};
+  const done = (e, cost) => { if (!e.rec) return; if (e.cq > 0) unit0[e.rec.ID] = cost / e.cq; const c = round_(cost, 2); if (Math.abs(num_(e.rec[e.field]) - c) > 0.005) fixes.push({ sheet: e.sheet, rec: e.rec, field: e.field, from: num_(e.rec[e.field]), to: c }); };
   ev.forEach(e => {
     if (e.q > 0) {
       // إضافة مخزون / زيادة جرد: بتدخل بمتوسط وقتها، وقيمتها (بالسالب) بتتسجل على الحركة
-      if (e.rec) { const a = stock > 1e-9 ? avg : (avg || num_(mat.Buy_Price)); e.v = e.q * a; done(e, -e.q * a); }
+      if (e.retOf !== undefined) { if (unit0[e.retOf] !== undefined) e.v = e.q * unit0[e.retOf]; done(e, -e.v); }
+      else if (e.rec) { const a = stock > 1e-9 ? avg : (avg || num_(mat.Buy_Price)); e.v = e.q * a; done(e, -e.q * a); }
       // اللي اتباع قبل ما يدخل (بالتاريخ) بياخد تكلفة أول دخول بعده
       let q = e.q, v = e.v !== undefined ? e.v : e.q * avg;
       const unit = v / q;
@@ -2923,6 +3015,9 @@ function costReplay_(mat, until) {
       }
       stock = round_(stock + e.q);
       if (q > 1e-9 && e.v !== undefined) { const b = Math.max(stock - q, 0); avg = round_((b * avg + v) / (b + q), 6); }
+    } else if (e.retOut !== undefined) {
+      const r = retOutCost_(stock, stock > 1e-9 ? avg : (avg || num_(mat.Buy_Price)), -e.q, e.retOut);
+      done(e, -r.v); avg = r.avg; stock = round_(stock + e.q);
     } else if (e.q < 0 && e.ov) {
       // فرز: الأصل بيخسر قيمة النواتج + الهالك بمتوسط وقتها (والباقي متوسطه بيتغير)، ولو خلص بيطلع بقيمته كلها
       const a = stock > 1e-9 ? avg : (avg || num_(mat.Buy_Price)), before = Math.max(stock, 0) * avg, ns = round_(stock + e.q);

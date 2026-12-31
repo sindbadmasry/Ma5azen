@@ -189,7 +189,7 @@ window.KhordaParts.push(() => ({
           const id = t.Invoice_ID || t.ID;
           let inv = map[id];
           if (!inv) {
-            inv = map[id] = { ID: id, Type: t.Type, Date: t.Date, Party: t.Party, Warehouse_ID: t.Warehouse_ID, Cashbox_ID: t.Cashbox_ID, Advance_Holder: t.Advance_Holder, Partner_ID: t.Partner_ID, Notes: t.Notes, User: t.User, Edited_By: t.Edited_By, Truck_No: t.Truck_No, Driver: t.Driver, Photos: t.Photos, lines: [], Total: 0, Paid: 0, Cost: 0 };
+            inv = map[id] = { ID: id, Type: t.Type, Date: t.Date, Party: t.Party, Warehouse_ID: t.Warehouse_ID, Cashbox_ID: t.Cashbox_ID, Advance_Holder: t.Advance_Holder, Partner_ID: t.Partner_ID, Notes: t.Notes, User: t.User, Edited_By: t.Edited_By, Truck_No: t.Truck_No, Driver: t.Driver, Photos: t.Photos, Return_Of: t.Return_Of || '', lines: [], Total: 0, Paid: 0, Cost: 0 };
             list.push(inv);
           }
           inv.lines.push(t); inv.Total += this.num(t.Total); inv.Paid += this.num(t.Paid); inv.Cost += this.num(t.Cost_Total);
@@ -392,12 +392,12 @@ window.KhordaParts.push(() => ({
       const inW = id => !wh || String(id) === String(wh);
       const s = { buyTotal: 0, buyCount: 0, sellTotal: 0, sellCount: 0, grossProfit: 0, expenses: 0, salaries: 0, wasteLoss: 0, sortGain: 0, partnerGoods: 0, cashDiff: 0, writeOffs: 0, netProfit: 0 };
       this.invoices.filter(i => inR(i.Date) && inW(this.txWh(i))).forEach(i => {
-        if (i.Type === 'شراء') { s.buyTotal += i.Total; s.buyCount++; }
-        else { s.sellTotal += i.Total; s.sellCount++; s.grossProfit += i.Total - i.Cost; }
+        if (i.Type === 'شراء') { s.buyTotal += i.Total; if (i.Return_Of) s.wasteLoss += i.Total - i.Cost; else s.buyCount++; }
+        else { s.sellTotal += i.Total; if (!i.Return_Of) s.sellCount++; s.grossProfit += i.Total - i.Cost; }
       });
       s.expenses = (this.data.Expenses || []).filter(e => inR(e.Date) && inW(e.Warehouse_ID)).reduce((a, e) => a + this.plExp(e), 0);
       s.salaries = (this.data.WorkerTx || []).filter(t => inR(t.Date) && inW(t.Warehouse_ID)).reduce((a, t) => a + this.salaryCost(t), 0);
-      s.wasteLoss = (this.data.StockMoves || []).filter(m => inR(m.Date) && inW(m.Type === 'نقل' ? m.To_Warehouse : m.From_Warehouse)).reduce((a, m) => a + this.num(m.Cost_Value), 0);
+      s.wasteLoss += (this.data.StockMoves || []).filter(m => inR(m.Date) && inW(m.Type === 'نقل' ? m.To_Warehouse : m.From_Warehouse)).reduce((a, m) => a + this.num(m.Cost_Value), 0);
       // مكسب الفرز: القديم بالدفعات + المكسب المبكر للاستخلاص + مكسب/خسارة التصفيات
       s.sortGain = (this.data.Sorts || []).filter(r => inR(r.Date) && inW(r.Warehouse_ID)).reduce((a, r) => a + (r.Role === 'خام' ? -1 : 1) * this.num(r.Value), 0)
         + (this.data.Extracts || []).filter(r => inR(r.Date) && inW(r.Warehouse_ID)).reduce((a, r) => a + this.num(r.Gain), 0)
@@ -502,6 +502,7 @@ window.KhordaParts.push(() => ({
         // كل الفواتير تظهر (حتى المدفوعة بالكامل): قيمة الفاتورة في عمود والمدفوع في العمود التاني
         const sale = i.Type === 'بيع', total = this.num(i.Total), paid = this.num(i.Paid);
         if (Math.abs(total) < 0.001 && Math.abs(paid) < 0.001) return;
+        if (i.Return_Of) { const z = this.posInv(i); rows.push({ date: i.Date, desc: 'مرتجع ' + i.Type + ': ' + this.invSummary(z) + ' = ' + this.fmt(z.Total) + (z.Paid ? ' (اترد ' + this.fmt(z.Paid) + ')' : ''), a: sale ? z.Paid : z.Total, b: sale ? z.Total : z.Paid, ref: { type: 'inv', rec: i } }); return; }
         rows.push({ date: i.Date, desc: 'فاتورة ' + i.Type + ': ' + this.invSummary(i) + ' = ' + this.fmt(total) + ' (مدفوع ' + this.fmt(paid) + ')', a: sale ? total : paid, b: sale ? paid : total, ref: { type: 'inv', rec: i } });
       });
       (this.data.Payments || []).filter(p => String(p.Party).trim() === name).forEach(p => {
@@ -535,6 +536,7 @@ window.KhordaParts.push(() => ({
       if (!cb) return [];
       const rows = this.openingRow(cb.Opening_Balance, 'رصيد افتتاحي');
       this.invoices.filter(i => this.moneyCb(i) === id && i.Paid).forEach(i => {
+        if (i.Return_Of) { rows.push({ date: i.Date, desc: 'مرتجع ' + i.Type + ' - ' + i.Party + ' (' + this.invSummary(this.posInv(i)) + ')', a: i.Type === 'شراء' ? -i.Paid : 0, b: i.Type === 'بيع' ? -i.Paid : 0, ref: { type: 'inv', rec: i } }); return; }
         rows.push({ date: i.Date, desc: 'فاتورة ' + i.Type + ' - ' + i.Party + ' (' + this.invSummary(i) + ')', a: i.Type === 'بيع' ? i.Paid : 0, b: i.Type === 'شراء' ? i.Paid : 0, ref: { type: 'inv', rec: i } });
       });
       (this.data.Payments || []).filter(p => this.moneyCb(p) === id).forEach(p => rows.push({ date: p.Date, desc: 'سند ' + p.Type + ' - ' + p.Party, a: p.Type === 'قبض' ? this.num(p.Amount) : 0, b: p.Type === 'صرف' ? this.num(p.Amount) : 0, ref: { type: 'pay', rec: p } }));
@@ -568,7 +570,7 @@ window.KhordaParts.push(() => ({
         rows.push({ date: a.Date, desc: a.Type === 'صرف' ? 'استلام سلفة من ' + this.cbName(a.Cashbox_ID) : 'رد إلى ' + this.cbName(a.Cashbox_ID), a: a.Type === 'صرف' ? this.num(a.Amount) : 0, b: a.Type === 'رد' ? this.num(a.Amount) : 0, ref: { type: 'adv', rec: a } });
       });
       (this.data.Expenses || []).filter(mine).forEach(e => rows.push({ date: e.Date, desc: 'مصروف: ' + (e.Category || e.Description), a: 0, b: this.num(e.Amount), ref: { type: 'exp', rec: e } }));
-      this.invoices.filter(i => mine(i) && i.Paid).forEach(i => rows.push({ date: i.Date, desc: 'فاتورة شراء - ' + i.Party + ' (' + this.invSummary(i) + ')', a: 0, b: i.Paid, ref: { type: 'inv', rec: i } }));
+      this.invoices.filter(i => mine(i) && i.Paid).forEach(i => rows.push({ date: i.Date, desc: (i.Return_Of ? 'رد فلوس مرتجع ' + i.Type : 'فاتورة شراء') + ' - ' + i.Party + ' (' + this.invSummary(i.Return_Of ? this.posInv(i) : i) + ')', a: 0, b: Math.abs(i.Paid), ref: { type: 'inv', rec: i } }));
       (this.data.Payments || []).filter(mine).forEach(p => rows.push({ date: p.Date, desc: 'دفع لـ ' + p.Party, a: 0, b: this.num(p.Amount), ref: { type: 'pay', rec: p } }));
       (this.data.WorkerTx || []).filter(t => mine(t) && this.num(t.Amount)).forEach(t => rows.push({ date: t.Date, desc: (t.Type === 'راتب' ? 'راتب ' : 'سلفة ') + this.workerName(t.Worker_ID), a: 0, b: this.num(t.Amount), ref: { type: 'wtx', rec: t } }));
       (this.data.AssetTx || []).filter(mine).forEach(t => rows.push(this.assetTxRow(t, t.Type === 'بيع' ? 'a' : 'b')));

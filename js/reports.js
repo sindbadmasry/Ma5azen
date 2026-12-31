@@ -36,6 +36,7 @@ window.KhordaParts.push(() => ({
       const row = id => rows[id] || (rows[id] = { name: id ? this.whName(id) : 'عام (غير مرتبط بمخزن)', sales: 0, gross: 0, expenses: 0, salaries: 0, waste: 0 });
       this.warehouses.forEach(w => row(w.ID));
       this.transactions.filter(t => t.Type === 'بيع' && this.inRange(t.Date)).forEach(t => { const r = row(this.txWh(t)); r.sales += this.num(t.Total); r.gross += this.num(t.Total) - this.num(t.Cost_Total); });
+      this.invoices.filter(i => i.Return_Of && i.Type === 'شراء' && this.inRange(i.Date)).forEach(i => { row(this.txWh(i)).waste += i.Total - i.Cost; });
       (this.data.Expenses || []).filter(e => this.inRange(e.Date)).forEach(e => { row(e.Warehouse_ID || '').expenses += this.plExp(e); });
       (this.data.WorkerTx || []).filter(t => this.inRange(t.Date)).forEach(t => { row(t.Warehouse_ID || '').salaries += this.salaryCost(t); });
       (this.data.StockMoves || []).filter(m => this.inRange(m.Date)).forEach(m => { row(m.Type === 'نقل' ? m.To_Warehouse : m.From_Warehouse).waste += this.num(m.Cost_Value); });
@@ -85,7 +86,7 @@ window.KhordaParts.push(() => ({
       if (!x) return '';
       const plain = h => { const d = document.createElement('textarea'); d.innerHTML = String(h).replace(/<[^>]*>/g, ''); return d.value; }, L = Array.isArray(x) ? x : null, f = L ? L[0] || {} : x;
       const mats = a => a.map(l => l.Material_Name + ' ' + this.qtyT(l.Qty, this.unitOf(l.Material_ID))).join('، ');
-      if (sheet === 'Transactions') { const a = L || [x], sum = k => this.fmt(a.reduce((s, l) => s + this.num(l[k]), 0)); return 'فاتورة ' + (f.Type || '') + ' - ' + (f.Party || '') + ': ' + mats(a) + ' = ' + sum('Total') + ' (مدفوع ' + sum('Paid') + ')'; }
+      if (sheet === 'Transactions') { const a = L || [x], sum = k => this.fmt(a.reduce((s, l) => s + this.num(l[k]), 0)); return (f.Return_Of ? 'مرتجع ' : 'فاتورة ') + (f.Type || '') + ' - ' + (f.Party || '') + ': ' + mats(a) + ' = ' + sum('Total') + ' (مدفوع ' + sum('Paid') + ')'; }
       if (L && f.Material_ID && !f.Partner_ID) return (REV_SHEET[sheet] || SHEET_AR[sheet] || '') + (f.Source_Name ? ' من ' + f.Source_Name : '') + ': ' + mats(L);
       if (L) return L.map(l => this.auditDesc(sheet, l)).join(' / ');
       if (sheet === 'StockMoves' && x.Type) return plain(this.revMoveText(x));

@@ -44,7 +44,7 @@ window.KhordaParts.push(() => ({
     return memo('pricingAll:' + JSON.stringify(cfg), this.data, () => {
       const sales = {};
       this.transactions.forEach(t => {
-        if (t.Type === 'شراء') return;
+        if (t.Type === 'شراء' || t.Return_Of) return;
         const r = sales[t.Material_ID] || (sales[t.Material_ID] = { qty: 0, total: 0, cost: 0, n: 0, loss: 0, lossAmt: 0 });
         if (this.dateKey(t.Date) < load.from) return;
         const total = this.num(t.Total), cost = this.num(t.Cost_Total);
@@ -122,7 +122,7 @@ window.KhordaParts.push(() => ({
     if (!r) return null;
     const k = r.k || 1;
     const cfg = this.pricingCfg, load = this.pricingLoad;
-    const lines = this.transactions.filter(t => String(t.Material_ID) === String(r.id));
+    const lines = this.transactions.filter(t => String(t.Material_ID) === String(r.id) && !t.Return_Of);
     const buys = lines.filter(t => t.Type === 'شراء').sort(this.byDateDesc).slice(0, 5).map(t => {
       const q = this.num(t.Qty), c = this.num(t.Cost_Total) || this.num(t.Total);
       return { date: t.Date, party: t.Party, qty: q, unit: q ? this.round(c / q * k, 2) : 0, extra: this.round(c - this.num(t.Total)) };

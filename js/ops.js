@@ -73,7 +73,7 @@ window.KhordaParts.push(() => ({
     const inR = d => this.inRange(d), sale = tab === 'c', P = {};
     const row = n => P[n] || (P[n] = { name: n, total: 0, cost: 0, kg: 0, disc: 0, wo: 0, count: 0, discKg: 0, tr: 0, mats: {} });
     this.invoices.filter(i => inR(i.Date) && i.Type === (sale ? 'بيع' : 'شراء')).forEach(i => {
-      const r = row(String(i.Party).trim()); r.count++; r.total += this.num(i.Total); r.cost += this.num(i.Cost);
+      const r = row(String(i.Party).trim()); if (!i.Return_Of) r.count++; r.total += this.num(i.Total); r.cost += this.num(i.Cost);
       i.lines.forEach(l => {
         const kg = this.kgU(this.unitOf(l.Material_ID)) ? this.num(l.Qty) : 0; r.kg += kg; r.disc += this.num(l.Disc_Amount);
         if (kg) { r.discKg += this.num(l.Disc_Qty); const m = r.mats[l.Material_ID] || (r.mats[l.Material_ID] = { kg: 0, v: 0 }); m.kg += kg; m.v += this.num(l.Total); }

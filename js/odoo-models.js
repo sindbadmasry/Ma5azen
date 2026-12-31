@@ -41,21 +41,21 @@
   const xh = (x, head) => x.multiCo ? ['الشركة'].concat(head) : head, xr = (x, c, row) => x.multiCo ? [c.company.name].concat(row) : row;
 
   /* ===================== الفواتير ===================== */
-  const PAY_ST = { paid: ['مدفوعة', 'g'], part: ['مدفوع جزء', 'o'], due: ['آجل', 'r'], zero: ['بسعر صفر', 'n'] };
-  const paySt = r => r.Total <= 0 ? 'zero' : r.Total - r.Paid <= 0.009 ? 'paid' : r.Paid > 0.009 ? 'part' : 'due';
+  const PAY_ST = { paid: ['مدفوعة', 'g'], part: ['مدفوع جزء', 'o'], due: ['آجل', 'r'], zero: ['بسعر صفر', 'n'], ret: ['مرتجع', 'o'] };
+  const paySt = r => r.Return_Of ? 'ret' : r.Total <= 0 ? 'zero' : r.Total - r.Paid <= 0.009 ? 'paid' : r.Paid > 0.009 ? 'part' : 'due';
   const TYPES = { 'شراء': ['شراء', 'g'], 'بيع': ['بيع', 'b'] };
   M.inv = {
     name: 'الفواتير', rows: c => c.invoices, key: r => r.ID, date: r => r.Date, wh: (r, c) => c.txWh(r), sheet: 'Transactions', type: 'inv',
-    title: r => 'فاتورة ' + r.Type + ' — ' + (r.Party || '-'), sort: { k: 'Date', d: -1 },
+    title: r => (r.Return_Of ? 'مرتجع ' : 'فاتورة ') + r.Type + ' — ' + (r.Party || '-'), sort: { k: 'Date', d: -1 },
     search: (r, c) => [r.Party, r.Notes, r.Truck_No, r.Driver, r.ID, r.User].concat(r.lines.map(l => l.Material_Name)),
     fields: {
-      Date: date(), Type: F('text', 'النوع', r => r.Type, { g: 1, map: TYPES, h: r => flag(TYPES, r.Type, r) }),
+      Date: date(), Type: F('text', 'النوع', r => r.Type, { g: 1, map: TYPES, h: r => flag(TYPES, r.Type, r) + (r.Return_Of ? ' ' + B('مرتجع', 'o') : '') }),
       Party: F('text', 'العميل / المورد', r => r.Party, { g: 1, cls: 'o-b' }),
       Items: F('many', 'الأصناف', r => r.lines.map(l => l.Material_Name), { g: 1, cls: 'o-muted' }),
       Qty: F('qty', 'الكمية', (r, c) => linesQty(c, r.lines), { sum: 1 }),
       Wh: F('text', 'المخزن', (r, c) => c.whName(c.txWh(r)), { g: 1 }),
       Total: F('money', 'الإجمالي', r => r.Total, { sum: 1, cls: 'o-b' }), Paid: F('money', 'المدفوع', r => r.Paid, { sum: 1 }),
-      Rest: F('money', 'المتبقي', (r, c) => Math.max(0, c.round(r.Total - r.Paid)), { sum: 1, cls: (r) => r.Total - r.Paid > 0.009 ? 'o-red' : '' }),
+      Rest: F('money', 'المتبقي', (r, c) => r.Return_Of ? c.round(r.Total - r.Paid) : Math.max(0, c.round(r.Total - r.Paid)), { sum: 1, cls: (r) => r.Total - r.Paid > 0.009 ? 'o-red' : '' }),
       State: F('text', 'حالة الدفع', paySt, { g: 1, map: PAY_ST }),
       Cost: F('money', 'التكلفة', r => r.Type === SELL ? r.Cost : '', { sum: 1, show: seeAll }),
       Profit: F('money', 'مجمل الربح', (r, c) => r.Type === SELL ? c.round(r.Total - r.Cost) : '', { sum: 1, show: seeAll, cls: r => r.Type === SELL && r.Total < r.Cost - 0.009 ? 'o-red' : '' }),
@@ -68,10 +68,10 @@
     },
     list: ['Date', 'Type', 'Party', 'Items', 'Qty', 'Wh', 'Total', 'Paid', 'Rest', 'User'], xl: ['Type', 'Src', 'Truck', 'Driver', 'Notes', 'User'],
     xls: (x, rows) => [{ name: 'أصناف الفواتير', head: xh(x, ['التاريخ', 'النوع', 'العميل / المورد', 'الصنف', 'الكمية', 'الوحدة', 'السعر', 'القيمة']), rows: rows.flatMap(({ c, r }) => r.lines.map(l => { const u = c.unitOf(l.Material_ID); return xr(x, c, [c.xd(r.Date), r.Type, r.Party, l.Material_Name, c.xq(l.Qty, u), c.unitT(u), c.xp(l.Unit_Price, u), c.xn(l.Total)]); })) }],
-    wa: (r, c) => ({ t: (r.Type === BUY ? '🟢 شراء' : '🟠 بيع') + ' — ' + r.Party + ': ' + c.invSummary(r) + ' = ' + egp(c, r.Total) + (r.Total - r.Paid > 0.009 ? ' (باقي ' + c.fmt(r.Total - r.Paid) + ')' : ''), k: r.Type, v: r.Total }),
+    wa: (r, c) => ({ t: (r.Return_Of ? '↩️ مرتجع ' + r.Type : r.Type === BUY ? '🟢 شراء' : '🟠 بيع') + ' — ' + r.Party + ': ' + c.invSummary(r) + ' = ' + egp(c, r.Total) + (r.Total - r.Paid > 0.009 ? ' (باقي ' + c.fmt(r.Total - r.Paid) + ')' : ''), k: r.Type, v: r.Total }),
     filters: [
       [{ id: 'buy', l: 'شراء', f: r => r.Type === BUY }, { id: 'sell', l: 'بيع', f: r => r.Type === SELL }],
-      [{ id: 'paid', l: 'مدفوعة', f: r => paySt(r) === 'paid' }, { id: 'part', l: 'مدفوع جزء', f: r => paySt(r) === 'part' }, { id: 'due', l: 'عليها باقي', f: r => r.Total - r.Paid > 0.009 }],
+      [{ id: 'paid', l: 'مدفوعة', f: r => paySt(r) === 'paid' }, { id: 'part', l: 'مدفوع جزء', f: r => paySt(r) === 'part' }, { id: 'due', l: 'عليها باقي', f: r => r.Total - r.Paid > 0.009 }, { id: 'ret', l: 'مرتجع', f: r => !!r.Return_Of }],
       [{ id: 'photo', l: 'فيها صور', f: (r, c) => c.photoIds(r.Photos).length > 0 }, { id: 'ticket', l: 'بالميزان', f: r => r.lines.some(l => l.Gross) }, { id: 'disc', l: 'فيها خصم', f: (r, c) => r.lines.some(l => c.num(l.Disc_Qty) || c.num(l.Disc_Amount)) }, { id: 'zero', l: 'فيها سعر صفر', f: (r, c) => r.lines.some(l => !c.num(l.Unit_Price)) }, { id: 'loss', l: 'تحت التكلفة', show: seeAll, f: r => r.Type === SELL && r.Total < r.Cost - 0.009 }, { id: 'edited', l: 'معدّلة', f: r => !!r.Edited_By }]
     ],
     pivot: { r: ['Party'], c: ['Date:month'], m: ['Total'] },
@@ -79,21 +79,24 @@
     card: (r, c) => ({
       t: r.Party || '-', s: c.fmtDate(r.Date, true) + ' · ' + c.whName(c.txWh(r)) + ' · ' + r.User + (r.Truck_No ? ' · عربية ' + r.Truck_No : ''), av: r.Type, avi: r.Type === BUY ? 'fa-truck-ramp-box' : 'fa-file-invoice-dollar', avc: r.Type === BUY ? '#15803d' : '#1d63c4',
       lines: r.lines.slice(0, 4).map(l => [l.Material_Name + (l.Gross ? ' (قائم ' + c.qtyT(l.Gross, c.unitOf(l.Material_ID)) + ' − فارغ ' + c.qtyT(l.Tare, c.unitOf(l.Material_ID)) + ')' : ''), c.txQtyText(l) + ' × ' + c.fmt(c.txPrice(l))]).concat(r.lines.length > 4 ? ['+' + (r.lines.length - 4) + ' أصناف كمان'] : [], r.Paid > 0 ? [[r.Type === BUY ? 'دُفع من' : 'استُلم في', src(r, c)]] : [], paySt(r) === 'part' ? [['المتبقي', c.fmt(r.Total - r.Paid), 'o-red']] : [], r.Notes ? [r.Notes] : []),
-      b: [TYPES[r.Type], PAY_ST[paySt(r)], r.Edited_By ? ['معدّل', 'n'] : 0], v: egp(c, r.Total)
+      b: [TYPES[r.Type], PAY_ST[paySt(r)], !r.Return_Of && c.returnsOf(r.ID).length ? [c.retAll(r) ? 'رجعت كلها' : 'رجع جزء', 'o'] : 0, r.Edited_By ? ['معدّل', 'n'] : 0], v: egp(c, r.Total)
     }),
     acts: [
       { id: 'print', l: 'طباعة', i: 'fa-print', q: 1, run: (r, x) => x.printInvoice(r) },
       { id: 'pdf', l: 'PDF', i: 'fa-file-pdf', q: 1, run: (r, x) => x.asPdf(() => x.printInvoice(r)) },
       { id: 'wa', l: 'واتساب', i: 'fa-brands fa-whatsapp', q: 1, run: (r, x) => x.waInvoice(r) },
-      edit('inv'),
+      { id: 'ret', l: 'مرتجع', i: 'fa-rotate-left', show: (r, c) => c.isAdmin && !r.Return_Of && !c.retAll(r), run: (r, x) => x.openReturn(r) },
+      { id: 'dn', l: 'إذن تسليم / استلام', s: 'إذن', i: 'fa-truck-fast', show: r => !r.Return_Of, run: (r, x) => x.printDelivery(r) },
+      Object.assign(edit('inv'), { show: (r, c) => c.isAdmin && !r.Return_Of && !c.returnsOf(r.ID).length }),
       { id: 'pay', l: 'سجّل دفعة', i: 'fa-money-bill-transfer', show: (r, c) => c.canWrite && c.can('pay') && r.Total - r.Paid > 0.009, run: (r, x) => x.openPaymentModal(r.Type === BUY ? 'صرف' : 'قبض', r.Party, Math.min(x.round(r.Total - r.Paid), x.limited ? Infinity : Math.max(0.01, Math.abs(x.partyBalance(r.Party))))) },
       { id: 'ticket', l: 'تذكرة ميزان', i: 'fa-ticket', show: r => r.Truck_No || r.lines.some(l => l.Gross), run: (r, x) => x.printTicket(r) },
-      { id: 'taxinv', l: 'فاتورة ضريبية', i: 'fa-receipt', show: (r, c) => c.taxOn && !!c.invTaxRec(r.ID), run: (r, x) => x.printTaxInvoice(r) },
-      { id: 'einv', l: 'فاتورة إلكترونية', i: 'fa-file-code', show: (r, c) => c.eInvOn, run: (r, x) => x.exportEInvoice(r) },
-      del('deleteInvoice', 'حذف الفاتورة بالكامل؟ سيتم تعديل المخزون تلقائياً.')
+      { id: 'taxinv', l: 'فاتورة ضريبية', i: 'fa-receipt', show: (r, c) => c.taxOn && !r.Return_Of && !!c.invTaxRec(r.ID), run: (r, x) => x.printTaxInvoice(r) },
+      { id: 'einv', l: 'فاتورة إلكترونية', i: 'fa-file-code', show: (r, c) => c.eInvOn && !r.Return_Of, run: (r, x) => x.exportEInvoice(r) },
+      del('deleteInvoice', r => r.Return_Of ? 'حذف المرتجع؟ البضاعة والحساب هيرجعوا زي ما كانوا قبله.' : 'حذف الفاتورة بالكامل؟ سيتم تعديل المخزون تلقائياً.', (r, c) => r.Return_Of || !c.returnsOf(r.ID).length)
     ],
     del: 'deleteInvoice',
     form: (r, c, x) => {
+      const ret = r.Return_Of, R = ret ? [] : c.returnsOf(r.ID); if (ret) r = c.posInv(r);
       const buy = r.Type === BUY, p = nm(r.Party), rest = Math.max(0, c.round(r.Total - r.Paid)), tax = c.invTaxRec(r.ID), tr = (c.data.Expenses || []).filter(e => String(e.Ref_ID) === String(r.ID)), co = c.company.id;
       const scale = r.lines.some(l => l.Gross), disc = r.lines.some(l => c.num(l.Disc_Qty) || c.num(l.Disc_Amount)), ph = c.photoIds(r.Photos), u = l => c.unitOf(l.Material_ID);
       const heads = ['الصنف'].concat(scale ? [['قائم'], ['فارغ']] : [], [['الكمية'], ['السعر']], disc ? [['خصم']] : [], [['القيمة']]);
@@ -101,17 +104,20 @@
       const tot = (l, v, cls) => '<p class="' + (cls || '') + '"><span>' + E(l) + '</span><b>' + E(v) + '</b></p>';
       return {
         icon: buy ? 'fa-truck-ramp-box' : 'fa-file-invoice-dollar', sub: r.ID,
-        steps: [['متسجلة'], ['مدفوع جزء'], ['مدفوعة']], cur: r.Total - r.Paid <= 0.009 ? 2 : r.Paid > 0.009 ? 1 : 0,
+        steps: ret ? [['مرتجع']] : [['متسجلة'], ['مدفوع جزء'], ['مدفوعة']], cur: ret ? 0 : r.Total - r.Paid <= 0.009 ? 2 : r.Paid > 0.009 ? 1 : 0,
         smart: [
           c.limited || !p ? 0 : { i: 'fa-scale-balanced', v: c.balanceText(c.partyBalance(p)), l: 'حساب ' + (buy ? 'المورد' : 'العميل'), run: () => x.coRun({ c, r, co }, (z, y) => y.openLedger('party', p), M.inv) },
-          c.seeAll && !buy ? { i: 'fa-chart-line', v: egp(c, c.round(r.Total - r.Cost)), l: 'مجمل الربح' + (r.Total ? ' (' + c.rnd((r.Total - r.Cost) / r.Total * 100, 1) + '%)' : '') } : 0,
+          ret ? { i: 'fa-file-invoice', v: ret, l: 'الفاتورة الأصلية', run: () => x.pushRec('invoices', ret, co) } : 0,
+          R.length ? { i: 'fa-rotate-left', v: egp(c, -R.reduce((s, i) => s + i.Total, 0)), l: 'مرتجع', run: () => x.pushRec('invoices', R[0].ID, co) } : 0,
+          c.seeAll && !buy && !ret ? { i: 'fa-chart-line', v: egp(c, c.round(r.Total - r.Cost)), l: 'مجمل الربح' + (r.Total ? ' (' + c.rnd((r.Total - r.Cost) / r.Total * 100, 1) + '%)' : '') } : 0,
           tr.length ? { i: 'fa-truck', v: egp(c, tr.reduce((s, e) => s + c.num(e.Amount), 0)), l: 'مصاريف النقل', run: () => x.pushRec('expenses', tr[0].ID, co) } : 0,
           tax ? { i: 'fa-receipt', v: egp(c, tax.Amount), l: 'ضريبة ' + tax.Rate + '%' } : 0
         ],
-        a: [[buy ? 'المورد' : 'العميل', party(r, c, x, p)], ['المخزن', c.whName(c.txWh(r))], r.Paid > 0 ? [buy ? 'اتدفعت من' : 'اتحصلت في', src(r, c)] : 0, r.Notes ? ['ملاحظات', r.Notes] : 0],
+        a: [[buy ? 'المورد' : 'العميل', party(r, c, x, p)], ['المخزن', c.whName(c.txWh(r))], r.Paid > 0 ? [ret ? (buy ? 'اترد في' : 'اترد من') : buy ? 'اتدفعت من' : 'اتحصلت في', src(r, c)] : 0, r.Notes ? ['ملاحظات', r.Notes] : 0],
         b: [['التاريخ', c.fmtDate(r.Date, true)], r.Truck_No ? ['العربية', r.Truck_No] : 0, r.Driver ? ['السواق', r.Driver] : 0, c.vehiclesOn && (r.lines[0] || {}).Vehicle_ID ? ['النقل', c.vehicleName(r.lines[0].Vehicle_ID)] : 0, ['سجّلها', r.User]],
         tabs: [
-          { l: 'الأصناف', h: () => table(heads, rows) + '<div class="o-totals">' + tot('الإجمالي', egp(c, r.Total), 'big') + (tax ? tot('ضريبة ' + tax.Rate + '%', egp(c, tax.Amount)) + tot('شامل الضريبة', egp(c, c.round(r.Total + c.num(tax.Amount)))) : '') + tot('المدفوع', egp(c, r.Paid)) + (rest > 0.009 ? tot('الباقي', egp(c, rest), 'red') : '') + '</div>' },
+          { l: 'الأصناف', h: () => table(heads, rows) + '<div class="o-totals">' + tot('الإجمالي', egp(c, r.Total), 'big') + (tax ? tot('ضريبة ' + tax.Rate + '%', egp(c, Math.abs(tax.Amount))) + tot('شامل الضريبة', egp(c, c.round(r.Total + Math.abs(c.num(tax.Amount))))) : '') + tot(ret ? 'اترد فلوس' : 'المدفوع', egp(c, r.Paid)) + (rest > 0.009 ? tot(ret ? 'اتخصم من الحساب' : 'الباقي', egp(c, rest), ret ? '' : 'red') : '') + '</div>' },
+          R.length ? { l: 'المرتجع (' + R.length + ')', h: () => table(['التاريخ', 'الأصناف', ['القيمة'], ['اترد فلوس']], R.map(c.posInv, c).map(i => [c.fmtDate(i.Date), L(c.invSummary(i), () => x.pushRec('invoices', i.ID, co)), c.fmt(i.Total), c.fmt(i.Paid)])) } : 0,
           tr.length ? { l: 'النقل', h: () => table(['البيان', 'على حساب', ['المبلغ'], 'محمّل على التكلفة'], tr.map(e => [e.Description || e.Category, src(e, c), c.fmt(e.Amount), yes(e.In_Cost) ? 'أيوه' : 'لأ'])) } : 0,
           ph.length ? { l: 'الصور (' + ph.length + ')', h: () => '<div class="o-photos">' + ph.map(id => '<a href="' + E(c.photoUrl(id)) + '" target="_blank" rel="noopener"><img src="' + E(c.photoThumb(id)) + '" alt="صورة" loading="lazy"></a>').join('') + '</div>' } : 0
         ]
@@ -208,7 +214,7 @@
   DO.matMoves = c => memo('do:matmoves', c.data, () => {
     const out = [], sum = {}, d = c.data, num = c.num.bind(c);
     const add = (id, date, mid, wh, q, kind, o) => { if (!q) return; const k = mid + '|' + wh; sum[k] = (sum[k] || 0) + q; out.push(Object.assign({ ID: id, Date: date, Material_ID: mid, wh, q, kind }, o)); };
-    c.transactions.forEach(t => add('T' + t.ID, t.Date, t.Material_ID, c.txWh(t), (t.Type === BUY ? 1 : -1) * num(t.Qty), t.Type, { who: t.Party, User: t.User, ref: ['invoices', t.Invoice_ID || t.ID] }));
+    c.transactions.forEach(t => add('T' + t.ID, t.Date, t.Material_ID, c.txWh(t), (t.Type === BUY ? 1 : -1) * num(t.Qty), t.Return_Of ? 'مرتجع ' + t.Type : t.Type, { who: t.Party, User: t.User, ref: ['invoices', t.Invoice_ID || t.ID] }));
     c.pendingHolds.forEach(h => h.lines.forEach(t => add('H' + t.ID, t.Date, t.Material_ID, c.txWh(t), (t.Type === BUY ? 1 : -1) * num(t.Qty), 'تحت المعاينة', { who: t.Party, User: t.User, ref: ['holds', h.ID] })));
     (d.StockMoves || []).forEach(m => {
       const o = { User: m.User, ref: ['stockmoves', m.ID] };

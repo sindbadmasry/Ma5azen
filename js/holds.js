@@ -86,7 +86,10 @@ window.KhordaParts.push(() => ({
     acts: [
       { id: 'ok', l: 'اعتماد بالسعر النهائي', s: 'اعتماد', i: 'fa-check', q: 1, show: mine, run: (r, x) => x.openHoldForm(r, true) },
       { id: 'back', l: 'رجوع البضاعة', s: 'رجوع', i: 'fa-rotate-left', q: 1, show: mine, run: (r, x) => x.askHoldBack(r) },
-      { id: 'edit', l: 'تعديل', i: 'fa-pen', q: 1, show: mine, run: (r, x) => x.openHoldForm(r, false) },
+      { id: 'dn', l: 'إذن تسليم / استلام', s: 'إذن', i: 'fa-print', q: 1, run: (r, x) => x.printDelivery(r) },
+      { id: 'dnpdf', l: 'الإذن PDF', i: 'fa-file-pdf', run: (r, x) => x.asPdf(() => x.printDelivery(r)) },
+      { id: 'dnwa', l: 'الإذن واتساب', i: 'fa-brands fa-whatsapp', run: (r, x) => x.waDelivery(r) },
+      { id: 'edit', l: 'تعديل', i: 'fa-pen', show: mine, run: (r, x) => x.openHoldForm(r, false) },
       { id: 'inv', l: 'افتح الفاتورة', i: 'fa-file-invoice', show: r => !!r.Invoice_ID, nav: 1, run: (r, x, co) => x.pushRec('invoices', r.Invoice_ID, co) },
       { id: 'del', l: 'حذف', i: 'fa-trash', del: 1, show: mine, run: (r, x) => x.confirmDelete('deleteHold', r.ID, 'حذف الفاتورة تحت المعاينة؟ البضاعة هترجع مكانها.', 'id') }
     ],

@@ -63,7 +63,7 @@ window.KhordaParts.push(() => ({
   waReminder(name) {
     const bal = this.partyBalance(name); if (bal <= 0.5) return this.notify('مفيش فلوس على ' + name, 'error');
     const ag = (this.aging || []).find(r => r.name === name), old = ag ? this.round(ag.b[1] + ag.b[2] + ag.b[3]) : 0;
-    const last = this.invoices.filter(i => String(i.Party).trim() === name && i.Type === 'بيع').sort(this.byDateDesc)[0];
+    const last = this.invoices.filter(i => String(i.Party).trim() === name && i.Type === 'بيع' && !i.Return_Of).sort(this.byDateDesc)[0];
     const pend = (this.data.Cheques || []).filter(c => c.Status === 'معلق' && c.Direction !== 'صادر' && String(c.Party).trim() === name);
     const text = ['السلام عليكم ' + name + '،', 'حسابكم عند ' + this.shopName + ' لحد ' + this.today() + ':', 'عليكم ' + this.fmt(bal) + ' ج',
       old > 0.5 ? 'منهم ' + this.fmt(old) + ' ج من أكتر من 30 يوم' : '',

@@ -282,3 +282,25 @@
     <footer><button type="button" @click="holdReject()" class="o-btn o-pri o-dng bg-rose-600">رجوع البضاعة</button><button type="button" @click="holdW.show = false" class="o-btn">إلغاء</button></footer>
   </div>
 </div>
+
+<!-- ===================== مرتجع فاتورة ===================== -->
+<div x-show="retW.show" x-cloak class="o-dlg-bg" x-effect="dlgFx($el, retW.show)">
+  <div class="o-dlg ret-dlg" role="dialog" aria-modal="true" aria-label="مرتجع فاتورة">
+    <header><h3 x-text="retW.title"></h3><button type="button" data-x @click="retW.show = false" class="o-ico" title="إغلاق" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
+    <div class="o-dlg-b">
+      <div class="ret-top"><p>اكتب اللي رجع من كل صنف</p><button type="button" class="o-btn ret-all" @click="retFill()">الفاتورة كلها رجعت</button></div>
+      <template x-for="(l, i) in retW.lines" :key="l.id"><div class="ret-l">
+        <p><b x-text="l.name"></b><small x-text="'أقصى حاجة ' + fmt(l.max) + ' ' + l.unit"></small></p>
+        <label>الكمية<span class="o-in"><input type="number" step="any" inputmode="decimal" x-model="l.q" @input="l.v = retWorth(l)" :aria-label="'كمية ' + l.name" class="inp ret-q"><span class="o-u" x-text="l.unit"></span></span></label>
+        <label>القيمة<span class="o-in"><input type="number" step="any" inputmode="decimal" x-model="l.v" :aria-label="'قيمة ' + l.name" class="inp ret-v"><span class="o-u">ج</span></span></label>
+      </div></template>
+      <div class="o-fl"><label class="lbl" for="ret-date">تاريخ المرتجع</label><input id="ret-date" type="date" x-model="retW.Date" class="inp"></div>
+      <div class="o-fl" x-show="retW.named"><label class="lbl" for="ret-paid" x-text="retW.buy ? 'استلمت كام؟' : 'رديت كام؟'"></label><div><div class="o-in"><input id="ret-paid" type="number" step="any" inputmode="decimal" x-model="retW.Paid" placeholder="0" class="inp"><span class="o-u">ج</span></div><small class="o-hint">سيبها فاضية لو هتتخصم من الحساب</small></div></div>
+      <div class="o-fl" x-show="retPaid > 0"><label class="lbl" for="ret-src" x-text="retW.buy ? 'دخلت في' : 'خرجت من'"></label><select id="ret-src" x-model="retW.Source" class="inp"><template x-for="o in moneyOptions(!retW.buy, retW.buy ? 'get' : 'pay')" :key="o.v"><option :value="o.v" x-text="o.n" :selected="o.v === retW.Source"></option></template></select></div>
+      <div class="o-fl"><label class="lbl" for="ret-why">السبب</label><input id="ret-why" type="text" x-model="retW.Notes" placeholder="اختياري" class="inp"></div>
+      <p x-show="retErr" class="o-al r"><i class="fa-solid fa-triangle-exclamation"></i><span x-text="retErr"></span></p>
+      <p x-show="!retErr && retTotal > 0" class="o-al b ret-sum"><i class="fa-solid fa-circle-info"></i><span x-text="retText"></span></p>
+    </div>
+    <footer><button type="button" @click="retSave()" class="o-btn o-pri btn-save">تسجيل المرتجع</button><button type="button" @click="retW.show = false" class="o-btn">إلغاء</button></footer>
+  </div>
+</div>

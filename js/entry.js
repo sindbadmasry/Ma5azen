@@ -122,7 +122,7 @@ window.KhordaParts.push(() => ({
         const newer = (a, b) => { const x = new Date(a.Date) - new Date(b.Date); return x > 0 || (x === 0 && String(a.ID) > String(b.ID)); };
         this.transactions.forEach(t => {
           const f = t.Pack_Name ? (this.num(t.Pack_Factor) || 1) : 1, p = this.num(t.Unit_Price) / f;
-          if (!(p > 0)) return;
+          if (!(p > 0) || t.Return_Of) return;
           const k1 = t.Type + '|' + t.Material_ID, k2 = k1 + '|' + String(t.Party || '').trim();
           [k1, k2].forEach(k => { if (!m[k] || newer(t, m[k].t)) m[k] = { t, p, who: String(t.Party || '').trim(), date: t.Date }; });
         });

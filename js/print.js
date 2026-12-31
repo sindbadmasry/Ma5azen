@@ -296,11 +296,12 @@ window.KhordaParts.push(() => ({
     /* الطرف في رأس المستند: اسمه وتليفونه ورقم تسجيله */
     docParty(l, name, tax) { const ph = this.partyPhone(name); return { l, n: name, x: [ph && 'ت: \u200e' + ph, tax && 'رقم التسجيل الضريبي: \u200e' + tax] }; },
     printInvoice(inv) {
+      const ret = !!inv.Return_Of; if (ret) inv = this.posInv(inv);
       const e = s => this.escape(s), rest = inv.Total - inv.Paid;
       const hasScale = inv.lines.some(l => l.Gross), hasDisc = inv.lines.some(l => this.discText(l));
-      this.printHtml('فاتورة ' + inv.ID, this.docHtml({
-        title: 'فاتورة ' + inv.Type, no: inv.ID, party: this.docParty(inv.Type === 'شراء' ? 'المورد' : 'العميل', inv.Party),
-        info: [['التاريخ', this.fmtDate(inv.Date, true)], ['المخزن', this.whName(this.txWh(inv))], ['رقم العربية', inv.Truck_No], ['السواق', inv.Driver], ['سجّلها', inv.User]],
+      this.printHtml((ret ? 'مرتجع ' : 'فاتورة ') + inv.ID, this.docHtml({
+        title: (ret ? 'مرتجع ' : 'فاتورة ') + inv.Type, no: inv.ID, party: this.docParty(inv.Type === 'شراء' ? 'المورد' : 'العميل', inv.Party),
+        info: [['التاريخ', this.fmtDate(inv.Date, true)], ret && ['عن فاتورة', inv.Return_Of], ['المخزن', this.whName(this.txWh(inv))], ['رقم العربية', inv.Truck_No], ['السواق', inv.Driver], ['سجّلها', inv.User]],
         tables: [{ head: ['#', 'الصنف'].concat(hasScale ? ['قائم', 'فارغ'] : [], ['الكمية', 'السعر'], hasDisc ? ['الخصم'] : [], ['القيمة']),
           cls: ['x', 'r'].concat(hasScale ? ['n', 'n'] : [], ['n', 'n'], hasDisc ? ['r'] : [], ['n']),
           rows: inv.lines.map((l, i) => {
@@ -309,7 +310,8 @@ window.KhordaParts.push(() => ({
               [l.Pack_Name && !this.isTonPack(l.Pack_Name, l.Pack_Factor, bu) ? { html: `${this.fmt(l.Pack_Qty)} ${e(l.Pack_Name)}<br><small>(${e(this.qtyT(l.Qty, bu))})</small>` } : this.qtyT(l.Qty, bu), this.fmt(tk ? this.rnd(this.num(l.Unit_Price) * 1000, 2) : l.Unit_Price) + ' / ' + unit],
               hasDisc ? [this.discText(l)] : [], [this.num(l.Total)]);
           }) }],
-        tot: [['الإجمالي', this.fmt(inv.Total) + ' ج', 't'], ['المدفوع', this.fmt(inv.Paid) + ' ج'], rest > 0.001 && ['المتبقي', this.fmt(rest) + ' ج', 's']],
+        tot: [['الإجمالي', this.fmt(inv.Total) + ' ج', 't'], [ret ? 'اترد' : 'المدفوع', this.fmt(inv.Paid) + ' ج'], rest > 0.001 && [ret ? 'على الحساب' : 'المتبقي', this.fmt(rest) + ' ج', 's']],
+        sign: ret ? ['المسلِّم', 'المستلِم'] : null,
         notes: [inv.Notes && { html: '<b>ملاحظات:</b> ' + e(inv.Notes) }]
       }));
     },

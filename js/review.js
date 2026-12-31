@@ -118,6 +118,7 @@ window.KhordaParts.push(() => ({
 
     /* ---------- وصف كل عملية بجملة ---------- */
     revInvText(i) {
+      if (i.Return_Of) { const z = this.posInv(i), h = s => this.escape(s); return 'مرتجع ' + i.Type + ' <b>' + h(this.invSummary(z)) + '</b> ' + (i.Type === 'شراء' ? 'لـ ' : 'من ') + '<b>' + h(i.Party) + '</b> — <b>' + this.fmt(z.Total) + ' ج</b>'; }
       const e = s => this.escape(s), b = s => '<b>' + e(s) + '</b>', buy = i.Type === 'شراء';
       const what = i.lines.length === 1 ? b(this.revQty(i.lines[0].Material_ID, i.lines[0].Qty)) : b(i.lines.length + ' أصناف');
       return (buy ? 'شراء ' : 'بيع ') + what + (buy ? ' من ' + b(i.Party) + ' ← ' : ' ' + e(this.forName(i.Party)) + ' من ') + e(this.whName(this.txWh(i)))
@@ -158,6 +159,7 @@ window.KhordaParts.push(() => ({
       return memo('revMedian', this.data.Transactions, () => {
         const g = {}, out = {};
         this.transactions.forEach(t => {
+          if (t.Return_Of) return;
           const f = t.Pack_Name ? (this.num(t.Pack_Factor) || 1) : 1, p = this.num(t.Unit_Price) / f;
           if (p > 0) (g[t.Type + '|' + t.Material_ID] = g[t.Type + '|' + t.Material_ID] || []).push(p);
         });
@@ -170,6 +172,7 @@ window.KhordaParts.push(() => ({
       return med && p > 0 && (p / med >= 50 || p / med <= 1 / 50) ? med : 0;
     },
     revInvFlags(i, at) {
+      if (i.Return_Of) return [{ t: 'مرتجع', c: 'a' }].concat(this.revDateFlags(i.Date, at));
       const fl = [], sale = i.Type === 'بيع';
       if (i.lines.some(l => this.num(l.Unit_Price) === 0)) fl.push({ t: 'سعر صفر', c: 'r' });
       if (i.lines.some(l => this.revOdd(l))) fl.push({ t: 'سعر غريب', c: 'r' });
@@ -353,7 +356,7 @@ window.KhordaParts.push(() => ({
     /* ---------- محتاج انتباه ---------- */
     get revAlertsAll() {
       return memo('revAlerts', this.data, () => {
-        const out = [], app = this.rootApp(), d = this.data, inv = this.invoices, days = L => [...new Set(L.map(i => this.shortDay(i.Date)))].join(' و ');
+        const out = [], app = this.rootApp(), d = this.data, inv = this.invoices.filter(i => !i.Return_Of), days = L => [...new Set(L.map(i => this.shortDay(i.Date)))].join(' و ');
         const nInv = (n, t) => (n === 1 ? 'فاتورة ' + t : n === 2 ? 'فاتورتين ' + t : n + ' فواتير ' + t);
         // 1) بيع بسعر صفر (لكل عميل)
         const zero = {};
@@ -396,7 +399,7 @@ window.KhordaParts.push(() => ({
         this.revTimeline.forEach(x => {
           const m = this.materialById(x.mat), e = x.e;
           if (!m || this.stockIn(x.mat, x.wh) < -0.001) return;
-          const what = e.kind === 'inv' ? 'بيع ' + this.qtyNice(m, -e.d) + ' ' + m.Name + ' ' + this.forName(e.rec.Party) : (e.kind === 'move' ? e.rec.Type + ' ' + this.qtyNice(m, -e.d) + ' ' + m.Name : 'خروج ' + this.qtyNice(m, -e.d) + ' ' + m.Name);
+          const what = e.kind === 'inv' ? (e.rec.Return_Of ? 'مرتجع شراء ' : 'بيع ') + this.qtyNice(m, -e.d) + ' ' + m.Name + ' ' + this.forName(e.rec.Party) : (e.kind === 'move' ? e.rec.Type + ' ' + this.qtyNice(m, -e.d) + ' ' + m.Name : 'خروج ' + this.qtyNice(m, -e.d) + ' ' + m.Name);
           out.push({ key: 'tl:' + x.mat + ':' + x.wh + ':' + e.id, lvl: 'a', icon: 'fa-warehouse', t: what + ' من ' + this.whName(x.wh) + ' يوم ' + this.shortDay(e.day + 'T12:00:00') + ' قبل ما يدخلها',
             s: 'الرصيد يومها كان بالسالب ' + this.qtyNice(m, -x.bal) + ' — غالباً تاريخ أو مخزن الشراء غلط', act: e.ref ? { label: 'افتح', edit: true, run: () => app.openEdit(e.ref) } : null });
         });

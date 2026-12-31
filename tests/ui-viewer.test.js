@@ -29,7 +29,7 @@ await app(x=>x.go('moves'));await p.waitForTimeout(250);
 const gear=async()=>{await p.click('.o-gear > button');await p.locator('.o-gear .o-dd button:visible').first().waitFor();const t=(await p.locator('.o-gear .o-dd button:visible').allTextContents()).map(s=>s.trim());await p.click('.o-gear > button');return t;};
 const WRITE=/تعديل|حذف|سداد|دفعة|تحويل|شطب|شيك|جديد|هالك|جرد|نقل|فرز|إضافة|شراء|بيع/;
 eq('moves: no «new», export and print only',[await p.locator('.o-new:visible').count(),await gear()],[0,['كل الحركات Excel (فواتير، مخزون، سندات، فرز)','Excel','طباعة القايمة','PDF','إرسال القايمة واتساب']]);
-eq('moves: rows visible, no edit/delete',[await V.count(),await V.items('مصنع')],[2,['طباعة','PDF','واتساب']]);
+eq('moves: rows visible, no edit/delete',[await V.count(),await V.items('مصنع')],[2,['طباعة','PDF','واتساب','إذن تسليم / استلام']]);
 await app(x=>x.go('stock'));await p.waitForTimeout(250);
 await p.click('.o-sw button[data-vt="list"]');await p.waitForTimeout(150);
 eq('stock: cost & value columns',await p.locator('.o-list th:visible').allTextContents().then(a=>['متوسط','قيمة'].map(s=>a.some(t=>t.includes(s)))),[true,true]);

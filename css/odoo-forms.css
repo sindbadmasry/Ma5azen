@@ -304,3 +304,6 @@ input[type=checkbox].o-tg { -webkit-appearance: none; appearance: none; position
 .o-privw .pv-block { margin-top: 10px; }
 /* فاتورة تحت المعاينة */
 .hold-row { margin: 4px 0 12px; } .hold-row small { display: block; color: var(--mut); font-weight: 400; } .hold-back .o-fl { margin-top: 12px; }
+/* مرتجع فاتورة */
+.ret-dlg { max-width: 640px; } .ret-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; } .ret-l { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 14px; padding: 10px 0; border-bottom: 1px solid var(--line-l); }
+.ret-l > p { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 10px; } .ret-l small, .ret-l > label { color: var(--mut); font-size: 13px; } .ret-dlg .o-fl { margin-top: 12px; } .ret-dlg .o-al { margin-top: 12px; }

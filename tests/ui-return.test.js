@@ -1,0 +1,54 @@
+// المرتجع وإذن التسليم من الواجهة: المخزون والحساب والخزنة والأرباح والميزان بعد كل خطوة
+const {chromium}=require('playwright');
+let ok=0,fail=0;const eq=(n,a,b)=>{const p=JSON.stringify(a)===JSON.stringify(b);p?ok++:fail++;console.log((p?'✓ ':'✗ ')+n+(p?'':'  got='+JSON.stringify(a)+' want='+JSON.stringify(b)));};
+(async()=>{const srv=await require('./helpers/server')(5216);const b=await chromium.launch();
+const p=await b.newPage({viewport:{width:390,height:844}});p.setDefaultTimeout(8000);const errs=[];p.on('pageerror',e=>errs.push(e.message));
+const app=(fn,...a)=>p.evaluate(([f,a])=>{const x=document.body._x_dataStack[0];return new Function('x','a','return ('+f+')(x,...a)')(x,a)},[fn.toString(),a]);
+const W=(ms=250)=>p.waitForTimeout(ms),shot=n=>process.env.SHOTS&&p.screenshot({path:process.env.SHOTS+'/'+n+'.png'}),body=()=>p.locator('body').innerText();
+await p.goto('http://127.0.0.1:5216/index.html');await p.waitForFunction(()=>document.body._x_dataStack&&document.body._x_dataStack[0],null,{timeout:20000});await W(300);
+await app(async x=>{x.openWizard('offline');Object.assign(x.wizard,{name:'الأمل',pass:'1234',pass2:'1234'});await x.createOffline();});await W(300);
+await app(async x=>{const A=async(a,d)=>{const r=await x.callApi(a,d);if(!r.success)throw new Error(a+': '+r.error);return r;};
+ const m=(await A('saveMaterial',{Name:'نحاس',Unit:'كجم',Buy_Price:300,Sell_Price:350})).id;
+ await A('saveInvoice',{Type:'شراء',Party:'سيد',Paid:0,lines:[{Material_ID:m,Qty:1000,Unit_Price:300}]});
+ await A('saveInvoice',{Type:'شراء',Party:'حسن',Paid:0,lines:[{Material_ID:m,Qty:1000,Unit_Price:320}]});
+ await A('saveInvoice',{Type:'بيع',Party:'عميل',Paid:100000,Truck_No:'س ص 123',lines:[{Material_ID:m,Qty:1000,Unit_Price:350}]});await x.fetchData();x.setAll();});
+const state=()=>app(x=>({stock:x.materials[0].Stock,cust:x.partyBalance('عميل'),hasan:x.partyBalance('حسن'),cash:x.totalCash,sell:x.stats.sellTotal,n:x.stats.sellCount,profit:x.round(x.stats.netProfit),bad:x.ledReconBad.map(r=>r.name),led:x.ledOk,bs:x.ledBS.diff,cap:x.capital.diff,pos:x.round(x.companyPosition.net)}));
+const sound={bad:[],led:true,bs:0,cap:0};
+eq('قبل',await state(),{stock:1000,cust:250000,hasan:-320000,cash:100000,sell:350000,n:1,profit:40000,...sound,pos:40000});
+await app(x=>{x.openAct('invoices');const i=x.invoices.find(i=>i.Type==='بيع');x.pushRec('invoices',i.ID,x.company.id);});await W(400);
+await app(x=>x.openReturn(x.invoices.find(i=>i.Type==='بيع')));await W(300);
+await p.locator('.ret-q').fill('1.5');await W(100);eq('أكتر من المباع: تحذير',(await p.locator('.ret-dlg .o-al.r').innerText()).includes('أقصى كمية'),true);
+await p.locator('.ret-q').fill('0.2');await W(100);
+eq('القيمة بتتحسب لوحدها',await p.locator('.ret-v').inputValue(),'70000');
+await p.locator('.ret-v').fill('68000');await p.locator('#ret-paid').fill('8000');await p.locator('#ret-why').fill('شوائب');await W(150);await shot('r1');
+await p.locator('.ret-dlg .btn-save').click();await W(600);
+eq('مرتجع 200 كيلو بـ 68 ألف، 8 آلاف كاش',await state(),{stock:1200,cust:190000,hasan:-320000,cash:92000,sell:282000,n:1,profit:34000,...sound,pos:34000});
+await shot('r2');
+eq('ظاهر على الفاتورة',(await body()).includes('المرتجع (1)'),true);
+await app(x=>{const i=x.invoices.find(i=>i.Return_Of);x.pushRec('invoices',i.ID,x.company.id);});await W(400);await shot('r3');
+eq('صفحة المرتجع',await p.locator('h1:visible,h2:visible').filter({hasText:'مرتجع بيع — عميل'}).count()>0&&!/-|−/.test(await p.locator('.o-totals:visible').first().innerText()),true);
+await app(x=>x.openAct('sales',{flt:{ret:true}}));await W(400);await shot('r4');
+eq('كشف حساب العميل',await app(x=>x.partyRows('عميل').slice(-1).map(r=>[r.a,r.b,r.desc])[0]),[8000,68000,'مرتجع بيع: نحاس 0.2 طن = 68,000 (اترد 8,000)']);
+eq('التعديل والحذف مقفولين',await app(async x=>{const i=x.invoices.find(i=>i.Type==='بيع'&&!i.Return_Of);x.invModal.show=false;x.openInvoice('بيع',null,i);const r=await x.callApi('deleteInvoice',{id:i.ID});return [x.invModal.show,r.success];}),[false,false]);
+// مرتجع شراء
+await app(x=>x.openReturn(x.invoices.find(i=>i.Party==='حسن')));await W(200);await p.locator('.ret-q').fill('0.5');await W(100);await p.locator('.ret-dlg .btn-save').click();await W(600);
+eq('مرتجع شراء 500 كيلو: من غير ربح ولا خسارة',await state(),{stock:700,cust:190000,hasan:-160000,cash:92000,sell:282000,n:1,profit:34000,...sound,pos:34000});
+await app(x=>x.openReturn(x.invoices.find(i=>i.Party==='حسن'&&!i.Return_Of)));await W(200);await app(x=>x.retFill());await W(100);await p.locator('.ret-dlg .btn-save').click();await W(600);
+const s2=await state();eq('رجع الباقي: الميزان ورأس المال سليمين',[s2.stock,s2.hasan,s2.bad,s2.led,s2.bs,s2.cap,s2.pos===s2.profit],[200,0,[],true,0,0,true]);
+eq('الفاتورة رجعت كلها',await app(x=>x.retAll(x.invoices.find(i=>i.Party==='حسن'&&!i.Return_Of))),true);
+eq('حركة الصنف مطابقة للرصيد',await app(x=>DO.matMoves(x).some(m=>m.kind==='رصيد أول المدة')),false);
+for(const a of ['invoices','sales','purchases','salesan','custprofit','supeval','itemmove','matrep'])await app((x,a)=>{if(DO.actions[a])x.openAct(a);},a),await W(150);
+// إذن التسليم والطباعة
+const html=fn=>app(async(x,f)=>{let h='';const o=x.printHtml;x.printHtml=(t,b)=>{h=t+b;};try{new Function('x','('+f+')(x)')(x);}finally{x.printHtml=o;}return h;},fn.toString());
+const dn=await html(x=>x.printDelivery(x.invoices.find(i=>i.Type==='بيع'&&!i.Return_Of)));
+eq('إذن التسليم من غير أسعار',[/إذن تسليم بضاعة/.test(dn),/س ص 123/.test(dn),/المستلِم/.test(dn),/350,000|350/.test(dn),/المعاينة/.test(dn)],[true,true,true,false,false]);
+const rp=await html(x=>x.printInvoice(x.invoices.find(i=>i.Return_Of&&i.Type==='بيع')));
+eq('طباعة المرتجع',[/مرتجع بيع/.test(rp),/عن فاتورة/.test(rp),/68,000/.test(rp),/-68,000/.test(rp)],[true,true,true,false]);
+await app(async x=>{await x.run('saveHold',{Type:'بيع',Party:'عميل',lines:[{Material_ID:x.materials[0].ID,Qty:100,Unit_Price:''}]});});
+const hd=await html(x=>x.printDelivery(x.pendingHolds[0]));
+eq('إذن تحت المعاينة: البضاعة ملكنا لحد السعر',/متسلمة تحت المعاينة وملك الأمل/.test(hd),true);
+const wa=await app(x=>{let u='';const o=window.open;window.open=v=>{u=v;};x.waDelivery(x.pendingHolds[0]);window.open=o;return decodeURIComponent(u);});
+eq('الإذن على واتساب',/إذن تسليم بضاعة رقم H-/.test(wa)&&/نحاس: 0.1 طن/.test(wa),true);
+if(process.env.SHOTS){await app(x=>x.openAct('holds'));await W(400);await shot('r5');const q=await b.newPage({viewport:{width:800,height:844}});await q.setContent('<body dir=rtl style="font-family:sans-serif;padding:20px">'+hd);await q.screenshot({path:process.env.SHOTS+'/r6.png'});}
+eq('no errors',errs,[]);
+console.log('\n'+ok+' passed, '+fail+' failed');await b.close();srv.close();process.exit(fail?1:0);})().catch(e=>{console.error(e);process.exit(1);});
