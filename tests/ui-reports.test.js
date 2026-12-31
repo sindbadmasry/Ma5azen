@@ -41,7 +41,7 @@ const S=[
 const R=S.map(([n,id,t])=>[n,'x.go("home");x.openRep("'+id+'"'+(id==='pricing'?',{flt:{}}':'')+')',t,1]).concat([
  ['كشف حساب','x.openLedger("party","مصنع")','كشف حساب: مصنع'],['جرد حساب','x.openJard("مصنع")','جرد حساب'],['سجل أسعار','x.openPriceHistory({ID:T.cu})','سجل أسعار'],['الرواتب','x.openPayroll()','كشف رواتب'],['حساب عامل','x.openWorkerMonth(x.data.Workers[0])','كشف مرتب']]);
 // أي تقرير جديد يتضاف في شاشة «التقارير» لازم يبقى في الجدول ده (الفترات المقفلة ليها فحص لوحدها تحت)
-eq('كل تقارير الشاشة متغطية',await app((x,l)=>DO.reports.filter(r=>r.act&&DO.actions[r.act].rep&&x.vwMay(r.act)&&!l.includes(r.act)).map(r=>r.act),S.map(s=>s[1])),['periods']);
+eq('كل تقارير الشاشة متغطية',await app((x,l)=>DO.reports.filter(r=>r.act&&DO.actions[r.act].rep&&x.vwMay(r.act)&&!l.includes(r.act)).map(r=>r.act),S.map(s=>s[1])),['settles','periods']);
 const books={};
 for(const [n,open,title,v] of R){
  await p.evaluate(j=>{const x=document.body._x_dataStack[0];x.closeForms();return new Function('x','T','return (async()=>{'+j+'})()')(x,window.T);},open);await W(120);

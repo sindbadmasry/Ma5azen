@@ -25,7 +25,6 @@
   };
 
   /* ===================== الميزان ===================== */
-  const LTABS = [['ledtb', 'ميزان المراجعة'], ['ledpl', 'قائمة الدخل'], ['ledcf', 'التدفقات النقدية'], ['ledbs', 'الميزانية'], ['ledrc', 'المطابقة', x => x.sumCos(c => c.ledReconBad.length)]];
   const GI = { 'الخزائن': 'fa-vault', 'العُهد والسلف': 'fa-user-tie', 'العملاء والموردين': 'fa-users', 'الشيكات': 'fa-money-check', 'المخزون': 'fa-boxes-stacked', 'الأصول الثابتة': 'fa-truck-pickup', 'حسابات العمال': 'fa-helmet-safety', 'القروض': 'fa-hand-holding-dollar', 'حسابات الشركاء الجارية': 'fa-handshake', 'حقوق الملكية': 'fa-building-columns', 'الإيرادات': 'fa-arrow-trend-up', 'التكاليف': 'fa-cart-flatbed', 'المصروفات': 'fa-receipt', 'أخرى': 'fa-ellipsis' };
   const side = { s: (v, r, c) => c.ledSide(v) }, sideT = k => ({ sum: 1, s: side.s, tot: (rows, x) => x.ledSide(x.round(sum(rows, k))) });
   const keys = (x, rows, k) => x.vwNarrow ? rows.map(r => r[k]) : null;
@@ -38,7 +37,7 @@
     list: ['Acc', 'Open', 'Dr', 'Cr', 'Bal'], pivot: { r: ['Type', 'Group', 'Acc'], c: [], m: ['Dr', 'Cr', 'Bal'] },
     card: (r, c) => ({ t: r.name, av: 1, avi: GI[r.group], s: r.group, lines: [r.open ? ['أول الفترة', c.ledSide(r.open)] : 0, r.dr ? ['مدين', c.fmt(r.dr)] : 0, r.cr ? ['دائن', c.fmt(r.cr)] : 0], vl: 'الرصيد', v: c.ledSide(r.bal) })
   };
-  A('ledtb', { name: 'ميزان المراجعة', model: 'ledtb', icon: 'fa-scale-balanced', views: DOC, type: 'list', tabs: LTABS, lgrp: ['Group'], graph: ['Group'], ms: 'Dr', foot: 'الإجمالي', open: (r, x, co) => acc(r.key, r.name)(x, co), print: (c, rows, x) => c.printLed('tb', keys(x, rows, 'key')), xls: (x, rows) => x.exportLed('tb', keys(x, rows, 'key')), empty: 'مفيش قيود في الفترة دي',
+  A('ledtb', { name: 'ميزان المراجعة', model: 'ledtb', icon: 'fa-scale-balanced', views: DOC, type: 'list', lgrp: ['Group'], graph: ['Group'], ms: 'Dr', foot: 'الإجمالي', open: (r, x, co) => acc(r.key, r.name)(x, co), print: (c, rows, x) => c.printLed('tb', keys(x, rows, 'key')), xls: (x, rows) => x.exportLed('tb', keys(x, rows, 'key')), empty: 'مفيش قيود في الفترة دي',
     cards: { path: ['Group'], by: ['Group', 'Type', ''], main: 'Bal', m: ['Dr', 'Cr'], once: 1, sub: 'Acc', max: 5, one: 'كل حساب', n: 'حساب', ic: (n, g) => ({ i: g === 'Group' ? GI[n.l] : 'fa-layer-group' }) },
     alert: (x, D) => { const b = bad(D, c => !c.ledOk); return b.length ? { c: 'r', cls: 'lg-status bad', t: 'الميزان مش متوازن — فرق ' + names(D, b, c => c.fmt(Math.abs(c.ledTB.dr - c.ledTB.cr))) } : { c: 'g', cls: 'lg-status ok', t: 'الميزان متوازن: مجموع المدين = مجموع الدائن' }; },
     kpis: x => [kp(x, 'مجموع المدين', S('Dr')), kp(x, 'مجموع الدائن', S('Cr')), kp(x, 'حسابات عليها حركة أو رصيد', String(DO.last.rows.length))],
@@ -61,7 +60,7 @@
   stmt('ledpl', {
     name: 'قائمة الدخل', secs: ['الإيرادات', 'التكاليف والمصروفات'], ic: { 'الإيرادات': 'fa-arrow-trend-up', 'التكاليف والمصروفات': 'fa-arrow-trend-down' },
     m: { period: 1, rows: c => { const P = c.ledPL, row = sec => r => ({ id: r.key, sec, l: r.name, v: r.v, go: acc(r.key, r.name) }); return P.rev.map(row('الإيرادات')).concat(P.exp.map(row('التكاليف والمصروفات'))); } },
-    a: { tabs: LTABS, foot: 'صافي الربح', print: c => c.printLed('pl'), xls: x => x.exportLed('pl'), empty: 'مفيش إيرادات ولا مصروفات في الفترة دي',
+    a: { foot: 'صافي الربح', print: c => c.printLed('pl'), xls: x => x.exportLed('pl'), empty: 'مفيش إيرادات ولا مصروفات في الفترة دي',
       kpis: x => { const n = all(x, c => c.ledPL.net); return [kp(x, 'الإيرادات', all(x, c => c.ledPL.revT)), kp(x, 'التكاليف والمصروفات', -all(x, c => c.ledPL.expT)), kp(x, 'مجمل الربح', all(x, c => c.ledPL.gross), { s: 'المبيعات − تكلفتها' }), kp(x, n >= 0 ? 'صافي الربح' : 'صافي الخسارة', Math.abs(n), { c: pm(n) })]; },
       alert: (x, D) => { const b = bad(D, c => Math.abs(c.ledPLCheck.diff) >= 1); return b.length ? { c: 'r', cls: 'lg-chk bad', t: 'فرق ' + names(D, b, c => c.fmt(c.ledPLCheck.diff) + ' عن تقرير الأرباح (' + c.fmt(c.ledPLCheck.app) + ')') } : { c: 'g', cls: 'lg-chk ok', t: 'نفس صافي الربح في تقرير الأرباح' }; } }
   });
@@ -70,7 +69,7 @@
     name: 'التدفقات النقدية', secs: ['أول الفترة', 'التشغيل', 'الاستثمار', 'التمويل'], ic: { 'أول الفترة': 'fa-flag', 'التشغيل': 'fa-gears', 'الاستثمار': 'fa-truck-pickup', 'التمويل': 'fa-handshake' },
     m: { period: 1, rows: c => { const C = c.ledCF, first = C.open || C.groups.length ? [{ id: 'open', sec: 'أول الفترة', l: 'النقدية أول الفترة', v: C.open }] : []; return first.concat(C.groups.flatMap(g => g.rows.map(([l, v], i) => ({ id: g.name + i, sec: g.name, l, v })))); } },
     cards: { vl: n => n.l === 'أول الفترة' ? '' : 'صافي ' + n.l },
-    a: { tabs: LTABS, foot: 'النقدية آخر الفترة', print: c => c.printLed('cf'), xls: x => x.exportLed('cf'), empty: 'مفيش حركة على الخزن في الفترة دي',
+    a: { foot: 'النقدية آخر الفترة', print: c => c.printLed('cf'), xls: x => x.exportLed('cf'), empty: 'مفيش حركة على الخزن في الفترة دي',
       kpis: x => { const n = all(x, c => c.ledCF.net); return [kp(x, 'النقدية أول الفترة', all(x, c => c.ledCF.open)), kp(x, 'صافي التغير في النقدية', n, { c: pm(n) }), kp(x, 'النقدية آخر الفترة (كل الخزن)', all(x, c => c.ledCF.close))]; },
       alert: (x, D) => { const b = bad(D, c => !c.ledCF.ok); return b.length ? { c: 'r', cls: 'lg-chk bad', t: 'فيه فرق عن رصيد الخزن' + (D.multi ? ': ' + b.map(c => c.company.name).join('، ') : '') } : { c: 'g', cls: 'lg-chk ok', t: 'نفس رصيد الخزن في الميزان' }; } }
   });
@@ -82,7 +81,7 @@
     name: 'الميزانية', secs: ['الأصول (اللي عندنا)', 'الخصوم (اللي علينا)', 'حقوق الملكية'], ic: { 'الأصول (اللي عندنا)': 'fa-boxes-stacked', 'الخصوم (اللي علينا)': 'fa-file-invoice-dollar', 'حقوق الملكية': 'fa-building-columns' },
     m: { period: 1, rows: c => { const B = c.ledBS, row = sec => ([l, v], i) => ({ id: sec + i, sec, l, v, go: BSG[l] && grps(l, ...BSG[l]) }); return B.assets.map(row('الأصول (اللي عندنا)')).concat(B.liab.map(row('الخصوم (اللي علينا)')), B.equity.map(row('حقوق الملكية'))); } },
     cards: { vl: n => 'إجمالي ' + n.l.replace(/ \(.*/, '') },
-    a: { tabs: LTABS, nofoot: 1, print: c => c.printLed('bs'), xls: x => x.exportLed('bs'), empty: 'مفيش أرصدة لحد اليوم ده', note: x => 'الأرصدة ' + x.ledPeriod('bs') + '. الأصول = الخصوم + حقوق الملكية.',
+    a: { nofoot: 1, print: c => c.printLed('bs'), xls: x => x.exportLed('bs'), empty: 'مفيش أرصدة لحد اليوم ده', note: x => 'الأرصدة ' + x.ledPeriod('bs') + '. الأصول = الخصوم + حقوق الملكية.',
       kpis: x => [kp(x, 'إجمالي الأصول', all(x, c => c.ledBS.A)), kp(x, 'إجمالي الخصوم', all(x, c => c.ledBS.L)), kp(x, 'حقوق الملكية', all(x, c => c.ledBS.E))],
       alert: (x, D) => { const b = bad(D, c => Math.abs(c.ledBS.diff) >= 1); return b.length ? { c: 'r', cls: 'lg-chk bad', t: 'فرق ' + names(D, b, c => c.fmt(c.ledBS.diff)) } : { c: 'g', cls: 'lg-chk ok', t: 'الأصول = الخصوم + حقوق الملكية' }; } }
   });
@@ -94,12 +93,11 @@
     list: ['Name', 'Book', 'App', 'Diff', 'Ok'], pivot: { r: ['Ok', 'Name'], c: [], m: ['Diff'] }, filters: [[{ id: 'bad', l: 'فيه فرق', f: r => !r.ok }, { id: 'ok', l: 'مطابق', f: r => r.ok }]],
     card: (r, c) => ({ t: r.name, av: 1, avi: r.ok ? 'fa-check' : 'fa-triangle-exclamation', avc: r.ok ? '#15803d' : '#be123c', lines: [['في الميزان', c.fmt(r.book)], ['في البرنامج', c.fmt(r.app)]], b: [RC[r.ok ? 1 : 0]], vl: r.ok ? '' : 'الفرق', v: r.ok ? '' : c.fmt(r.diff), vc: 'o-red' })
   };
-  A('ledrc', { name: 'مطابقة الأرصدة', model: 'ledrc', icon: 'fa-scale-balanced', views: ['kanban', 'list', 'sheet'], type: 'list', tabs: LTABS, noPeriod: true, chips: ['bad', 'ok'], open: (r, x, co) => acc(r.acc, r.name)(x, co), print: (c, rows, x) => c.printLed('rc', keys(x, rows, 'acc')), xls: (x, rows) => x.exportLed('rc', keys(x, rows, 'acc')), empty: 'مفيش أرصدة تتطابق',
+  A('ledrc', { name: 'مطابقة الأرصدة', model: 'ledrc', icon: 'fa-scale-balanced', views: ['kanban', 'list', 'sheet'], type: 'list', noPeriod: true, chips: ['bad', 'ok'], open: (r, x, co) => acc(r.acc, r.name)(x, co), print: (c, rows, x) => c.printLed('rc', keys(x, rows, 'acc')), xls: (x, rows) => x.exportLed('rc', keys(x, rows, 'acc')), empty: 'مفيش أرصدة تتطابق',
     alert: (x, D) => { const n = D.cos.filter(seeAll).reduce((s, c) => s + c.ledReconBad.length, 0); return n ? { c: 'r', cls: 'lg-status bad', t: n + ' حساب رصيده في الميزان مختلف عن رصيده في البرنامج' } : { c: 'g', cls: 'lg-status ok', t: 'كل الحسابات مطابقة لأرصدة البرنامج' }; },
     note: 'المطابقة على أرصدة النهارده. الميزان بيتحسب من القيود، والبرنامج بيحسب كل رصيد بطريقته في شاشته. أي فرق معناه حركة ناقصة أو متسجلة غلط أو تكلفة محتاجة «إعادة حساب التكلفة».' });
 
   /* ===================== رأس المال ===================== */
-  const PTABS = [['partnersrep', 'الشركاء والقروض'], ['position', 'مركز الشركة'], ['distrep', 'توزيع الأرباح'], ['capital', 'رأس المال']];
   const open = (a, o) => x => x.pushAct(a, o ? JSON.parse(JSON.stringify(o)) : null);
   const NOW = ['cashboxes', 'materials', 'assets', 'parties', 'holders', 'workers', 'partners', 'sorts', 'cheques'];
   const CS = ['المتوقع', 'الموجود فعلاً', 'حقوق الملكية متقسمة كده'], CV = { [CS[0]]: '= رأس المال المتوقع', [CS[1]]: '= حقوق الملكية الفعلية', [CS[2]]: 'حقوق الملكية' };
@@ -113,7 +111,7 @@
           [{ id: 'p0', sec: CS[2], l: 'أرصدة الشركاء الجارية (أرباح موزعة وإيداعات ومسحوبات)', v: k.partnersBal, go: open('partners') }, { id: 'p1', sec: CS[2], l: 'رأس المال والأرباح اللي ما اتوزعتش', v: k.retained }]);
     } },
     cards: { vl: n => CV[n.l] },
-    a: { icon: 'fa-building-columns', tabs: PTABS, noPeriod: true, nofoot: 1, print: c => c.printCapReport(), xls: x => x.exportCapReport(), btns: [N('اعتماد الأرصدة الحالية كبداية', 'fa-stamp', x => x.certifyEquity(), admin)],
+    a: { icon: 'fa-building-columns', noPeriod: true, nofoot: 1, print: c => c.printCapReport(), xls: x => x.exportCapReport(), btns: [N('اعتماد الأرصدة الحالية كبداية', 'fa-stamp', x => x.certifyEquity(), admin)],
       kpis: x => { const d = all(x, c => c.capital.diff); return [kp(x, 'رأس المال المتوقع', all(x, c => c.capital.exp.value)), kp(x, 'الموجود فعلاً', all(x, c => c.capital.now.total)), kp(x, 'الفرق', x.capSign(d), { c: Math.abs(d) < 1 ? 'o-green' : 'o-orange' })]; },
       alert: (x, D) => D.cos.filter(seeAll).map(c => { const d = c.capital.diff, ok = Math.abs(d) < 1; return { c: ok ? 'g' : 'a', t: (D.multi ? c.company.name + ': ' : '') + (ok ? 'الحسابات متطابقة ✓' : 'فيه فرق مش متفسّر: ' + c.capSign(d)), s: ok ? 'رأس المال المتوقع من الأرباح وحركات الشركاء = الموجود فعلاً من الأصول والالتزامات' : d > 0 ? 'الموجود فعلاً أكتر من المتوقع' : 'الموجود فعلاً أقل من المتوقع', h: ok ? '' : '<details class="o-why"><summary>أسباب الفرق المحتملة</summary><ul>' + why(c).map(t => '<li>' + DO.esc(t) + '</li>').join('') + '</ul></details>' }; }),
       note: x => { const b = x.capital.exp.base; return b.auto ? 'بداية المراجعة: الأرصدة الافتتاحية.' : 'بداية المراجعة: نهاية ' + b.date + (b.closed ? ' (إقفال فترة)' : b.by ? ' — اعتمدها ' + b.by : '') + '.'; } }
@@ -132,7 +130,7 @@
     card: (r, c) => ({ t: r.p.Name, av: String(r.p.Name).slice(0, 1), s: r.p.Kind === 'شريك' ? 'نسبته ' + c.fmt(r.p.Share) + '%' : 'مُقرض', lines: [['رصيد سابق', 'opening'], ['إيداعات', 'deposits'], ['دفع عن الشركة', 'paidFor'], ['أرباح', 'profits'], ['سحب نقدي', 'withdrawals'], ['تحصيل لحسابه', 'collected'], ['بضاعة سحبها', 'goods']].filter(([l, k]) => Math.abs(r.s[k]) > 0.009).map(([l, k], i, L) => L.length === 1 && Math.abs(Math.abs(r.s[k]) - Math.abs(r.s.balance)) < 0.01 ? l + ' بس' : [l, c.fmt(r.s[k]), red(r.s[k])]).concat(r.worth ? [['نصيبه من قيمة المشروع', c.fmt(r.worth), 'o-b']] : []), vl: 'رصيده', v: c.partnerText(r.s.balance), vc: red(r.s.balance) }),
     acts: [{ id: 'led', l: 'كشف حساب', s: 'كشف', i: 'fa-file-lines', q: 1, run: (r, x) => x.openLedger('partner', r.id) }, { id: 'tx', l: 'حركاته', i: 'fa-list', q: 1, nav: 1, run: (r, x) => x.pushAct('partnertx', { fv: [by('Partner', r.p.Name)], all: 1 }) }]
   };
-  A('partnersrep', { name: 'تقرير الشركاء', model: 'partnersrep', icon: 'fa-handshake', views: DOC, type: 'list', tabs: PTABS, noPeriod: true, graph: ['Name'], ms: 'Bal', chips: ['pr', 'ln'], open: (r, x, co) => x.pushRec('partners', r.id, co), print: c => c.printPartnersReport(), empty: 'لا يوجد شركاء أو قروض مسجلة',
+  A('partnersrep', { name: 'تقرير الشركاء', model: 'partnersrep', icon: 'fa-handshake', views: DOC, type: 'list', noPeriod: true, graph: ['Name'], ms: 'Bal', chips: ['pr', 'ln'], open: (r, x, co) => x.pushRec('partners', r.id, co), print: c => c.printPartnersReport(), empty: 'لا يوجد شركاء أو قروض مسجلة',
     kpis: x => { const n = all(x, c => c.companyPosition.net); return [kp(x, 'صافي قيمة المشروع', n, { c: red(n), run: () => x.vwSeg('position') }), kp(x, 'أرباح لم توزع بعد', all(x, c => c.undistributed), { s: DO.last.multi ? '' : 'من ' + x.undistributedFrom, run: () => x.vwSeg('distrep') }), kp(x, 'القروض', all(x, c => c.companyPosition.loans))]; } });
 
   const PS = ['الأصول (ما تملكه الشركة)', 'الالتزامات (ما على الشركة)'];
@@ -141,7 +139,7 @@
     m: { rows: c => { const P = c.companyPosition, r = (id, s, l, v, go) => ({ id, sec: PS[s], l, v, go }); return [r('a0', 0, 'النقدية', P.cash, open('cashboxes')), r('a1', 0, 'البضاعة بالتكلفة', P.stock, open('materials')), r('a2', 0, 'على العملاء', P.receivable, open('parties', { flt: { debt: true } })), r('a3', 0, 'سلف وعهد وسلف عمال', P.advances + P.workerLoans, open('holders')),
       r('l0', 1, 'للموردين', -P.payable, open('parties', { flt: { credit: true } })), r('l1', 1, 'القروض', -P.loans, open('partners')), r('l2', 1, 'مستحقات العمال', -P.workersDue, open('workers'))].filter(z => Math.abs(z.v) > 0.009); } },
     cards: { vl: n => n.l === PS[0] ? 'إجمالي الأصول' : 'إجمالي الالتزامات' },
-    a: { icon: 'fa-building', tabs: PTABS, noPeriod: true, foot: 'صافي قيمة المشروع', print: c => c.printPosition(), empty: 'مفيش أرصدة لسه',
+    a: { icon: 'fa-building', noPeriod: true, foot: 'صافي قيمة المشروع', print: c => c.printPosition(), empty: 'مفيش أرصدة لسه',
       kpis: x => { const n = all(x, c => c.companyPosition.net); return [kp(x, 'إجمالي الأصول', all(x, c => c.companyPosition.assets)), kp(x, 'إجمالي الالتزامات', all(x, c => c.companyPosition.liabilities)), kp(x, 'صافي قيمة المشروع', n, { c: pm(n) })]; } }
   });
 
@@ -157,7 +155,7 @@
     card: (r, c) => ({ t: r.name, av: String(r.name).slice(0, 1), s: span(r.b), lines: [['النسبة', c.fmt(r.share) + '%'], ['ربح الفترة', c.fmt(r.b.profit)]], vl: 'نصيبه', v: egp(c, r.amount), vc: red(r.amount) })
   };
   const part = (n, x) => { const z = n.rows[0]; return z.c.distTotals.parts.find(p => String(p.id) === String(z.r.pid)); };
-  A('distrep', { name: 'توزيع الأرباح', model: 'distrep', icon: 'fa-hand-holding-dollar', views: DOC, type: 'kanban', tabs: PTABS, noPeriod: true, noform: 1, graph: ['Batch', 'Name'], ms: 'Val', print: c => c.printDistReport(), xls: x => x.exportDistReport(), btns: [N('توزيع الأرباح', 'fa-hand-holding-dollar', x => x.openDistribute(), admin), N('واتساب', 'fa-brands fa-whatsapp', x => x.waDistReport())], empty: 'لم يتم توزيع أرباح بعد', hint: 'التوزيع بيقسم صافي ربح الفترة على الشركاء حسب نسبهم',
+  A('distrep', { name: 'توزيع الأرباح', model: 'distrep', icon: 'fa-hand-holding-dollar', views: DOC, type: 'kanban', noPeriod: true, noform: 1, graph: ['Batch', 'Name'], ms: 'Val', print: c => c.printDistReport(), xls: x => x.exportDistReport(), btns: [N('توزيع الأرباح', 'fa-hand-holding-dollar', x => x.openDistribute(), admin), N('واتساب', 'fa-brands fa-whatsapp', x => x.waDistReport())], empty: 'لم يتم توزيع أرباح بعد', hint: 'التوزيع بيقسم صافي ربح الفترة على الشركاء حسب نسبهم',
     cards: { path: ['Batch'], by: ['Batch', 'Name', 'To:year'], main: 'Val', sub: g => g === 'Name' ? 'Batch' : 'Name', max: 12, still: 1, n: 'شريك', ic: (n, g) => g === 'Batch' ? { i: 'fa-calendar-check', c: '#4338ca' } : {}, vl: (n, g) => g === 'Batch' ? (n.rows[0].r.b.profit < 0 ? 'الخسارة' : 'الربح') : g === 'Name' ? 'إجمالي أرباحه' : 'اتوزع',
       s: (n, x, g) => { const b = n.rows[0].r.b; return g === 'Batch' ? 'اتوزعت ' + x.fmtDate(b.date) + (b.user ? ' · ' + b.user : '') : g === 'Name' ? 'نسبته ' + x.fmt(n.rows[0].r.share) + '%' : new Set(n.rows.map(z => z.r.b.id)).size + ' توزيعة'; },
       x: (n, g, x) => { const b = n.rows[0].r.b, p = g === 'Name' && part(n, x); return g === 'Batch' ? [b.notes || 0, b.changed ? 'تنبيه: الحركات اتعدلت بعد التوزيع — الربح المحسوب دلوقتي ' + x.fmt(b.now) + ' (فرق ' + x.fmt(b.changed) + '). لو عايز تصلحه امسح التوزيع وأعده.' : 0].filter(Boolean) : p ? [['سحب نقدي', x.fmt(p.withdrawals)], ['بضاعة', x.fmt(p.goods)], ['رصيده دلوقتي', x.partnerText(p.balance), red(p.balance)]] : []; },

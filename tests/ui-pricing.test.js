@@ -74,8 +74,8 @@ eq('from stock menu, back returns to it',[await app(x=>x.vw.act),(await p.goBack
 // المراقب: يشوف القائمة و«ليه؟» من غير تطبيق ولا تغيير الهامش
 await app(x=>{x.user.role='viewer';});await p.waitForTimeout(200);
 await V.reports();
-eq('viewer: pricing in reports',await card('التسعير الذكي').count(),1);
-await card('التسعير الذكي').click();await p.waitForTimeout(200);await app(x=>{x.vw.flt={};});await p.waitForTimeout(300);
+eq('viewer: pricing is a work screen, not in the reports',await card('التسعير الذكي').count(),0);
+await V.reports('التسعير الذكي');await p.waitForTimeout(200);await app(x=>{x.vw.flt={};});await p.waitForTimeout(300);
 eq('viewer: list, no apply, no price box',await p.evaluate(()=>{const v=s=>[...document.querySelectorAll(s)].filter(e=>e.offsetParent).length;return [v('.o-view .o-card'),v('[data-act="ok"]'),[...document.querySelectorAll('.o-bar button')].filter(e=>e.offsetParent&&/ارفع/.test(e.textContent)).length,v('.pr-ro'),v('.pr-in')];}),[4,0,0,1,0]);
 eq('viewer: sees the suggested price as text',(await card('نحاس').locator('.pr-new').textContent()),'135,000');
 await p.locator('.o-bar button:visible').filter({hasText:'الهامش'}).click();await p.waitForTimeout(200);

@@ -36,7 +36,7 @@ eq('not in header, search back',await p.evaluate(()=>[document.querySelectorAll(
 const cards=()=>p.locator('.o-view .o-card:visible');
 const V=require('./helpers/view')(p);
 await V.reports();
-eq('reports card first with badge',await p.evaluate(()=>{const b=document.querySelector('.o-view .o-card');return [b.querySelector('.o-card-t').textContent,b.querySelector('.o-card-side').textContent];}),['المراجع الذكي',await app(x=>x.audCounts.r+' مهم')]);
+eq('reports card with badge',await p.evaluate(()=>{const b=[...document.querySelectorAll('.o-view .o-card')].find(c=>c.querySelector('.o-card-t').textContent==='المراجع الذكي');return [b.querySelector('.o-card-t').textContent,b.querySelector('.o-card-side').textContent];}),['المراجع الذكي',await app(x=>x.audCounts.r+' مهم')]);
 await cards().filter({hasText:'المراجع الذكي'}).click();await p.waitForTimeout(300);
 eq('report open, as cards on the phone',await app(x=>[x.vw.act,x.vw.type,x.vwCrumbs.map(c=>c.l)]),['auditor','kanban',['التقارير','المراجع الذكي']]);
 eq('overview',await p.evaluate(()=>[...document.querySelectorAll('.o-view .o-kpi small')].map(e=>e.textContent)),['النقدية في الخزن','لينا عند العملاء','علينا للموردين','البضاعة بالتكلفة','مبيعات آخر 30 يوم','صافي ربح آخر 30 يوم']);

@@ -122,10 +122,7 @@
     { id: 'assets', name: 'الأصول', icon: 'fa-truck-pickup', c: ['#475569', '#94a3b8'], show: seeAll, act: 'assets', menus: [act('الأصول الثابتة', 'assets'), run('أصل جديد', x => x.openAssetModal(null), admin)] },
     { id: 'fleet', name: 'العربيات', icon: 'fa-truck', c: ['#0e7490', '#67e8f9'], show: x => x.vehiclesOn, act: 'vehicles', menus: [act('العربيات', 'vehicles'), act('تقرير النقل', 'fleetrep', null, seeAll), act('مصاريف العربيات', 'expenses', { grp: ['Vehicle'] })] },
     { id: 'reports', name: 'التقارير', icon: 'fa-chart-column', c: ['#7c2d12', '#f97316'], show: seeAll, act: 'reports', menus: [
-      act('كل التقارير', 'reports'), { l: 'لوحة الأرقام', go: 'reports' },
-      grp('التحليل', [act('المبيعات', 'salesan'), act('المشتريات', 'purchan'), act('المصروفات', 'expenses', { type: 'graph' }), act('شراء وبيع كل صنف', 'matsum'), act('حركة الأصناف', 'itemmoves'), act('ربحية العملاء', 'custprofit'), act('تقييم الموردين', 'supeval'), act('الخصومات', 'discounts', null, full), act('الربح حسب المخزن', 'whprofit'), act('أعمار الديون', 'aging')]),
-      grp('المحاسبة', [act('ميزان المراجعة', 'ledtb'), act('قائمة الدخل', 'ledpl'), act('التدفقات النقدية', 'ledcf'), act('الميزانية العمومية', 'ledbs'), act('دفتر اليومية', 'journal'), act('سطور القيود', 'trial'), act('رأس المال', 'capital'), act('ميزانية المصروفات', 'budget'), act('إقرار القيمة المضافة', 'taxes', null, tax), act('الفترات المقفلة', 'periods', null, x => x.periods.length > 0)]),
-      grp('المتابعة', [act('المراجع الذكي', 'auditor'), act('سجل التعديلات', 'auditlog'), run('كل البيانات Excel', x => x.exportAllExcel())])] },
+      act('التقارير', 'reports'), { l: 'لوحة الأرقام', go: 'reports' }, run('كل البيانات Excel', x => x.exportAllExcel())] },
     { id: 'auditor', name: 'المراجع الذكي', icon: 'fa-user-shield', c: ['#7e22ce', '#e879f9'], show: seeAll, act: 'auditor', badge: x => x.audCounts.r },
     { id: 'approvals', name: 'الموافقات', icon: 'fa-user-check', c: ['#b45309', '#fbbf24'], show: x => x.seeAll && (x.approvalOn || x.approvals.length > 0), act: 'approvals', badge: x => x.pendingApprovals.length, menus: [act('المستنية', 'approvals'), act('كل الطلبات', 'approvals', { flt: {} })] },
     { id: 'users', name: 'المستخدمين', icon: 'fa-users-gear', c: ['#334155', '#64748b'], show: admin, act: 'users', menus: [act('المستخدمين', 'users'), act('سجل التعديلات', 'auditlog'), run('دعوة موظف (QR)', x => x.showInvite(), x => x.isCloud)] },
@@ -141,7 +138,7 @@ window.KhordaParts.push(() => ({
 
   /* ---------- التطبيقات ---------- */
   get apps() { return DO.apps.filter(a => !a.show || a.show(this)); },
-  get appsFound() { const q = this.apQ.trim(); return q ? this.apps.filter(a => a.name.includes(q) || DO.menuLeaves(a.menus).some(m => m.l.includes(q) && (!m.show || m.show(this)))) : this.apps; },
+  get appsFound() { const q = this.apQ.trim(); return q ? this.apps.filter(a => a.name.includes(q) || DO.menuLeaves(a.menus).some(m => m.l.includes(q) && (!m.show || m.show(this))) || (a.id === 'reports' && DO.reports.some(r => r.n.includes(q)))) : this.apps; },
   get curApp() { return DO.apps.find(a => a.id === this.curAppId) || DO.apps[0]; },
   appBadge(a) { try { return a.badge ? Number(a.badge(this)) || 0 : 0; } catch (e) { return 0; } },
   menuOk(m) { return (!m.show || m.show(this)) && (!m.act || !DO.actions[m.act].may || DO.actions[m.act].may(this)) && (!m.up || !m.up.show || m.up.show(this)) && (!m.act || !DO.models[DO.actions[m.act].model].show || this.vwCos().some(c => DO.models[DO.actions[m.act].model].show(c))); },
@@ -220,6 +217,7 @@ window.KhordaParts.push(() => ({
       this.apps.filter(a => has(a.name)).forEach(a => out.push({ g: 'التطبيقات', icon: 'fa-solid ' + a.icon, t: a.name, s: '', go: () => this.openApp(a) }));
       const seen = new Set();
       this.apps.forEach(a => DO.menuLeaves(a.menus).filter(m => this.menuOk(m) && (has(m.l) || has(a.name + ' ' + m.l))).forEach(m => { const k = m.l; if (seen.has(k)) return; seen.add(k); out.push({ g: 'الشاشات والتقارير', icon: 'fa-solid fa-arrow-left', t: m.l, s: a.name, go: () => { this.curAppId = a.id; this.menuRun(m); } }); }));
+      if (this.seeAll) DO.reports.filter(r => !seen.has(r.n) && this.vwMay(r.act) && has(r.n + ' ' + (r.k || ''))).forEach(r => out.push({ g: 'الشاشات والتقارير', icon: 'fa-solid fa-chart-column', t: r.n, s: 'التقارير', go: () => { this.openAct(r.act, r.o ? Object.assign({}, r.o) : null); this.curAppId = 'reports'; } }));
       this.plusGroups.forEach(g => g.items.filter(i => has(i.label) || has('جديد ' + i.label)).forEach(i => out.push({ g: 'تسجيل جديد', icon: i.icon, t: i.label, s: g.name, go: () => this.plusRun(i) })));
     }
     out.forEach((r, i) => { r.head = !i || out[i - 1].g !== r.g; });

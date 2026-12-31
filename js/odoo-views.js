@@ -648,8 +648,13 @@ window.KhordaParts.push(() => ({
   get vwDocs() { return this.vwRep && !this.vwA.nodoc; },
   vwMay(id) { const A = DO.actions[id], M = A && DO.models[A.model]; return !!A && (!M.show || M.show(this)) && (!A.may || A.may(this)); },
   /* تقارير من نفس العيلة جنب بعض (ميزان المراجعة، قايمة الدخل…): التنقل بينهم مش بيزوّد في الرجوع */
-  get vwSegs() { const A = this.vwA, v = this.vw; if (!A || !A.tabs || v.rec) return []; const l = A.tabs.filter(t => this.vwMay(t[0])); return l.length > 1 ? l.map(([id, n, b]) => ({ id, l: n, on: id === v.act, b: b ? b(this) || 0 : 0 })) : []; },
-  vwSeg(id) { if (!this.vw || this.vw.act === id) return; const app = this.curAppId; HIST.swap = true; this.nav = this.nav.slice(0, -1).concat([this.vwEntry(id)]); this.vwShow(); this.curAppId = app; },
+  /* تبويبات التقرير (js/odoo-hub.js). شاشات الشغل (t.op) تبويباتها جوه التقارير بس، والمفتوح من كارت جوه تقرير (n.title) ملوش تبويبات */
+  get vwSegs() {
+    const A = this.vwA, v = this.vw; if (!A || !A.tabs || v.rec || v.title) return [];
+    const rep = this.curAppId === 'reports', l = A.tabs.filter(t => (rep || !t.op) && this.vwMay(t.act));
+    return l.length > 1 && l.some(t => t.act === v.act) ? l.map(t => ({ id: t.act, l: t.n, on: t.act === v.act, b: t.b ? t.b(this) || 0 : 0 })) : [];
+  },
+  vwSeg(id) { if (!this.vw || this.vw.act === id) return; const app = this.curAppId, t = (this.vwA.tabs || []).find(z => z.act === id); HIST.swap = true; this.nav = this.nav.slice(0, -1).concat([this.vwEntry(id, t && t.o ? Object.assign({}, t.o) : null)]); this.vwShow(); this.curAppId = app; },
   segsFx(el) { void this.vwSegs.map(s => s.on).join(); this.$nextTick(() => DO.rowOn(el)); },
   /* تقرير بالشهر (A.month): الأسهم بتنقل شهر */
   get vwMon() { const A = this.vwA; if (!A || !A.month || this.vw.rec) return ''; const [y, m] = this.budMonth.split('-').map(Number); return DO.MONTHS[m - 1] + ' ' + y; },

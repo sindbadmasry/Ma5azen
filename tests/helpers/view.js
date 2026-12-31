@@ -14,7 +14,14 @@ module.exports=p=>{
   gear:async label=>{await p.locator('.o-gear > button').click();await p.locator('.o-gear .o-dd button:visible').filter({hasText:label}).first().click();},
   btn:label=>p.locator('.o-bar button:visible').filter({hasText:label}).first(),
   // شاشة «التقارير» من شاشة التطبيقات، وبعدها كارت (أو سطر) التقرير باسمه
-  reports:async name=>{await p.evaluate(()=>document.body._x_dataStack[0].openLauncher());await p.locator('.o-app:visible').filter({hasText:'التقارير'}).click();await p.locator('.o-view .o-card:visible, .o-view .o-list tr.r:visible').first().waitFor();if(name){await p.locator('.o-view .o-card:visible, .o-view .o-list tr.r:visible').filter({has:p.locator('b',{hasText:new RegExp('^'+name+'$')})}).first().click();await p.waitForTimeout(250);}},
+  reports:async name=>{
+   const eval1=(f,a)=>p.evaluate(f,a),row='.o-view .o-card:visible, .o-view .o-list tr.r:visible';
+   await eval1(()=>document.body._x_dataStack[0].openLauncher());await p.locator('.o-app:visible').filter({hasText:'التقارير'}).click();await p.locator(row).first().waitFor();if(!name)return;
+   // الاسم: كارت، أو تبويب جوه كارت (بالضغط على كارته وبعدين عليه)، أو شاشة شغل مش من التقارير
+   const t=await eval1(n=>{const c=DO.repCards.find(r=>r.n===n);if(c)return {card:n};const t=DO.reports.find(r=>r.n===n||DO.actions[r.act].name===n);if(t)return {card:DO.repCards.find(r=>r.id===t.card).n,act:t.act,tab:t.n};return {op:Object.values(DO.actions).find(a=>a.name===n).id};},name);
+   if(t.op)await eval1(a=>document.body._x_dataStack[0].pushAct(a),t.op);
+   else{await p.locator(row).filter({has:p.locator('b',{hasText:new RegExp('^'+t.card+'$')})}).first().click();await p.waitForTimeout(200);if(t.act&&await eval1(a=>document.body._x_dataStack[0].vw.act!==a,t.act))await p.locator('.o-segs button:visible',{hasText:new RegExp('^\\s*'+t.tab)}).first().click();}
+   await p.waitForTimeout(250);},
   // قوايم التطبيق في الشريط اللي فوق (على الكمبيوتر): القايمة ثم الأمر
   top:async(menu,item)=>{const m=p.locator('nav.o-menus .o-mi').filter({has:p.locator('> button',{hasText:menu})}).first();await m.locator('> button').click();if(item)await m.locator('.o-dd button:visible').filter({hasText:item}).first().click();},
   // نفّذ أمر من قايمة ⋮

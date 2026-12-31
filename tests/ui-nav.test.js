@@ -87,9 +87,9 @@ const all=()=>p.locator('button:visible').filter({hasText:/^\s*كل البيان
 eq('reports: everything to Excel',await all(),1);
 eq('home tab active on the numbers board',await p.locator('nav.bottombar button.active').textContent().then(s=>s.trim()),'الرئيسية');
 await p.locator('.rp-scr .o-swm > button').click();await p.locator('.rp-scr .o-swm .o-dd button:visible',{hasText:'كروت'}).click();await W(300);
-eq('reports: ready list',await p.locator('.o-view .o-card-t:visible').allTextContents(),['المراجع الذكي','ميزانية المصروفات','سجل التعديلات','تحليل المبيعات','ربحية العملاء','التسعير الذكي','الخصومات','سجل الأسعار','أسعار اليوم','تحليل المشتريات','تقييم الموردين','المخزون بالمخزن','شراء وبيع كل صنف','حركة الأصناف','الفرز ونواتجه','كشف حساب','أعمار الديون','الشيكات','المصروفات بالبنود','الربح حسب المخزن','ميزان المراجعة','قائمة الدخل','التدفقات النقدية','الميزانية','دفتر اليومية','سطور القيود','حركة رأس المال','تقرير الشركاء','توزيع الأرباح','مركز الشركة','سجل الحضور','السلف والرواتب']);
+eq('reports: ready list',await p.locator('.o-view .o-card-t:visible').allTextContents(),['الأرباح والخسائر','المبيعات','المشتريات','المصروفات','المخزون','الفرز','الديون','القوايم المالية','القيود','الشركاء ورأس المال','المراجع الذكي','سجل التعديلات']);
 eq('reports cards: Excel of everything too',await all(),1);
-await p.locator('.o-view .o-card:visible',{has:p.locator('b',{hasText:/^حركة رأس المال$/})}).click();await W(300);
+await p.locator('.o-view .o-card:visible',{has:p.locator('b',{hasText:/^الشركاء ورأس المال$/})}).click();await W(300);await p.locator('.o-segs button',{hasText:'رأس المال'}).click();await W(200);
 eq('capital report opens',await app(x=>[x.vw.act,x.nav.length]),['capital',2]);
 await p.goBack();await W(250);eq('back to the reports',await app(x=>[x.vw.act,x.vw.type]),['reports','kanban']);
 eq('home tab active on reports',await p.locator('nav.bottombar button.active').textContent().then(s=>s.trim()),'الرئيسية');

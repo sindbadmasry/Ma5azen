@@ -36,19 +36,21 @@ eq('التقارير بتفتح كروت',await at(),['reports','kanban',1]);
 const edges=()=>p.evaluate(()=>{const s=document.querySelector('.o-vw'),c=e=>e?getComputedStyle(e).borderTopColor:'',v=document.querySelector('.o-view');return [s.classList.contains('vw-rep'),c(v.querySelector('.o-kpi')),c(v.querySelector('.o-card')),getComputedStyle(s).maxWidth,getComputedStyle(s).borderTopWidth];});
 eq('حدود التقارير أوضح',await edges(),[true,'rgb(197, 201, 207)','rgb(197, 201, 207)','none','0px']);
 const total=await cards().count(),names=await titles();
-eq('كل كارت لتقرير مختلف',[total>30,new Set(names).size===total],[true,true]);
-eq('كروت كل الأقسام بترتيبها',await p.locator('.o-ksec > h3:visible').evaluateAll(l=>l.map(h=>h.firstChild.textContent.trim())),['المتابعة','البيع والأسعار','الشراء والموردين','المخزون والفرز','العملاء والفلوس','المحاسبة','الشركاء والعمال']);
+eq('كل كارت لتقرير مختلف',[total,new Set(names).size===total],[12,true]);
+eq('كروت كل الأقسام بترتيبها',await p.locator('.o-ksec > h3:visible').evaluateAll(l=>l.map(h=>h.firstChild.textContent.trim())),['الأرباح والتجارة','البضاعة والديون','المحاسبة والشركاء','المتابعة']);
 eq('مربعات الأرقام اتنين في الصف زي المخزون',await p.locator('.o-view .o-kpi:visible').evaluateAll(l=>{const r=l.map(e=>e.getBoundingClientRect());return [l.map(e=>e.querySelector('small').textContent),Math.abs(r[0].top-r[1].top)<2,r[2].top>r[0].bottom,Math.abs(r[2].top-r[3].top)<2];}),[['المبيعات','المشتريات','مجمل ربح المبيعات','صافي الربح'],true,true,true]);
 eq('أرقامها هي أرقام الفترة',await p.locator('.o-view .o-kpi:visible b').allTextContents(),await app(x=>[x.stats.sellTotal,x.stats.buyTotal,x.stats.grossProfit,x.stats.netProfit].map(v=>x.fmt(v))));
 const side=n=>p.locator('.o-view .o-card:visible',{has:p.locator('b',{hasText:new RegExp('^'+n+'$')})}).locator('.o-card-side').textContent();
-eq('الأرقام اللي على الكروت',[await side('تحليل المبيعات'),await side('أعمار الديون'),await side('الشيكات'),await side('ميزان المراجعة'),await side('التسعير الذكي'),await side('ميزانية المصروفات')],await app(x=>[x.fmt(x.stats.sellTotal)+' ج',x.fmt(x.totalReceivable)+' ج','وارد 50,000 · صادر 20,000','متوازن',x.pricingCounts.need+' محتاج تعديل','1 بند عدّى']));
+eq('الأرقام اللي على الكروت',[await side('المبيعات'),await side('الديون'),await side('القوايم المالية'),await side('المصروفات')],await app(x=>[x.fmt(x.stats.sellTotal)+' ج',x.fmt(x.totalReceivable)+' ج','متوازن',x.fmt(x.stats.expenses)+' ج']));
 // البحث والأقسام
-await p.fill('#vwq','متأخرات');await W(350);eq('البحث بيلاقي بالاسم أو بكلمة قريبة',await titles(),['أعمار الديون']);
+await p.fill('#vwq','متأخرات');await W(350);eq('البحث بيلاقي بالاسم أو بكلمة قريبة',await titles(),['الديون']);
+await p.fill('#vwq','ربحية العملاء');await W(350);eq('البحث عن تبويب بيطلع كارته',await titles(),['المبيعات']);await cards().first().locator('.o-card-t').click();await W(250);
+eq('وبيفتح على التبويب نفسه',[await at(),await p.locator('.o-segs .on span').textContent()],[['custprofit','kanban',2],'ربحية العملاء']);await p.goBack();await W(300);
 await p.fill('#vwq','زرافة');await W(350);eq('مفيش نتيجة: كلام واضح مش شاشة فاضية',[await cards().count(),await p.locator('.o-empty:visible').count()],[0,1]);
 await p.fill('#vwq','');await W(350);
 const chips=await p.locator('.o-fch button').evaluateAll(l=>l.map(e=>[e.dataset.chip,Number(e.querySelector('b').textContent)]));
 eq('الأقسام: مجموعها = الكل',[chips[0],chips.slice(1).reduce((s,c)=>s+c[1],0)],[['',total],total]);
-for(const [id,n] of [chips[2],chips[6]]){await p.click('.o-fch [data-chip="'+id+'"]');await W(150);eq('قسم '+id+': عدد كروته زي المكتوب',[await cards().count(),await p.locator('.o-ksec > h3:visible').count()],[n,1]);}
+for(const [id,n] of [chips[2],chips[4]]){await p.click('.o-fch [data-chip="'+id+'"]');await W(150);eq('قسم '+id+': عدد كروته زي المكتوب',[await cards().count(),await p.locator('.o-ksec > h3:visible').count()],[n,1]);}
 eq('سطر الأقسام سطر واحد بيتسحب، والمختار باين',await p.locator('.o-fch').evaluate(e=>{const r=e.getBoundingClientRect(),o=e.querySelector('.on').getBoundingClientRect();return [r.height<60,o.left>=r.left-1&&o.right<=r.right+1];}),[true,true]);
 await p.click('.o-fch [data-chip=""]');await W(150);
 // اختيارات شكل العرض
@@ -61,11 +63,13 @@ eq('الرجوع للكروت من نفس الزرار',await at(),['reports','k
 await app(x=>x.go('home'));await W();await V.reports();eq('اللي اختاره بيفضل',(await at())[1],'kanban');
 
 // ========== كل تقرير بكل شكل عرض على الموبايل ==========
-const all=await app(x=>DO.reports.filter(r=>r.act&&(!r.show||r.show(x))&&x.vwMay(r.act)).map(r=>[r.id,r.act,r.n||DO.actions[r.act].name]));
-eq('كل كارت وراه تقرير',all.length,total-1); // أسعار اليوم شاشة بتتفتح لوحدها
+const all=await app(x=>DO.reports.map(r=>[r.act,r.act,r.n,DO.repCards.find(c=>c.id===r.card).n]));
+eq('كل التقارير لصاحب الشركة',[all.length,await app(x=>DO.reports.filter(r=>!x.vwMay(r.act)).length)],[32,0]);
+const empty=['ledrc','periods']; // المطابقة وهي مظبوطة، ومفيش فترة اتقفلت لسه
 const bad=[],kinds={},first=[],twice=[];
-for(const [id,act,n] of all){
- await p.locator('.o-view .o-card:visible',{has:p.locator('b.o-card-t',{hasText:new RegExp('^'+n+'$')})}).click();await W(130);
+for(const [id,act,n,card] of all.filter(r=>!empty.includes(r[0]))){
+ await p.locator('.o-view .o-card:visible',{has:p.locator('b.o-card-t',{hasText:new RegExp('^'+card+'$')})}).click();await W(130);
+ if(await app((x,a)=>x.vw.act!==a,act)){await p.locator('.o-segs button:visible',{hasText:new RegExp('^\\s*'+n)}).first().click();await W(130);}
  const r=await app(async(x,act)=>{const w=ms=>new Promise(r=>setTimeout(r,ms)),out=[],dup=[],types=x.vwTypes.slice(),own=x.vw.type,here=x.vw.act===act&&x.nav.length===2;
   for(let i=0;i<20&&document.querySelector('.o-view .fa-spin');i++)await w(60);const tiles=[...document.querySelectorAll('.o-view .o-kpi')].map(e=>e.querySelector('b').textContent.trim());
   for(const t of types){if(x.vw.type!==t){x.vwType(t);await w(70);}
@@ -116,7 +120,7 @@ await app(x=>x.setPeriod('month'));await W(200);eq('والشهر ده بيرجّ
 await V.reports('ميزانية المصروفات');const mon=()=>p.locator('.o-mon b').textContent(),m0=await mon();
 await p.click('.o-mon button[title="الشهر اللي فات"]');await W(150);const m1=await mon();await p.click('.o-mon button[title="الشهر اللي بعده"]');await W(150);eq('الميزانية بالشهر',[m0!==m1,await mon()===m0],[true,true]);
 // تقارير العيلة الواحدة جنب بعض: التنقل بينهم مش خطوات في الرجوع
-await V.reports('ميزان المراجعة');for(const t of ['قائمة الدخل','الميزانية','المطابقة']){await p.locator('.o-segs button',{hasText:new RegExp('^'+t)}).click();await W(150);}
+await V.reports('ميزان المراجعة');for(const t of ['التدفقات النقدية','الميزانية العمومية','المطابقة']){await p.locator('.o-segs button',{hasText:new RegExp('^'+t)}).click();await W(150);}
 eq('المطابقة مفتوحة وزرارها باين',[await at(),await p.locator('.o-segs .on').evaluate(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth;})],[['ledrc','kanban',2],true]);
 await p.goBack();await W(250);eq('رجوع واحد للتقارير',await at(),['reports','kanban',1]);
 // الكشف: نفس الورقة المطبوعة على الشاشة
@@ -136,12 +140,20 @@ eq('السلف: مربع لكل نوع، وكارت العامل فيه مجمو
 await V.reports('سجل الأسعار');await p.click('[data-cg]:has-text("الصنف")');await W(150);
 eq('سجل الأسعار بالصنف: آخر سعر',await V.rec('نحاس').locator('.o-card-l').innerText().then(s=>s.replace(/\s+/g,' ').trim()),'آخر شراء الطن 305,000 آخر بيع الطن 355,000');
 
+// ========== شاشات الشغل: التبويبات جوه التقارير بس ==========
+await V.reports('المصروفات بالبنود');eq('المصروفات من التقارير: بتبويباتها',await p.locator('.o-segs button:visible').count(),3);
+await app(x=>x.openAct('expenses'));await W();eq('ومن تطبيقها: من غيرهم',await p.locator('.o-segs button:visible').count(),0);
+await app(x=>x.openAct('parties'));await W();eq('العملاء والموردين زي ما هي',await p.locator('.o-segs button:visible').count(),0);
+eq('البحث العام بيلاقي كل تقرير',await app(x=>{x.openPal();const o=DO.reports.filter(r=>{x.gq=r.n;return !x.palRows.some(z=>z.t===r.n);}).map(r=>r.n);x.gq='';x.gOpen=false;return o;}),[]);
+eq('قايمة التقارير 3 بس',await app(x=>DO.apps.find(a=>a.id==='reports').menus.map(m=>m.l)),['التقارير','لوحة الأرقام','كل البيانات Excel']);
+// شركة جديدة من غير أي بيانات: مفيش كارت ولا تبويب بيستخبى
+eq('من غير بيانات: كل الكروت والتبويبات موجودة',await app(x=>{const d=x.data;x.data=Object.fromEntries(Object.entries(d).map(([k,v])=>[k,Array.isArray(v)&&!['Settings','Warehouses','Cashboxes'].includes(k)?[]:v]));const r=[DO.models.report.rows(x).length,DO.reports.filter(t=>x.vwMay(t.act)).length];x.data=d;return r;}),[12,32]);
+
 // ========== الفترات المقفلة ==========
-eq('قبل أي إقفال: ملهاش كارت',names.includes('الفترات المقفلة'),false);
+await V.reports('الفترات المقفلة');eq('قبل أي إقفال: التبويب موجود وفاضي',[await app(x=>x.vw.act),await cards().count(),await p.locator('.o-empty:visible').count()],['periods',0,1]);
 await app(async x=>{const A=async(a,d)=>{const r=await x.callApi(a,d);if(!r.success)throw new Error(a+': '+r.error);return r;};const d=n=>{const t=new Date();t.setDate(t.getDate()-n);return x.dateKey(t);};
  await A('saveInvoice',{Type:'شراء',Date:d(50),Warehouse_ID:'WH-MAIN',Party:'سيد',Paid:0,lines:[{Material_ID:T.cu,Qty:50,Unit_Price:290}]});await A('saveInvoice',{Type:'بيع',Date:d(48),Warehouse_ID:'WH-MAIN',Party:'ورشة النور',Paid:0,lines:[{Material_ID:T.cu,Qty:20,Unit_Price:340}]});await A('saveExpense',{Category:'نقل',Amount:700,Date:d(45)});await x.fetchData();});
 const cl=await app(async x=>{const code=(await x.callApi('requestCode',{purpose:'close'})).code,t=new Date();t.setDate(t.getDate()-30);t.setHours(23,59,59);const r=await x.callApi('closePeriod',{code,cutoff:t.toISOString(),equityBase:x.closeEquityBase(x.dateKey(t))});await x.fetchData();return r.success||r.error;});eq('إقفال فترة',cl,true);
-await V.reports();eq('بعد الإقفال: الكارت ظهر',await side('الفترات المقفلة'),'1 فترة');
 await V.reports('الفترات المقفلة');eq('كارت الفترة بأرقامها',[await cards().count(),await p.locator('.o-view .o-kpi:visible b').allTextContents(),await cards().first().locator('.o-card-l b').allTextContents(),await cards().first().locator('.o-card-v').textContent()],[1,['1','6,800','14,500','300'],['6,800','14,500','700'],'300 ج']);
 await cards().first().locator('.o-card-t').click();await W(250);
 eq('ملخص الفترة صفحة كاملة',[await app(x=>[x.vw.act,!!x.vw.rec]),await p.locator('.o-view .o-tabs button:visible').allTextContents(),await p.locator('.o-tabp tr',{hasText:'صافي الربح'}).last().innerText().then(s=>s.replace(/\s+/g,' ').trim())],[['periods',true],['الملخص','الأصناف'],'صافي الربح 300']);
@@ -149,7 +161,7 @@ await p.goBack();await W(200);await p.goBack();await W(200);
 
 // ========== الصلاحيات ==========
 await app(x=>{x.go('home');x.user.role='viewer';});await W(200);await V.reports();
-eq('المشاهد: كل التقارير، من غير «أسعار اليوم» (للتعديل)',[await cards().count(),(await titles()).includes('أسعار اليوم')],[total,false]);
+eq('المشاهد: كل التقارير، ومفيش شاشات شغل',[await cards().count(),(await titles()).includes('أسعار اليوم')],[total,false]);
 await V.reports('كشف الخلطات');eq('المشاهد: مفيش تصفية',await V.rec('خلطة').locator('[data-act]').evaluateAll(l=>l.map(b=>b.dataset.act)),['print','pdf']);
 await V.reports('أعمار الديون');eq('المشاهد: مفيش قبض',(await V.rec('ورشة النور').locator('[data-act]').evaluateAll(l=>l.map(b=>b.dataset.act))).includes('pay'),false);
 await V.reports('الشيكات');eq('المشاهد: مفيش شيك جديد ولا «اتصرف»',[await p.locator('.o-new:visible').count(),await p.locator('.o-view [data-act="ok"]:visible').count()],[0,0]);
@@ -159,7 +171,7 @@ eq('العامل: مفيش تطبيق تقارير، ولا بيتفتح',await 
 await app(async x=>{x.user.role='admin';x.data.limited=false;await x.fetchData();const r=await x.callApi('addUser',{username:'ali',password:'ali1',role:'worker'});if(!r.success)throw new Error(r.error);await x.logout();});await W(400);
 const login=async(u,w)=>{await p.fill('input[placeholder="اسم المستخدم"] >> visible=true',u);await p.fill('input[placeholder="كلمة المرور"] >> visible=true',w);await p.click('button:text-is("دخول")');await p.waitForFunction(()=>document.body._x_dataStack[0].isLoggedIn);await W(500);};
 await login('ali','ali1');
-eq('تقارير العامل',await app(x=>DO.reports.filter(r=>r.act&&DO.actions[r.act].rep&&x.vwMay(r.act)).map(r=>r.act)),['salesan','purchan','stocklines','itemmoves','cheques','attendance']);
+eq('تقارير العامل',await app(x=>DO.reports.filter(r=>r.act&&DO.actions[r.act].rep&&x.vwMay(r.act)).map(r=>r.act)),['salesan','purchan','stocklines','itemmoves']);
 const seen=[];for(const a of ['salesan','purchan','stocklines','itemmoves'])for(const ty of ['kanban','list','pivot','graph']){await app((x,a,ty)=>x.openAct(a,{type:ty}),a,ty);await W(90);const s=await p.locator('.o-view').innerText();if(/ربح|تكلفة|هامش|قيمة المخزون|خصومات/.test(s)||s.length<20)seen.push([a,ty,s.slice(0,80)]);}
 eq('العامل مبيشوفش ربح ولا تكلفة في أي شكل عرض',seen,[]);
 await app(x=>x.logout());await W(300);await login('admin','1234');

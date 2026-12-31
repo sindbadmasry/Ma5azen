@@ -47,13 +47,13 @@ eq('budget alerts',await app(x=>x.alerts.filter(a=>a.k.startsWith('bud')).map(a=
 eq('expense form warns over budget',await app(x=>{x.openExpenseModal();x.expForm.Category='أكل';x.expForm.Amount=200;const n=x.expBudgetNote;x.expModal.show=false;return /هيعدّي ميزانية «أكل»/.test(n);}),true);
 const V=require('./helpers/view')(p);
 await V.reports();
-eq('report cards',await p.locator('.o-view .o-card-t').allTextContents().then(l=>['ربحية العملاء','تقييم الموردين','ميزانية المصروفات','تقرير النقل'].filter(n=>!l.includes(n))),[]);
-eq('budget card shows what passed its budget',await V.rec('ميزانية المصروفات').locator('.o-card-side').textContent(),'1 بند عدّى');
+eq('report cards',await p.locator('.o-view .o-card-t').allTextContents().then(l=>['المبيعات','المشتريات','المصروفات'].filter(n=>!l.includes(n))),[]);
+await V.reports('المصروفات');eq('budget tab counts what passed its budget',await p.locator('.o-segs button',{hasText:'ميزانية المصروفات'}).locator('b').textContent(),'1');
 await V.reports('تقرير النقل');
 eq('vehicle report screen',[await V.count(),await app(x=>DO.last.rows.map(z=>z.r.name))],[3,['ربع نقل','عربية محمود','على المورد / العميل']]);
 await V.reports('ربحية العملاء');eq('customer profit screen',(await app(x=>DO.last.rows.map(z=>z.r.name))).sort(),['الصيني','النور']);
-await p.click('.o-segs button:has-text("تقييم الموردين")');await W(200);
-eq('suppliers beside it, back still goes to the reports',[(await app(x=>DO.last.rows.map(z=>z.r.name))).sort(),(await p.goBack(),await W(300),await app(x=>x.vw.act))],[['حسن','سيد','علي'],'reports']);
+await V.reports('تقييم الموردين');
+eq('suppliers under purchases, back still goes to the reports',[(await app(x=>DO.last.rows.map(z=>z.r.name))).sort(),(await p.goBack(),await W(300),await app(x=>x.vw.act))],[['حسن','سيد','علي'],'reports']);
 eq('no errors',errs,[]);
 console.log(ok+' ok, '+fail+' failed');
 await b.close();srv.close();process.exit(fail?1:0);})();

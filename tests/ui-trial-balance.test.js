@@ -77,7 +77,8 @@ await V.rec('مصنع').locator('.o-card-t').click();await p.waitForTimeout(250)
 eq('account ledger rows',await app(x=>{const R=DO.last.rows.map(z=>z.r);return [x.vw.act,x.vw.acc,R.length>=5,R.reduce((a,z)=>z.i>a.i?z:a).bal===x.round(x.partyBalance('مصنع'))];}),['ledacc','party:مصنع',true,true]);
 await p.goBack();await p.waitForTimeout(250);await p.goBack();await p.waitForTimeout(250);
 eq('back twice: groups again',await app(x=>[x.vw.act,x.vw.fv.length]),['ledtb',0]);
-for(const [t,act,s] of [['التدفقات النقدية','ledcf','.lg-chk.ok'],['قائمة الدخل','ledpl','.lg-chk.ok'],['الميزانية','ledbs','.lg-chk.ok'],['المطابقة','ledrc','.lg-status.ok']]){await p.click('.o-segs button:has-text("'+t+'")');await p.waitForTimeout(200);eq('tab '+t,[await app(x=>x.vw.act),await p.locator('.o-view '+s+':visible').count(),await V.count()>0],[act,1,true]);}
+for(const [t,act,s] of [['التدفقات النقدية','ledcf','.lg-chk.ok'],['الميزانية','ledbs','.lg-chk.ok'],['المطابقة','ledrc','.lg-status.ok']]){await p.click('.o-segs button:has-text("'+t+'")');await p.waitForTimeout(200);eq('tab '+t,[await app(x=>x.vw.act),await p.locator('.o-view '+s+':visible').count(),await V.count()>0],[act,1,true]);}
+await V.reports('قائمة الدخل');eq('income statement',[await app(x=>x.vw.act),await p.locator('.o-view .lg-chk.ok:visible').count()],['ledpl',1]);
 await p.screenshot({path:require('os').tmpdir()+'/ledger.png'});
 await app(x=>{x.go('home');x.user.role='worker';x.data.limited=true;});await p.waitForTimeout(150);
 eq('worker: no ledger in any menu, and it does not open',await app(x=>{const n=x.apps.flatMap(a=>DO.menuLeaves(a.menus).filter(m=>x.menuOk(m)&&/^led|^capital$|^trial$|^journal$/.test(m.act||''))).length;x.openLedgerReport();return [n,x.scr,x.nav.length];}),[0,'home',0]);

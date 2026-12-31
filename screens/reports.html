@@ -75,45 +75,5 @@
         </section>
       </template>
     </div>
-
-    <!-- حركة الأصناف -->
-    <section class="o-pn">
-      <header class="o-pn-h"><h2>حركة الأصناف في الفترة</h2><button type="button" x-show="vwMay('matsum')" @click="openRep('matsum')" class="o-lnk rp-go">افتح التقرير</button></header>
-      <table class="o-rt stk" x-show="materialReport.length">
-        <thead><tr><th>الصنف</th><th class="n">مشتريات</th><th class="n">قيمة الشراء</th><th class="n">مبيعات</th><th class="n">قيمة البيع</th><th class="n">هالك</th></tr></thead>
-        <tbody><template x-for="r in materialReport" :key="r.id"><tr>
-          <td class="hd"><b x-text="r.name"></b></td><td class="n" data-l="مشتريات" x-text="qtyT(r.inQty, unitOf(r.id))"></td><td class="n" data-l="بقيمة" x-text="fmt(r.inValue)"></td><td class="n" data-l="مبيعات" x-text="qtyT(r.outQty, unitOf(r.id))"></td><td class="n" data-l="بقيمة" x-text="fmt(r.outValue)"></td><td class="n" data-l="هالك" :class="r.wasteQty ? 'neg' : 'e zero'" x-text="qtyT(r.wasteQty, unitOf(r.id))"></td>
-        </tr></template></tbody>
-      </table>
-      <p x-show="!materialReport.length" class="o-none">مفيش حركات في الفترة دي</p>
-    </section>
-
-    <!-- أعمار الديون -->
-    <section class="o-pn">
-      <header class="o-pn-h"><h2>أعمار الديون</h2><small>اللي لينا عند الناس لحد النهارده</small>
-        <span class="o-pn-a" x-show="aging.length"><button type="button" x-show="vwMay('aging')" @click="openRep('aging')" class="o-lnk rp-go">افتح التقرير</button><button type="button" @click="printAging()" class="o-btn o-sml"><i class="fa-solid fa-print"></i> طباعة</button><button type="button" @click="asPdf(() => printAging())" class="o-btn o-sml"><i class="fa-solid fa-file-pdf"></i> PDF</button><button type="button" @click="asXls(() => printAging())" class="o-btn o-sml"><i class="fa-solid fa-file-excel"></i> Excel</button></span></header>
-      <table class="o-rt stk" x-show="aging.length">
-        <thead><tr><th>العميل</th><th class="n">حتى 30 يوم</th><th class="n">31-60</th><th class="n">61-90</th><th class="n">أكثر من 90</th><th class="n">الإجمالي</th><th class="w1"></th></tr></thead>
-        <tbody><template x-for="r in aging" :key="r.name"><tr class="go" @click="openLedger('party', r.name)">
-          <td class="hd1"><b x-text="r.name"></b> <span x-show="partyLimit(r.name) && partyBalance(r.name) > partyLimit(r.name)" class="o-badge ob-r">فوق الحد</span></td>
-          <template x-for="(v, k) in r.b" :key="k"><td class="n" :data-l="['لحد 30 يوم', 'من 31 لـ 60 يوم', 'من 61 لـ 90 يوم', 'أكتر من 90 يوم'][k]" :class="!v ? 'zero e' : (k === 3 ? 'neg' : '')" x-text="v ? fmt(v) : '—'"></td></template>
-          <td class="n bl"><b x-text="fmt(r.total)"></b></td>
-          <td class="w1 ac" @click.stop><button type="button" @click="waReminder(r.name)" class="o-ico" title="تذكير واتساب"><i class="fa-brands fa-whatsapp o-green"></i></button></td>
-        </tr></template></tbody>
-        <tfoot><tr><td class="hd1">الإجمالي</td><template x-for="(v, k) in agingTot()" :key="k"><td class="n" :class="k === 4 ? 'bl' : ''" :data-l="['لحد 30 يوم', 'من 31 لـ 60 يوم', 'من 61 لـ 90 يوم', 'أكتر من 90 يوم', ''][k]" x-text="fmt(v)"></td></template><td></td></tr></tfoot>
-      </table>
-      <p x-show="!aging.length" class="o-none">مفيش ديون مستحقة</p>
-    </section>
-
-    <!-- الفترات المقفلة -->
-    <section x-show="seeAll && periods.length" class="o-pn">
-      <header class="o-pn-h"><h2>الفترات المقفلة</h2><button type="button" x-show="vwMay('periods')" @click="openRep('periods')" class="o-lnk rp-go">افتح التقرير</button></header>
-      <table class="o-rt">
-        <tbody><template x-for="p in periods" :key="p.ID"><tr class="go" tabindex="0" @click="pushRec('periods', p.ID)" @keydown.enter="pushRec('periods', p.ID)">
-          <td><b x-text="'حتى ' + fmtDate(p.Cutoff)"></b><small x-text="(p.s.from ? 'من ' + fmtDate(p.s.from) + ' · ' : '') + p.s.sales.count + ' بيع · ' + p.s.purchases.count + ' شراء'"></small></td>
-          <td class="n" :class="p.s.netProfit >= 0 ? '' : 'neg'"><bdi dir="ltr" x-text="fmt(p.s.netProfit)"></bdi><small>صافي الربح</small></td>
-        </tr></template></tbody>
-      </table>
-    </section>
   </div>
 </section>

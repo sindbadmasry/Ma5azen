@@ -57,7 +57,6 @@
     alert: x => x.vw.flt.hid ? { c: 'b', cls: 'au-hidnote', s: 'دي تنبيهات انت خفيتها من كارت المراجعة، فمش بتتعد في الملاحظات. لو ظهرتها تاني من المراجعة هترجع هنا.' } : null });
 
   /* ===================== الفرز ===================== */
-  const hasMix = x => x.sortSources.length > 0, STABS = [['sortrep', 'الفرز ونواتجه'], ['srcrep', 'كشف الخلطات'], ['settles', 'التصفيات']];
   const pct = (a, b) => b ? Math.round(a / b * 1000) / 10 : 0;
   /* سطر لكل ناتج، وسطر للهالك: نفس العملية بتتقري من ناحية الأصل أو من ناحية الناتج */
   M.sortout = {
@@ -81,7 +80,7 @@
     n.rows.forEach(({ r }) => { const o = m[r.name] || (m[r.name] = { q: 0, i: 0, u: r.u, w: r.waste }); o.q += r.q; o.i += r.inQ; });
     return Object.entries(m).sort((a, b) => !!a[1].w - !!b[1].w || b[1].q - a[1].q).map(([k, o]) => [k, c.qtyT(o.q, o.u) + (raw && o.i ? ' (' + pct(o.i, raw) + '%)' : ''), o.w ? 'o-red' : '']);
   };
-  A('sortrep', { name: 'الفرز ونواتجه', model: 'sortout', app: 'reports', icon: 'fa-filter', views: ['kanban', 'list', 'pivot', 'graph', 'calendar', 'sheet'], type: 'kanban', tabs: STABS, graph: ['Out'], ms: 'Qty', chips: ['out', 'waste'], empty: 'مفيش عمليات فرز في الفترة دي', hint: 'كل عملية فرز بتظهر هنا: اتفرز إيه، وطلع منه إيه، والهالك كام',
+  A('sortrep', { name: 'الفرز ونواتجه', model: 'sortout', app: 'reports', icon: 'fa-filter', views: ['kanban', 'list', 'pivot', 'graph', 'calendar', 'sheet'], type: 'kanban', graph: ['Out'], ms: 'Qty', chips: ['out', 'waste'], empty: 'مفيش عمليات فرز في الفترة دي', hint: 'كل عملية فرز بتظهر هنا: اتفرز إيه، وطلع منه إيه، والهالك كام',
     open: (r, x, co) => x.pushRec('sorts', 'S' + r.b.ID, co), print: (c, L) => c.printSortRep([...new Set(L.map(r => r.b))]), btns: [Object.assign(N('فرز جديد', 'fa-plus', x => x.openSort(), admin), { m: 'فرز' })],
     cards: { path: ['Src'], by: ['Src', 'Out', 'Wh', 'Date:month', ''], main: 'Val', m: ['Qty'], one: 'كل ناتج', n: 'سطر', s: (n, x) => { const b = batches(n.rows).length; return b === 1 ? 'عملية واحدة' : b === 2 ? 'عمليتين' : b + ' عملية'; }, ic: (n, g) => g === 'Src' ? { i: 'fa-filter', c: '#0e7490' } : g === 'Wh' ? { i: 'fa-warehouse' } : {}, x: (n, g, x) => g === 'Src' ? outLines(n, x) : [], vl: () => 'القيمة' },
     kpis: x => { const L = rows(), q = L.length && L.every(z => z.c.kgU(z.c.unitOf(z.r.b.raw.Material_ID))) ? bSum(L, b => b.raw.Qty) : 0, w = L.filter(z => z.r.waste), wq = w.reduce((s, z) => s + z.r.q, 0);
@@ -110,7 +109,7 @@
       ]
     }; }
   };
-  A('srcrep', { name: 'كشف الخلطات', model: 'srcrep', app: 'reports', icon: 'fa-scale-unbalanced', views: DOC, type: 'kanban', tabs: STABS, may: hasMix, graph: ['Name'], ms: 'Gain', print: (c, L) => L.forEach(r => c.printSortReport(r.id)), empty: 'مفيش خلطة مخصصة للفرز', hint: 'من المخزون ← تعديل الصنف ← علّم «خلطة مخصصة للفرز»',
+  A('srcrep', { name: 'كشف الخلطات', model: 'srcrep', app: 'reports', icon: 'fa-scale-unbalanced', views: DOC, type: 'kanban', graph: ['Name'], ms: 'Gain', print: (c, L) => L.forEach(r => c.printSortReport(r.id)), empty: 'مفيش خلطة مخصصة للفرز', hint: 'من المخزون ← تعديل الصنف ← علّم «خلطة مخصصة للفرز»',
     kpis: x => [kp(x, 'مشتريات', S('BuyV')), kp(x, 'قيمة المستخلص', S('ExV')), kp(x, 'لسه ما اتصفاش', T('Rem') || '0'), kp(x, S('Gain') >= 0 ? 'مكسب الفرز' : 'خسارة الفرز', Math.abs(S('Gain')), { c: pm(S('Gain')) })] });
 
   M.settle = {
@@ -124,7 +123,7 @@
     card: (r, c) => { const q = v => c.qtyT(v, c.unitOf(r.Source_ID)); return { t: r.Source_Name, av: 1, avi: 'fa-broom', avc: '#0e7490', s: c.fmtDate(r.Date) + ' · ' + c.whName(r.Warehouse_ID), lines: [['اتفرز', q(r.Qty)], ['طلع منه', q(r.Out_Qty) + ' (' + c.stPct(r) + '%)'], ['هالك', q(c.num(r.Qty) - c.num(r.Out_Qty)), 'o-red'], ['التكلفة', c.fmt(r.Cost)], ['قيمة المستخلص', c.fmt(r.Out_Value)], r.Notes || 0], vl: r.Gain >= 0 ? 'مكسب' : 'خسارة', v: egp(c, Math.abs(r.Gain)), vc: pm(r.Gain) }; },
     acts: [{ id: 'src', l: 'كشف الخلطة', i: 'fa-scale-unbalanced', q: 1, nav: 1, run: (r, x, co) => x.pushRec('srcrep', r.Source_ID, co) }, { id: 'del', l: 'حذف التصفية', s: 'حذف', i: 'fa-trash', del: 1, show: (r, c) => c.isAdmin && c.isLastSettlement(r), run: (r, x) => x.confirmDelete('deleteSettlement', r.ID, 'حذف التصفية؟ الكمية هترجع للخلطة والاستخلاص يرجع مفتوح.') }]
   };
-  A('settles', { name: 'التصفيات', model: 'settle', app: 'reports', icon: 'fa-broom', views: ALL, type: 'list', tabs: STABS, may: hasMix, graph: ['Src'], ms: 'Gain', empty: 'مفيش تصفيات في الفترة دي', hint: 'التصفية بتقفل الخلطة: بتقارن اللي اتفرز باللي طلع منه وبتحسب الهالك والمكسب',
+  A('settles', { name: 'التصفيات', model: 'settle', app: 'reports', icon: 'fa-broom', views: ALL, type: 'list', graph: ['Src'], ms: 'Gain', empty: 'مفيش تصفيات في الفترة دي', hint: 'التصفية بتقفل الخلطة: بتقارن اللي اتفرز باللي طلع منه وبتحسب الهالك والمكسب',
     btns: [Object.assign(N('تصفية خلطة', 'fa-broom', x => x.openSettleModal(), admin), { m: 'تصفية' })], cards: { path: [], by: ['', 'Src', 'Wh', 'Date:month'], main: 'Gain', m: ['Qty', 'OutQ', 'Waste'], one: 'كل تصفية', n: 'تصفية' },
     kpis: x => [kp(x, 'تصفيات', String(rows().length)), kp(x, 'اتفرز', T('Qty') || '0'), kp(x, 'الهالك', T('Waste') || '0', { c: 'o-red' }), kp(x, S('Gain') >= 0 ? 'مكسب التصفيات' : 'خسارة التصفيات', Math.abs(S('Gain')), { c: pm(S('Gain')) })] });
 
