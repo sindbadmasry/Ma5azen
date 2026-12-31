@@ -232,7 +232,7 @@ window.KhordaParts.push(() => ({
     get workWh() { return this.defaultWh || this.mainWh; },
     whById(id) { return this.warehouses.find(w => String(w.ID) === String(id)); },
     whName(id) { const w = this.whById(id) || (this.rawData && (this.rawData.Warehouses || []).find(x => String(x.ID) === String(id))); return w ? w.Name : (id ? '؟' : '-'); },
-    cbName(id) { const c = (this.data.Cashboxes || []).find(x => String(x.ID) === String(id)); return c ? c.Name : '؟'; },
+    cbName(id) { const f = d => ((d || {}).Cashboxes || []).find(x => String(x.ID) === String(id)), c = f(this.data) || f(this.rawData); /* خزنة المخزن الخاص مش في حسابات الشركة */ return c ? c.Name : '؟'; },
     whCashbox(whId) { const w = this.whById(whId); return (w && w.Cashbox_ID) || this.generalCb; },
     materialById(id) { return this.materials.find(m => String(m.ID) === String(id)); },
     unitOf(id) { const m = this.materialById(id); return m ? m.Unit : ''; },

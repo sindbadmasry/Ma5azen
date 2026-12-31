@@ -32,6 +32,14 @@ eq('المخزن بقى خاص',await app((x,T)=>[x.isPrivateWh(T.wh),x.privW.sh
 eq('حسابات الشركة من غيره',await nums(),[300000,0,300000,1,'الخزنة العامة،خزنة المخزن الرئيسي']);
 eq('شاشة المخازن فيها اسمه بعلامة خاص',await app(x=>x.whListAll.length),2);
 
+// صفحة المخزن الخاص من حسابات الشركة: اسم خزنته ظاهر، ومن غير أصفار مضللة
+await app(x=>x.openAct('warehouses'));await W(500);
+const cardT=async()=>(await p.locator('.o-card:visible').filter({hasText:'مخزن العبور'}).first().innerText()).replace(/\s+/g,' ');
+eq('الكارت: الخزنة باسمها، والأرقام في حساباته',[/خزنة مخزن العبور|خزنة العبور/.test(await cardT()),/في حساباته/.test(await cardT()),/؟|0 ج/.test(await cardT())],[true,true,false]);
+await p.locator('.o-card:visible').filter({hasText:'مخزن العبور'}).first().click();await W(500);
+const sheetT=(await p.locator('.o-sheet:visible').innerText()).replace(/\s+/g,' ');
+eq('الصفحة: زي الكارت',[/الخزنة خزنة/.test(sheetT),(sheetT.match(/في حساباته/g)||[]).length>=2,/؟/.test(sheetT)],[true,true,false]);
+
 // حساباته لوحده
 await app((x,T)=>x.switchBook(T.wh),T);await W(400);
 eq('شريط الحسابات الخاصة ظاهر',await p.locator('.o-book-bar').isVisible(),true);

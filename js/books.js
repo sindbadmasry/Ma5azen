@@ -16,6 +16,8 @@ window.KhordaParts.push(() => ({
   get closedWhs() { return this.whSetList(this.rawData || this.data, 'Closed_WH'); },
   isPrivateWh(id) { return this.privateWhs.includes(String(id)); },
   isClosedWh(id) { return this.closedWhs.includes(String(id)); },
+  /* مخزن خاص وحساباته مش مفتوحة: أرقامه مش هنا، فمتتعرضش أصفار */
+  whAway(id) { return this.isPrivateWh(id) && this.whBook !== String(id); },
   get bookLocked() { return !!(this.user && this.user.warehouse && this.isPrivateWh(this.user.warehouse)); },
   get bookName() { return this.whBook ? this.whName(this.whBook) : ''; },
   /* كل المخازن لشاشة المخازن: المفتوحة، والخاصة، والمقفولة (باسمها بس) */

@@ -252,15 +252,16 @@
     },
     list: ['Material', 'Cat', 'Wh', 'Qty', 'Avg', 'Value'], views: ['pivot', 'list', 'graph'], pivot: { r: ['Material'], c: ['Wh'], m: ['Qty'] }
   };
+  const AWAY = '<small>في حساباته</small>', whItems = (r, c) => (c.data.Stock || []).filter(s => String(s.Warehouse_ID) === String(r.ID) && c.num(s.Qty) > 0.0001).length, whWorkers = (r, c) => c.activeWorkers.filter(w => w.Warehouse_ID === r.ID).length;
   M.wh = {
     name: 'المخازن', rows: c => c.whListAll, key: r => r.ID, sheet: 'Warehouses', title: r => r.Name, search: r => [r.Name, r.Location, r.Notes],
     fields: {
       Name: F('text', 'المخزن', r => r.Name, { cls: 'o-b', h: (r, c) => E(r.Name) + (c.isPrivateWh(r.ID) ? ' ' + B('خاص', 'v') : '') + (c.isClosedWh(r.ID) ? ' ' + B('مقفول', 'r') : '') }), Location: F('text', 'المكان', r => r.Location || ''), Cb: F('text', 'الخزنة', (r, c) => r.Cashbox_ID ? c.cbName(r.Cashbox_ID) : 'بدون خزنة'),
-      Items: F('num', 'أصناف', (r, c) => (c.data.Stock || []).filter(s => String(s.Warehouse_ID) === String(r.ID) && c.num(s.Qty) > 0.0001).length), Value: F('money', 'قيمة البضاعة', (r, c) => c.round(c.stockValue(r.ID)), { sum: 1, show: seeAll, cls: 'o-b' }),
-      Workers: F('num', 'عمال', (r, c) => c.activeWorkers.filter(w => w.Warehouse_ID === r.ID).length), Notes: notes
+      Items: F('num', 'أصناف', whItems, { h: (r, c) => c.whAway(r.ID) ? AWAY : String(whItems(r, c)) }), Value: F('money', 'قيمة البضاعة', (r, c) => c.round(c.stockValue(r.ID)), { sum: 1, show: seeAll, cls: 'o-b', h: (r, c) => c.whAway(r.ID) ? AWAY : E(c.fmt(c.stockValue(r.ID))) }),
+      Workers: F('num', 'عمال', whWorkers, { h: (r, c) => c.whAway(r.ID) ? AWAY : String(whWorkers(r, c)) }), Notes: notes
     },
     list: ['Name', 'Location', 'Cb', 'Items', 'Value'], views: ['kanban', 'list'],
-    card: (r, c) => ({ t: r.Name, avi: c.isClosedWh(r.ID) ? 'fa-box-archive' : c.isPrivateWh(r.ID) ? 'fa-lock' : 'fa-warehouse', av: 'م', s: [c.isClosedWh(r.ID) ? 'مقفول' : '', c.isPrivateWh(r.ID) ? 'خاص — حساباته منفصلة' : '', r.Location || ''].filter(Boolean).join(' · '), lines: [['الخزنة', r.Cashbox_ID ? c.cbName(r.Cashbox_ID) : 'بدون خزنة'], ['أصناف', String((c.data.Stock || []).filter(s => String(s.Warehouse_ID) === String(r.ID) && c.num(s.Qty) > 0.0001).length)]], v: c.seeAll ? egp(c, c.stockValue(r.ID)) : '' }),
+    card: (r, c) => ({ t: r.Name, avi: c.isClosedWh(r.ID) ? 'fa-box-archive' : c.isPrivateWh(r.ID) ? 'fa-lock' : 'fa-warehouse', av: 'م', s: [c.isClosedWh(r.ID) ? 'مقفول' : '', c.isPrivateWh(r.ID) ? 'خاص — حساباته منفصلة' : '', r.Location || ''].filter(Boolean).join(' · '), lines: [['الخزنة', r.Cashbox_ID ? c.cbName(r.Cashbox_ID) : 'بدون خزنة'], ['أصناف', c.whAway(r.ID) ? 'في حساباته' : String(whItems(r, c))]], v: c.seeAll && !c.whAway(r.ID) ? egp(c, c.stockValue(r.ID)) : '' }),
     acts: [
       { id: 'stock', l: 'الأصناف اللي فيه', s: 'الأصناف', i: 'fa-boxes-stacked', q: 1, run: (r, x) => { x.pushAct('materials', { flt: { has: true } }); x.stockWh = r.ID; } },
       { id: 'edit', l: 'تعديل', i: 'fa-pen', q: 1, show: admin, run: (r, x) => x.openWarehouseModal(r) }, del('deleteWarehouse', r => 'حذف ' + r.Name + '؟'),
