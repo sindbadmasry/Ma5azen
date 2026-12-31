@@ -15,6 +15,8 @@ service cloud.firestore {
     function isOwner() { return signedIn() && exists(ownerPath()) && get(ownerPath()).data.uid == request.auth.uid; }
     // الحساب ده بيتسجّل صاحب المنصة دلوقتي (أول مرة)
     function claiming() { return signedIn() && !exists(ownerPath()) && getAfter(ownerPath()).data.uid == request.auth.uid; }
+    // باسورد جديد من لوحة التحكم: لازم يتسجّل على الشركة في نفس اللحظة (lastReset) عشان مديرينها يشوفوه
+    function resetting(cid) { return isOwner() && getAfter(coPath(cid)).data.lastReset.at == request.time; }
     // الاشتراك شغال: شركة من غير اشتراك، أو في التجربة، أو مدفوعة
     function live(cid) {
       let c = get(coPath(cid)).data;
@@ -101,7 +103,9 @@ service cloud.firestore {
             && request.resource.data.startedAt == request.time && request.resource.data.trialDays == get(platformPath()).data.trialDays
             && getAfter(/databases/$(db)/documents/codes/$(request.resource.data.code)).data.cid == cid));
       // المدير: الاسم والتليفون، والكود مرة واحدة. صاحب المنصة: الإيقاف والاشتراك
-      allow update: if (isOwner() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['blocked', 'paidUntil']))
+      allow update: if (isOwner() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['blocked', 'paidUntil', 'lastReset'])
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastReset'])
+            || (request.resource.data.lastReset.at == request.time && request.resource.data.lastReset.user is string)))
         || (admin(cid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'phone', 'code'])
           && (!('code' in resource.data) || request.resource.data.code == resource.data.code));
 
@@ -115,8 +119,11 @@ service cloud.firestore {
         allow delete: if writer(cid) && doc != '_meta';
       }
       match /members/{username} {
-        allow read: if member(cid);
+        allow read: if member(cid) || isOwner();
         allow write: if admin(cid) || setup(cid);
+        // صاحب المنصة: ربط المستخدم بحساب الدخول الجديد بس، من غير ما يغيّر دوره أو مخزنه أو إيقافه
+        allow update: if resetting(cid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uid'])
+          && getAfter(coPath(cid)).data.lastReset.user == username;
       }
       match /files/{id} {
         allow read: if member(cid);
@@ -130,14 +137,23 @@ service cloud.firestore {
       allow get: if true;
       allow write: if admin(key.split('__')[0]) || setup(key.split('__')[0]);
       allow create: if key.split('__')[0] == 'panel' && claiming();
+      allow update: if resetting(key.split('__')[0]) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['email']);
     }
 
+    // حساب الدخول الجديد بنفس دور المستخدم ومخزنه وحالته بالظبط
+    function sameMember(uid, d) {
+      let m = getAfter(/databases/$(db)/documents/companies/$(d.cid)/members/$(d.username)).data;
+      return resetting(d.cid) && d.keys().hasOnly(['cid', 'username', 'role', 'warehouse', 'active', 'temp']) && d.temp == true
+        && m.uid == uid && d.role == m.Role && d.warehouse == m.get('Warehouse_ID', '') && d.active == (m.get('Active', 'نعم') != 'لا');
+    }
     match /logins/{uid} {
       allow get: if signedIn() && (request.auth.uid == uid || admin(resource.data.cid));
       allow create: if (setup(request.resource.data.cid) && uid == request.auth.uid && request.resource.data.role == 'admin')
-        || admin(request.resource.data.cid);
+        || admin(request.resource.data.cid) || sameMember(uid, request.resource.data);
       allow update: if admin(resource.data.cid) && request.resource.data.cid == resource.data.cid;
-      allow delete: if admin(resource.data.cid);
+      // صاحب الحساب غيّر الباسورد المؤقت
+      allow update: if signedIn() && request.auth.uid == uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['temp']) && request.resource.data.temp == false;
+      allow delete: if admin(resource.data.cid) || (isOwner() && (resource == null || resetting(resource.data.cid)));
     }
   }
 }

@@ -39,8 +39,18 @@
       <div><label class="lbl" for="lg-u">اسم المستخدم</label><input id="lg-u" type="text" x-model="loginForm.username" placeholder="اسم المستخدم" autocapitalize="none" autocomplete="username" class="inp"></div>
       <div><label class="lbl" for="lg-p">كلمة المرور</label><input id="lg-p" type="password" x-model="loginForm.password" placeholder="كلمة المرور" autocomplete="current-password" class="inp"></div>
       <button type="submit" class="o-btn o-pri w-full lg-go">دخول</button>
+      <button type="button" x-show="isCloud" @click="openForgot()" class="o-lnk lg-oth">نسيت الباسورد؟</button>
       <button type="button" x-show="isCloud" @click="leaveCompany()" class="o-lnk lg-oth">مش شركتك؟ ادخل بكود تاني</button>
     </form>
+  </div>
+</div>
+
+<!-- ===================== نسيت الباسورد ===================== -->
+<div x-show="forgotW.show" x-cloak class="o-dlg-bg o-up" x-effect="dlgFx($el, forgotW.show)" @click.self="forgotW.show = false">
+  <div class="o-dlg o-dlg-s" role="dialog" aria-modal="true" aria-label="نسيت الباسورد">
+    <header><h3>نسيت الباسورد</h3><button type="button" data-x @click="forgotW.show = false" class="o-ico" title="إغلاق" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
+    <div class="o-dlg-b"><p><b>موظف؟</b> كلّم مدير شركتك، يعملك باسورد جديد من «المستخدمين».</p><p><b>مدير الشركة؟</b> كلّم إدارة البرنامج، وهيوصلك باسورد مؤقت تغيّره أول ما تدخل. بياناتك مش بتتأثر.</p></div>
+    <footer><a x-show="forgotW.wa" :href="forgotW.wa || null" target="_blank" rel="noopener" class="o-btn o-wa"><i class="fa-brands fa-whatsapp"></i> كلّم إدارة البرنامج</a><button type="button" @click="forgotW.show = false" class="o-btn">إغلاق</button></footer>
   </div>
 </div>
 

@@ -69,6 +69,7 @@
           <template x-for="c in shown" :key="c.id"><div class="pn-r">
             <div class="t"><b x-text="c.name"></b> <span class="o-badge" :class="c.st[1]" x-text="c.st[0]"></span>
               <small x-text="[c.code && 'كود ' + c.code, c.phone, 'من ' + date(c.createdAt), c.last ? 'آخر استخدام ' + date(c.last) : 'لسه ما استخدمش'].filter(Boolean).join(' · ')"></small></div>
+            <button type="button" @click="openUsers(c)" class="o-btn"><i class="fa-solid fa-key"></i> الباسوردات</button>
             <template x-if="!c.main"><span class="a">
               <button type="button" @click="openAct(c.id)" class="o-btn o-pri">تفعيل / تمديد</button>
               <a x-show="c.phone" :href="wa(c)" target="_blank" rel="noopener" class="o-btn o-wa" title="واتساب" aria-label="واتساب"><i class="fa-brands fa-whatsapp"></i></a>
@@ -114,6 +115,21 @@
       </div>
       <footer><button type="submit" class="o-btn o-pri" :disabled="busy">تفعيل</button><button type="button" @click="act = null" class="o-btn">إلغاء</button></footer>
     </form></div></template>
+    <!-- باسورد جديد لمستخدم -->
+    <template x-if="pw"><div class="o-dlg-bg" @keydown.escape.window="pw = null"><div class="o-dlg o-dlg-s" role="dialog" aria-modal="true" aria-label="باسورد جديد">
+      <header><h3 x-text="'مستخدمين ' + pw.name"></h3><button type="button" @click="pw = null" class="o-ico" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
+      <div class="o-dlg-b">
+        <template x-if="!pw.done"><div>
+          <p class="o-al a">اتأكد الأول إن اللي بيكلمك صاحب الحساب<span x-show="pw.phone">، ويفضل من الرقم المسجل <b dir="ltr" x-text="pw.phone"></b></span>. مديرين الشركة هيوصلهم تنبيه إنك عملت باسورد جديد.</p>
+          <p x-show="pw.busy" class="o-hint"><i class="fa-solid fa-spinner fa-spin"></i> لحظة واحدة...</p>
+          <template x-for="x in pw.users" :key="x.u"><div class="pn-r"><div class="t"><b x-text="x.u"></b><small x-text="roleAr(x.m.Role) + (x.m.Active === 'لا' ? ' · الحساب موقوف من الشركة' : '')"></small></div>
+            <button type="button" x-show="pw.sure !== x.u" @click="pw.sure = x.u" :disabled="pw.busy" class="o-btn">باسورد جديد</button>
+            <button type="button" x-show="pw.sure === x.u" @click="resetPw(x)" :disabled="pw.busy" class="o-btn o-pri">أكيد؟ القديم هيقف</button></div></template>
+        </div></template>
+        <template x-if="pw.done"><div class="pn-pw"><small>باسورد مؤقت لـ <b x-text="pw.done.u"></b></small><strong dir="ltr" x-text="pw.done.pass"></strong><p class="o-hint">انسخه أو ابعته دلوقتي، مش هيظهر تاني.</p></div></template>
+      </div>
+      <footer><template x-if="pw.done"><span class="pn-ch"><a x-show="pw.phone" :href="pwWa()" target="_blank" rel="noopener" class="o-btn o-wa"><i class="fa-brands fa-whatsapp"></i> ابعته واتساب</a><button type="button" @click="copy(pw.done.text)" class="o-btn o-pri">نسخ الرسالة</button></span></template><button type="button" @click="pw = null" class="o-btn">إغلاق</button></footer>
+    </div></div></template>
     <template x-if="ask"><div class="o-dlg-bg" @click.self="ask = null"><div class="o-dlg o-dlg-s" role="alertdialog" aria-modal="true"><div class="o-dlg-b"><p x-text="ask.t"></p></div><footer><button type="button" class="o-btn o-pri" @click="const g = ask.go; ask = null; g()" x-text="ask.ok"></button><button type="button" @click="ask = null" class="o-btn">إلغاء</button></footer></div></div></template>
     <template x-if="view"><div class="o-dlg-bg pn-v" @click="view = ''"><img :src="view" alt="الإيصال"></div></template>
   </div></template>

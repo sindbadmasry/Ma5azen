@@ -23,7 +23,10 @@ window.KhordaParts.push(() => ({
   get coCode() { void this.subTick; return this.isCloud && this.cloudReady && this.isLoggedIn ? (this.cloudEngine().coDoc || {}).code || '' : ''; },
   async codeIfNeeded() {
     if (!this.isCloud || !this.isAdmin) return;
-    try { await KhordaCloud.ensureCode(this.cloudEngine(), this.shopName); this.subTick++; } catch (e) { /* نحاول في الدخول الجاي */ }
+    try { await KhordaCloud.ensureCode(this.cloudEngine(), this.shopName); this.subTick++;
+      const c = this.coCode; // الجهاز يفتكر كود شركته حتى بعد الخروج
+      if (c && this.company && this.company.code !== c) { this.company.code = c; const m = this.companies.find(x => x.id === this.company.id); if (m) m.code = c; this.saveCompanies(); }
+    } catch (e) { /* نحاول في الدخول الجاي */ }
   },
 
   /* ---------- الاشتراك ---------- */
@@ -66,5 +69,25 @@ window.KhordaParts.push(() => ({
     } catch (e) { this.notify(KhordaCloud.friendly(e).error, 'error'); }
     w.busy = false;
   },
+  /* ---------- الباسورد: مؤقت من لوحة التحكم، أو نسيته ---------- */
+  forgotW: { show: false, wa: '' },
+  get tempPw() { void this.subTick; return this.isCloud && this.cloudReady && this.isLoggedIn && !!this.cloudEngine().tempPw; },
+  /* كل مدير بيعرف إن إدارة البرنامج عملت باسورد لحد من شركته */
+  get resetNote() {
+    void this.subTick;
+    if (!this.isAdmin || !this.isCloud || !this.cloudReady || !this.isLoggedIn) return '';
+    const r = (this.cloudEngine().coDoc || {}).lastReset, at = r && r.at && r.at.toMillis ? r.at.toMillis() : 0;
+    return at && at > Date.now() - 14 * 864e5 && Number(this.storageGet(this.ck('khorda_reset_seen')) || 0) < at ? 'إدارة البرنامج عملت باسورد جديد للمستخدم «' + r.user + '» يوم ' + this.fmtDate(new Date(at), true) + '. لو محدش عندك طلب كده غيّر باسورده وكلّمنا' : '';
+  },
+  resetSeen() { this.storageSet(this.ck('khorda_reset_seen'), String(this.cloudEngine().coDoc.lastReset.at.toMillis())); this.subTick++; },
+  async openForgot() {
+    this.forgotW = { show: true, wa: '' };
+    try {
+      const p = await KhordaCloud.platform(), n = p && this.waNumber(p.whatsapp || '');
+      const c = this.company || {}, u = this.loginForm.username.trim();
+      if (n) this.forgotW.wa = 'https://wa.me/' + n + '?text=' + encodeURIComponent('نسيت باسورد البرنامج\nالشركة: ' + (c.name || '') + (c.code ? ' (كود ' + c.code + ')' : '') + (u ? '\nاسم المستخدم: ' + u : ''));
+    } catch (e) { /* من غير رقم: الكلام المكتوب كفاية */ }
+  },
+
   subWa() { this.waOpen((this.platInfo || {}).whatsapp || '', 'اشتراك شركة ' + this.shopName + ' (كود ' + this.coCode + ')'); }
 }));

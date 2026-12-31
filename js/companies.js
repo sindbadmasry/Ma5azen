@@ -265,6 +265,7 @@ window.KhordaParts.push(() => ({
       this.updateReminder();
       this.autoGoogleUpload();
       this.subTick++;
+      if (this.tempPw) this.openPw();
       this.claimIfNeeded().then(() => this.codeIfNeeded());
       this.securityAfterLogin(quiet);
       if (!this.isOffline) return;

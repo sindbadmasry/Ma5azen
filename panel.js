@@ -3,14 +3,14 @@
  * اللوحة بتشوف اسم الشركة واشتراكها وعدّاد استخدامها بس؛ بيانات الشركة نفسها مقفولة حتى على صاحب المنصة. */
 window.panelApp = function () {
   const K = window.KhordaCloud, TS = () => firebase.firestore.Timestamp;
-  let db, auth, stop = [];
+  let app, db, auth, stop = [];
   const ms = t => (t && t.toMillis ? t.toMillis() : t ? new Date(t).getTime() || 0 : 0), iso = n => { const d = new Date(n); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-'); };
   const plain = r => Object.assign({}, r, { at: ms(r.at), until: ms(r.until) });
   // نفس يوم العدّاد في firebase.js: بيتصفّر منتصف الليل بتوقيت المحيط الهادي
   const quotaDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date());
   return {
     stage: 'load', err: '', busy: false, msg: '', bad: false, tab: 'cos', f: { user: '', pass: '', pass2: '' }, cp: { old: '', neu: '' },
-    list: [], metas: {}, mainId: '', reqs: [], log: [], set: {}, q: '', flt: 'all', act: null, ask: null, view: '',
+    list: [], metas: {}, mainId: '', reqs: [], log: [], set: {}, q: '', flt: 'all', act: null, ask: null, pw: null, view: '',
     chips: [['all', 'الكل'], ['trial', 'تجربة'], ['paid', 'مشترك'], ['end', 'منتهي'], ['off', 'موقوف']],
 
     init() { this.boot(); },
@@ -20,7 +20,7 @@ window.panelApp = function () {
       try {
         if (!K || !K.available) throw new Error('إعدادات Firebase غير موجودة');
         if (!db) {
-          const cfg = K.config(), app = firebase.initializeApp(cfg, 'panel');
+          const cfg = K.config(); app = firebase.initializeApp(cfg, 'panel');
           db = app.firestore(); auth = app.auth();
           if (cfg.emulator) { const [h, p] = cfg.emulator.firestore.split(':'); db.useEmulator(h, Number(p)); auth.useEmulator(cfg.emulator.auth, { disableWarnings: true }); }
         }
@@ -66,7 +66,7 @@ window.panelApp = function () {
       } catch (e) { this.say(/wrong-password|invalid-credential|invalid-login|user-not-found/.test(e.code || '') ? no : K.friendly(e).error, true); }
       this.busy = false;
     },
-    async logout() { this.off(); this.list = []; this.reqs = []; this.log = []; this.metas = {}; await auth.signOut(); this.stage = 'login'; },
+    async logout() { this.off(); this.pw = null; this.act = null; this.list = []; this.reqs = []; this.log = []; this.metas = {}; await auth.signOut(); this.stage = 'login'; },
     off() { stop.forEach(f => f()); stop = []; },
 
     enter() {
@@ -138,6 +138,29 @@ window.panelApp = function () {
       if (c.blocked) return go();
       this.ask = { t: 'توقف ' + c.name + '؟ كل موظفينها هيخرجوا ومحدش هيقدر يدخل، وبياناتها بتفضل محفوظة.', ok: 'إيقاف', go };
     },
+
+    /* ---------- باسورد جديد لمدير أو موظف ---------- */
+    async openUsers(c) {
+      this.pw = { id: c.id, name: c.name, code: c.code, phone: c.phone, busy: true, users: [], done: null, sure: '' };
+      try {
+        const s = await db.collection('companies').doc(c.id).collection('members').get({ source: 'server' });
+        if (!this.pw || this.pw.id !== c.id) return;
+        this.pw.users = s.docs.map(d => ({ u: d.id, m: d.data() })).sort((a, b) => (b.m.Role === 'admin') - (a.m.Role === 'admin') || a.u.localeCompare(b.u, 'ar'));
+      } catch (e) { this.say(K.friendly(e).error, true); }
+      if (this.pw) this.pw.busy = false;
+    },
+    roleAr(r) { return r === 'admin' ? 'مدير' : r === 'viewer' ? 'مراقب' : 'موظف'; },
+    async resetPw(x) {
+      const w = this.pw; if (w.busy) return; w.busy = true;
+      try {
+        const pass = await K.resetPassword(app, w.id, x.u, Object.assign({}, x.m));
+        const link = new URL('.', location.href).href + (w.code ? '?c=' + w.code : '');
+        w.done = { u: x.u, pass, text: 'بيانات الدخول لشركة ' + w.name + ':\n' + link + (w.code ? '\nكود الشركة: ' + w.code : '') + '\nاسم المستخدم: ' + x.u + '\nباسورد مؤقت: ' + pass + '\nالبرنامج هيطلب منك تغيّره أول ما تدخل.' };
+      } catch (e) { this.say(K.friendly(e).error, true); }
+      w.busy = false; w.sure = '';
+    },
+    pwWa() { return this.wa(this.pw) + '?text=' + encodeURIComponent(this.pw.done.text); },
+    async copy(t) { try { await navigator.clipboard.writeText(t); this.say('اتنسخ'); } catch (e) { this.say('ماتنسخش، علّم على الكلام وانسخه', true); } },
 
     /* ---------- الإعدادات ---------- */
     async saveSet() {

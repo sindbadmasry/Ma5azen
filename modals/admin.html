@@ -56,7 +56,7 @@
   <div class="o-dlg o-dlg-s" role="dialog" aria-modal="true" aria-label="تغيير كلمة المرور">
     <header><h3>تغيير كلمة المرور</h3><button type="button" data-x @click="pwForm.show = false" class="o-ico" title="إغلاق" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
     <div class="o-dlg-b"><div class="o-g">
-      <div class="o-fl"><label class="lbl" for="pw-old">الحالية</label><input id="pw-old" type="password" x-model="pwForm.oldPassword" autocomplete="current-password" class="inp"></div>
+      <div class="o-fl"><label class="lbl" for="pw-old" x-text="tempPw ? 'المؤقتة (اللي دخلت بيها)' : 'الحالية'"></label><input id="pw-old" type="password" x-model="pwForm.oldPassword" autocomplete="current-password" class="inp"></div>
       <div class="o-fl"><label class="lbl" for="pw-new">الجديدة</label><input id="pw-new" type="password" x-model="pwForm.newPassword" autocomplete="new-password" class="inp"></div>
     </div></div>
     <footer>

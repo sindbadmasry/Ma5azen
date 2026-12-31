@@ -157,6 +157,18 @@
     } finally { sec.delete().catch(() => {}); }
   }
 
+  /** باسورد مؤقت من لوحة التحكم (db: صاحب المنصة). القديم بيقف وأجهزته بتخرج، والدور والمخزن زي ما هم */
+  async function resetPassword(app, cid, username, m) {
+    const db = app.firestore(), password = newCode() + newCode().slice(0, 2), login = await createLogin(app, password), co = db.collection('companies').doc(cid), b = db.batch();
+    b.update(co, { lastReset: { user: username, at: firebase.firestore.FieldValue.serverTimestamp() } });
+    b.update(co.collection('members').doc(username), { uid: login.uid });
+    b.update(db.collection('names').doc(nameKey(cid, username)), { email: login.email });
+    b.set(db.collection('logins').doc(login.uid), { cid, username, role: m.Role, warehouse: m.Warehouse_ID === undefined ? '' : m.Warehouse_ID, active: m.Active !== 'لا', temp: true });
+    if (m.uid) b.delete(db.collection('logins').doc(m.uid));
+    await b.commit();
+    return password;
+  }
+
   class CloudEngine extends L.LocalEngine {
     async init() {
       this.app = appFor(this.cid);
@@ -190,6 +202,7 @@
       this.coName = co.exists ? co.data().name : '';
       if (d.active !== true || this.blocked) { this.me = null; return d; }
       this.me = { username: d.username, role: normRole(d.role), warehouse: clean(d.warehouse) };
+      this.tempPw = d.temp === true;
       let gotStore, gotMembers;
       this.synced = Promise.all([new Promise(r => { gotStore = r; }), new Promise(r => { gotMembers = r; })]);
       this.unsubs.push(this.store.onSnapshot(snap => {
@@ -208,12 +221,12 @@
         if (!snap.docs.some(x => x.id === '_meta') && this.counter < 0) this.counter = 0;
         gotStore();
         this.notify(snap.metadata.hasPendingWrites);
-      }, e => { gotStore(); this.listenError = e; }));
+      }, e => { gotStore(); this.listenFail(e); }));
       this.unsubs.push(this.coRef.collection('members').onSnapshot(snap => {
         this.members = {};
         snap.docs.forEach(x => { this.members[x.id] = x.data(); });
         gotMembers();
-      }, e => { gotMembers(); this.listenError = e; }));
+      }, e => { gotMembers(); this.listenFail(e); }));
       // الاشتراك أو الإيقاف اتغيّر من لوحة التحكم: بيوصل للأجهزة المفتوحة على طول
       this.unsubs.push(this.coRef.onSnapshot(x => {
         if (!x.exists || x.metadata.hasPendingWrites) return;
@@ -224,7 +237,7 @@
       this.unsubs.push(this.db.collection('logins').doc(u.uid).onSnapshot(x => {
         const v = x.exists ? x.data() : null;
         if (!v || v.active !== true) { this.me = null; if (this.onAuthLost) this.onAuthLost(); }
-        else if (this.me) { this.me.role = normRole(v.role); this.me.warehouse = clean(v.warehouse); }
+        else if (this.me) { this.me.role = normRole(v.role); this.me.warehouse = clean(v.warehouse); this.tempPw = v.temp === true; }
       }, () => {}));
       return d;
     }
@@ -246,6 +259,17 @@
       mem.docs.forEach(x => { this.members[x.id] = x.data(); });
       if (this.listenError) { this.listenError = null; await this.start(); await this.synced; }
       this.waiters.splice(0).forEach(w => w());
+    }
+    /** السيرفر رفض المتابعة: لو حساب الدخول نفسه اتشال (اتحذف أو اتعمله باسورد جديد) الجهاز يخرج فوراً */
+    listenFail(e) {
+      this.listenError = e;
+      const u = this.auth.currentUser;
+      if (!e || e.code !== 'permission-denied' || !u || this.checking) return;
+      this.checking = true; this.stop(); // من غير القنوات القديمة عشان القراءة تيجي من السيرفر مش من نسختها
+      this.db.collection('logins').doc(u.uid).get({ source: 'server' }).then(x => {
+        const now = this.auth.currentUser;
+        if (now && now.uid === u.uid && (!x.exists || x.data().active !== true)) { this.me = null; if (this.onAuthLost) this.onAuthLost(); }
+      }).catch(() => {}).then(() => { this.checking = false; });
     }
     stop() { this.unsubs.forEach(f => { try { f(); } catch (e) { /* */ } }); this.unsubs = []; }
     notify(own) {
@@ -500,7 +524,9 @@
         if (np.length < 6) return { success: false, error: 'كلمة المرور الجديدة قصيرة (6 أحرف على الأقل)' };
         try { await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email, String(data.oldPassword || ''))); }
         catch (e) { if (AUTH_ERRORS[e.code]) return { success: false, error: 'كلمة المرور الحالية غير صحيحة' }; throw e; }
+        if (np === String(data.oldPassword || '')) return { success: false, error: 'اكتب كلمة مرور غير الحالية' };
         await u.updatePassword(np);
+        if (this.tempPw) { this.tempPw = false; await this.db.collection('logins').doc(u.uid).update({ temp: false }).catch(() => {}); }
         return { success: true };
       }
       if (this.me.role !== 'admin') return { success: false, error: 'هذه العملية متاحة للمدير فقط' };
@@ -623,7 +649,7 @@
   };
 
   window.KhordaCloud = {
-    config, builtIn, engine, createCompany, mainCompany, claimMain, platform, byCode, cleanCode, ensureCode, renameCompany, subOf, newEmail, nameKey, friendly,
+    config, builtIn, engine, createCompany, mainCompany, claimMain, platform, byCode, cleanCode, ensureCode, renameCompany, resetPassword, subOf, newEmail, nameKey, friendly,
     get available() { return !!config() && !!window.firebase; },
     saveConfig(text) {
       let c = text;

@@ -63,7 +63,7 @@ const root=(path,fields,mask)=>fetch(FS+'/'+path+'?'+mask.map(m=>'updateMask.fie
  await D.fill('#lg-c','zzzzzz');await D.click('button:has-text("ادخل على شركتك")');await sleep(700);eq('كود غلط',await D.app(x=>[x.company,/مفيش شركة/.test(x.toast.message)]),[null,true]);
  await D.fill('#lg-c',U+'?c='+code.toUpperCase());await D.click('button:has-text("ادخل على شركتك")');eq('لصق الرابط في الخانة',await wait(()=>D.app(x=>x.company&&x.company.name==='خردة النور')),true);
  await login(D,'admin','secret1');await sleep(1200);eq('حساب شركة تانية مش بيدخل',await D.app(x=>x.isLoggedIn),false);
- await D.click('.lg-oth');eq('الرجوع لاختيار الشركة',await wait(()=>D.locator('#lg-c').isVisible()),true);
+ await D.click('button:has-text("مش شركتك")');eq('الرجوع لاختيار الشركة',await wait(()=>D.locator('#lg-c').isVisible()),true);
  await D.fill('#lg-c',mainCode);await D.click('button:has-text("ادخل على شركتك")');await wait(()=>D.app(x=>x.company&&x.company.name==='شركتي'));await login(D,'admin','secret1');eq('الشركة الأساسية بالكود',await wait(()=>D.app(x=>x.isLoggedIn&&x.shopName==='شركتي')),true);
  await A.reload();eq('جهاز شركتي القديم زي ما هو',await wait(()=>A.app(x=>x.isLoggedIn&&x.company.name==='شركتي'&&x.boot==='')),true);
 
