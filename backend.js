@@ -15,6 +15,8 @@ const SHEETS = {
   Materials:     ['ID', 'Name', 'Unit', 'Buy_Price', 'Sell_Price', 'Stock', 'Avg_Cost', 'Min_Stock', 'Notes', 'Created_At', 'Category', 'Packages', 'For_Sorting', 'Extract_Price'],
   Stock:         ['Material_ID', 'Warehouse_ID', 'Qty'],
   Transactions:  ['ID', 'Date', 'Type', 'Party', 'Material_ID', 'Material_Name', 'Gross', 'Tare', 'Qty', 'Unit_Price', 'Total', 'Paid', 'Cost_Total', 'Notes', 'User', 'Warehouse_ID', 'Cashbox_ID', 'Advance_Holder', 'Pack_Name', 'Pack_Factor', 'Pack_Qty', 'Edited_By', 'Edited_At', 'Invoice_ID', 'Truck_No', 'Driver', 'Photos', 'Partner_ID', 'Disc_Qty', 'Disc_Amount', 'Vehicle_ID'],
+  // فواتير تحت المعاينة: البضاعة اتحركت والسعر لسه مش نهائي. Status = معلق ← اعتمد (بقت فاتورة Invoice_ID) أو رجع
+  Holds:         ['ID', 'Hold_ID', 'Date', 'Type', 'Party', 'Material_ID', 'Material_Name', 'Gross', 'Tare', 'Qty', 'Unit_Price', 'Total', 'Value', 'Notes', 'User', 'Warehouse_ID', 'Pack_Name', 'Pack_Factor', 'Pack_Qty', 'Truck_No', 'Driver', 'Photos', 'Disc_Qty', 'Disc_Amount', 'Vehicle_ID', 'Status', 'Invoice_ID', 'Reason', 'Decided_By', 'Decided_At', 'Edited_By', 'Edited_At'],
   StockMoves:    ['ID', 'Date', 'Type', 'Material_ID', 'Material_Name', 'From_Warehouse', 'To_Warehouse', 'Qty_Sent', 'Qty_Received', 'Waste_Qty', 'Cost_Value', 'Notes', 'User', 'Pack_Name', 'Pack_Factor', 'Edited_By', 'Edited_At'],
   Payments:      ['ID', 'Date', 'Party', 'Type', 'Amount', 'Notes', 'User', 'Cashbox_ID', 'Advance_Holder', 'Edited_By', 'Edited_At', 'Partner_ID'],
   Expenses:      ['ID', 'Date', 'Description', 'Amount', 'Notes', 'User', 'Cashbox_ID', 'Advance_Holder', 'Warehouse_ID', 'Category', 'Edited_By', 'Edited_At', 'Partner_ID', 'Ref_ID', 'Party', 'Credit', 'In_Cost', 'Rate_Mode', 'Rate', 'Vehicle_ID'],
@@ -142,6 +144,10 @@ function runAction_(action, data, user) {
     saveTransaction:    addOrAdminEdit(() => saveInvoice_(singleLine_(data), user)),
     deleteInvoice:      admin(() => withCost_(invoiceMats_(data.id), [], null, true, () => deleteInvoice_(data.id, user))),
     deleteTransaction:  admin(() => deleteInvoice_(data.id, user)),
+    // فواتير تحت المعاينة
+    saveHold:           addOrAdminEdit(() => withCost_(data.ID ? holdMats_(data.ID) : [], (Array.isArray(data.lines) ? data.lines : []).map(l => l && l.Material_ID), data.Date, !!data.ID, () => saveHold_(data, user))),
+    decideHold:         admin(() => withCost_(holdMats_(data.id), ((data.invoice || {}).lines || []).map(l => l && l.Material_ID), null, true, () => decideHold_(data, user))),
+    deleteHold:         admin(() => withCost_(holdMats_(data.id), [], null, true, () => deleteHold_(data.id, user))),
     uploadPhoto:        () => uploadPhoto_(data, user),
     // نقل / هالك / جرد
     saveStockMove:      addOrAdminEdit(() => { if (data.Type === 'جرد' || data.Type === 'إضافة') requireAdmin_(user); return withCost_(data.ID ? rowMats_('StockMoves', data.ID) : [], [data.Material_ID], data.Date, !!data.ID, () => saveStockMove_(data, user)); }),
@@ -250,14 +256,14 @@ function userPerms_(user) {
 function permErr_(action, data, user) {
   const p = userPerms_(user); if (!p || !Array.isArray(p.deny)) return '';
   let key = '';
-  if (action === 'saveInvoice' || action === 'saveTransaction') key = data.Type === 'بيع' ? 'sell' : 'buy';
+  if (action === 'saveInvoice' || action === 'saveTransaction' || action === 'saveHold') key = data.Type === 'بيع' ? 'sell' : 'buy';
   else if (action === 'deleteInvoice' || action === 'deleteTransaction') { const t = findById_('Transactions', data.id) || readSheet_('Transactions').find(x => String(x.Invoice_ID) === String(data.id)); key = t ? (t.Type === 'بيع' ? 'sell' : 'buy') : ''; }
   else Object.keys(PERM_ACTIONS).forEach(k => { if ((PERM_ACTIONS[k].a || []).indexOf(action) >= 0) key = k; });
   return key && p.deny.indexOf(key) >= 0 ? 'مش مسموح لك بـ ' + PERM_ACTIONS[key].n + ' — كلّم المدير' : '';
 }
 /* «من غير أسعار»: فواتير الموظف بتتسجل بسعر القائمة، مهما بعت */
 function applyNoPrice_(action, data, user) {
-  const p = userPerms_(user); if (!p || !p.noPrice || (action !== 'saveInvoice' && action !== 'saveTransaction')) return;
+  const p = userPerms_(user); if (!p || !p.noPrice || ['saveInvoice', 'saveTransaction', 'saveHold'].indexOf(action) < 0) return;
   const sale = data.Type === 'بيع';
   const fix = l => { const m = findById_('Materials', l.Material_ID); if (m) { l.Unit_Price = num_(sale ? m.Sell_Price : m.Buy_Price); l.Disc_Amount = ''; } };
   if (Array.isArray(data.lines)) data.lines.forEach(fix); else fix(data);
@@ -270,13 +276,14 @@ function ownerOnlyErr_(action, data, user) {
   return '';
 }
 function approvalAmount_(action, data) {
+  if (action === 'decideHold') return data.ok && data.invoice ? approvalAmount_('saveInvoice', data.invoice) : 0;
   if (Array.isArray(data.lines)) return data.lines.reduce((s, l) => s + Math.abs(num_(l && l.Qty) * num_(l && l.Unit_Price)), 0);
   return Math.max(Math.abs(num_(data.Amount)), Math.abs(num_(data.Gross)), Math.abs(num_(data.Total)));
 }
 function needsApproval_(action, data, user) {
   if (clean_(settingValue_('Approval_On')) !== 'نعم' || !ownerUser_() || isOwner_(user)) return false;
   if (FREE_ACTIONS.indexOf(action) >= 0 || READ_ACTIONS.indexOf(action) >= 0) return false;
-  if (/^delete/.test(action) || RISKY_ACTIONS.indexOf(action) >= 0 || action === 'setChequeStatus') return true;
+  if (/^delete/.test(action) || RISKY_ACTIONS.indexOf(action) >= 0 || action === 'setChequeStatus' || action === 'decideHold') return true;
   // تعديل بيانات عميل/مورد عادي، إلا لو بيغيّر الرصيد الافتتاحي أو حد الائتمان
   if (action === 'saveParty') {
     const old = clean_(data.ID) && findById_('Parties', data.ID);
@@ -286,13 +293,13 @@ function needsApproval_(action, data, user) {
   const limit = num_(settingValue_('Approval_Limit'));
   return limit > 0 && approvalAmount_(action, data) >= limit;
 }
-const APPROVAL_NAMES = { Invoice: 'فاتورة', Transaction: 'فاتورة', StockMove: 'حركة مخزن', Sort: 'فرز', Extract: 'استخلاص', Settlement: 'تصفية', Partner: 'شريك', PartnerTx: 'حركة شريك',
+const APPROVAL_NAMES = { Hold: 'فاتورة تحت المعاينة', Invoice: 'فاتورة', Transaction: 'فاتورة', StockMove: 'حركة مخزن', Sort: 'فرز', Extract: 'استخلاص', Settlement: 'تصفية', Partner: 'شريك', PartnerTx: 'حركة شريك',
   Payment: 'سند', CashCount: 'جرد خزنة', WriteOff: 'شطب', Expense: 'مصروف', CashTransfer: 'تحويل خزنة', PartyTransfer: 'تحويل بين حسابين', Advance: 'سلفة/عهدة',
   Worker: 'عامل', WorkerTx: 'حركة عامل', Material: 'صنف', Cheque: 'شيك', Vehicle: 'عربية', Warehouse: 'مخزن', Cashbox: 'خزنة', Asset: 'أصل', AssetTx: 'حركة أصل', Party: 'عميل/مورد', OpeningStock: 'بضاعة أول المدة' };
 function approvalSummary_(action, data) {
   const m = /^(save|delete)(\w+)$/.exec(action);
   const verb = !m ? '' : m[1] === 'delete' ? 'حذف' : clean_(data.ID) ? 'تعديل' : 'إضافة';
-  const what = m ? (APPROVAL_NAMES[m[2]] || m[2]) : ({ rebuildCosts: 'إعادة حساب التكلفة', distributeProfit: 'توزيع أرباح', unsellAsset: 'إلغاء بيع أصل', setChequeStatus: 'تغيير حالة شيك', savePrices: 'تعديل أسعار', setEquityBase: 'اعتماد رأس المال' }[action] || action);
+  const what = m ? (APPROVAL_NAMES[m[2]] || m[2]) : ({ decideHold: data.ok ? 'اعتماد فاتورة تحت المعاينة' : 'رجوع بضاعة تحت المعاينة', rebuildCosts: 'إعادة حساب التكلفة', distributeProfit: 'توزيع أرباح', unsellAsset: 'إلغاء بيع أصل', setChequeStatus: 'تغيير حالة شيك', savePrices: 'تعديل أسعار', setEquityBase: 'اعتماد رأس المال' }[action] || action);
   const who = clean_(data.Party || data.Description || data.Holder || data.Name || data.Material_Name || '');
   const amt = approvalAmount_(action, data);
   return [verb, what, who, amt ? '(' + round_(amt, 2) + ')' : ''].filter(Boolean).join(' ');
@@ -333,7 +340,7 @@ function cancelApproval_(data, user) {
   return { success: true };
 }
 /* قفل الفترة: محدش يضيف أو يعدّل أو يحذف عملية بتاريخ لحد يوم القفل */
-const LOCK_SHEETS = { Invoice: ['Transactions', 'Invoice_ID'], Transaction: ['Transactions', 'ID'], StockMove: ['StockMoves'], Sort: ['Sorts', 'Batch_ID'], Extract: ['Extracts', 'Batch_ID'],
+const LOCK_SHEETS = { Hold: ['Holds', 'Hold_ID'], Invoice: ['Transactions', 'Invoice_ID'], Transaction: ['Transactions', 'ID'], StockMove: ['StockMoves'], Sort: ['Sorts', 'Batch_ID'], Extract: ['Extracts', 'Batch_ID'],
   Settlement: ['Settlements'], PartnerTx: ['PartnerTx', 'Batch_ID'], Payment: ['Payments'], CashCount: ['CashCounts'], WriteOff: ['WriteOffs'], Expense: ['Expenses'], CashTransfer: ['CashTransfers'],
   PartyTransfer: ['PartyTransfers'], Advance: ['Advances'], WorkerTx: ['WorkerTx'], AssetTx: ['AssetTx'], Attendance: ['Attendance'], Cheque: ['Cheques'] };
 const LOCK_OPENINGS = ['saveOpenings', 'saveOpeningStock', 'deleteOpeningStock', 'saveOpeningCash', 'setEquityBase'];
@@ -343,6 +350,7 @@ function lockGuard_(action, data) {
   const err = () => { throw new Error('الفترة لحد ' + lock + ' مقفولة، ومفيش إضافة أو تعديل أو حذف فيها. صاحب الشركة يقدر يفتحها من الإعدادات ← الأمان'); };
   if (LOCK_OPENINGS.indexOf(action) >= 0) err();
   if (action === 'setChequeStatus') { if (data.Settle_Date && dayKey_(data.Settle_Date) <= lock) err(); const c = findById_('Cheques', data.id); if (c && c.Settle_Date && dayKey_(c.Settle_Date) <= lock) err(); return; }
+  if (action === 'decideHold') { if (data.ok && data.invoice && data.invoice.Date && dayKey_(data.invoice.Date) <= lock) err(); return; }
   const m = /^(save|delete)(\w+)$/.exec(action);
   if (!m || !LOCK_SHEETS[m[2]]) return;
   if (data.Date && dayKey_(data.Date) <= lock) err();
@@ -743,6 +751,7 @@ function getAllData_(user) {
   result.Materials = strip_(readSheet_('Materials'), ['Avg_Cost', 'Extract_Price']);
   result.Stock = strip_(readSheet_('Stock'));
   result.Transactions = strip_(readSheet_('Transactions').filter(t => inWh(t.Warehouse_ID || main)), ['Cost_Total']);
+  result.Holds = strip_(readSheet_('Holds').filter(t => inWh(t.Warehouse_ID || main)), ['Value']);
   result.StockMoves = strip_(readSheet_('StockMoves').filter(m => inWh(m.From_Warehouse) || inWh(m.To_Warehouse)), ['Cost_Value']);
   result.Payments = strip_(readSheet_('Payments').filter(mine));
   result.Expenses = strip_(readSheet_('Expenses').filter(mine));
@@ -803,6 +812,7 @@ function deleteWarehouse_(data, user) {
   if (readSheet_('Warehouses').length <= 1) throw new Error('لا يمكن حذف آخر مخزن');
   if (readSheet_('Stock').some(s => String(s.Warehouse_ID) === id && Math.abs(num_(s.Qty)) > 0.0001)) throw new Error('المخزن به أرصدة، انقلها أولاً');
   const used = readSheet_('Transactions').some(t => String(t.Warehouse_ID) === id) ||
+               readSheet_('Holds').some(t => String(t.Warehouse_ID) === id) ||
                readSheet_('StockMoves').some(m => String(m.From_Warehouse) === id || String(m.To_Warehouse) === id) ||
                readSheet_('Workers').some(w => String(w.Warehouse_ID) === id) ||
                readSheet_('Users').some(u => String(u.Warehouse_ID) === id);
@@ -923,7 +933,7 @@ function unitKind_(u) {
 function materialUsed_(id) {
   id = String(id);
   if (readSheet_('Stock').some(r => String(r.Material_ID) === id && Math.abs(num_(r.Qty)) > 0.0001)) return true;
-  return ['Transactions', 'StockMoves', 'Extracts'].some(sh => readSheet_(sh).some(r => String(r.Material_ID) === id));
+  return ['Transactions', 'Holds', 'StockMoves', 'Extracts'].some(sh => readSheet_(sh).some(r => String(r.Material_ID) === id));
 }
 
 function saveMaterial_(data, user) {
@@ -1013,7 +1023,7 @@ function savePrices_(data, user) {
 
 function deleteMaterial_(data, user) {
   const id = String(data.id);
-  if (['Transactions', 'StockMoves', 'Sorts', 'PartnerTx', 'Extracts'].some(n => readSheet_(n).some(t => String(t.Material_ID) === id)) ||
+  if (['Transactions', 'Holds', 'StockMoves', 'Sorts', 'PartnerTx', 'Extracts'].some(n => readSheet_(n).some(t => String(t.Material_ID) === id)) ||
       ['Extracts', 'Settlements'].some(n => readSheet_(n).some(t => String(t.Source_ID) === id))) {
     throw new Error('لا يمكن حذف صنف له حركات مسجلة');
   }
@@ -1067,14 +1077,14 @@ function saveInvoice_(data, user) {
   }
 }
 
-function createInvoice_(data, user, opts) {
+/** حساب وفحص سطور الفاتورة قبل أي كتابة. hold: تحت المعاينة، فالسعر ممكن يكون لسه فاضي */
+function invoiceCalc_(data, user, hold) {
   const type = data.Type === 'بيع' ? 'بيع' : 'شراء';
   const wh = resolveWarehouse_(data.Warehouse_ID);
   checkWh_(user, wh.ID);
   const rawLines = Array.isArray(data.lines) ? data.lines : [];
   if (!rawLines.length) throw new Error('أضف صنفاً واحداً على الأقل');
 
-  // 1) حساب وتحقق كل السطور قبل أي كتابة
   const lines = rawLines.map((l, i) => {
     const mat = findById_('Materials', l.Material_ID);
     if (!mat) throw new Error('اختر الصنف في السطر ' + (i + 1));
@@ -1095,7 +1105,7 @@ function createInvoice_(data, user, opts) {
     if (lineTotal < -0.001) throw new Error('خصم المبلغ أكبر من قيمة السطر ' + (i + 1) + ' (' + mat.Name + ')');
     const qty = type === 'شراء' ? round_(full - dq) : full;
     // بيع بسعر صفر لازم يكون مقصود (الواجهة بتطلب تأكيد)
-    if (type === 'بيع' && price === 0 && !data.Zero_OK) throw new Error('سعر البيع صفر في السطر ' + (i + 1) + ' (' + mat.Name + ') — اكتب السعر أو أكّد إن ده مقصود');
+    if (type === 'بيع' && price === 0 && !data.Zero_OK && !hold) throw new Error('سعر البيع صفر في السطر ' + (i + 1) + ' (' + mat.Name + ') — اكتب السعر أو أكّد إن ده مقصود');
     return { mat: mat, packName: packName, factor: factor, gross: gross, tare: tare, units: units, qty: qty, price: price, total: Math.max(lineTotal, 0), dq: dq, da: da };
   });
   if (type === 'بيع') {
@@ -1109,6 +1119,11 @@ function createInvoice_(data, user, opts) {
       }
     });
   }
+  return { type: type, wh: wh, lines: lines };
+}
+
+function createInvoice_(data, user, opts) {
+  const calc = invoiceCalc_(data, user), type = calc.type, wh = calc.wh, lines = calc.lines;
   const total = round_(lines.reduce((s, l) => s + l.total, 0), 2);
   const paid = data.Paid === '' || data.Paid === undefined || data.Paid === null ? total : round_(num_(data.Paid), 2);
   if (paid < 0) throw new Error('المدفوع غير صالح');
@@ -1209,6 +1224,90 @@ function deleteInvoice_(id, user) {
   removeTransport_(lines[0].Invoice_ID || lines[0].ID);
   removeTax_(lines[0].Invoice_ID || lines[0].ID);
   removeInvoiceLines_(lines);
+  return { success: true };
+}
+
+/* ====================== فواتير تحت المعاينة ======================
+ * البضاعة بتتحرك من المخزن على طول، والفاتورة مش بتدخل حساب العميل/المورد ولا الأرباح لحد القرار:
+ * اعتماد = فاتورة عادية بالسعر والكمية النهائيين ، رجوع = البضاعة بترجع مكانها. القيمة لحد القرار في حساب وسيط بالميزان */
+function holdLines_(id) { return readSheet_('Holds').filter(h => String(h.Hold_ID) === String(id)); }
+function holdMats_(id) { return holdLines_(id).map(h => h.Material_ID); }
+function openHold_(id) {
+  const lines = holdLines_(id);
+  if (!lines.length) throw new Error('الفاتورة تحت المعاينة غير موجودة');
+  if (lines[0].Status !== 'معلق') throw new Error('الفاتورة دي اتقرر فيها قبل كده (' + lines[0].Status + ')');
+  return lines;
+}
+/** dir = 1 تطبيق أثر السطر على المخزون ، -1 إلغاؤه */
+function applyHold_(h, dir) {
+  const mat = findById_('Materials', h.Material_ID), qty = num_(h.Qty), buy = h.Type === 'شراء';
+  if (!mat) return;
+  if (buy) {
+    const stock = num_(mat.Stock), left = stock + dir * qty;
+    if (left > 0.0001) updateRow_('Materials', mat._row, { Avg_Cost: round_(Math.max(Math.max(stock, 0) * matCost_(mat) + dir * num_(h.Value), 0) / (dir > 0 ? Math.max(stock, 0) + qty : left), 6) });
+  }
+  // رجوع بضاعة كانت عند العميل: بترجع بنفس القيمة اللي خرجت بيها
+  if (!buy && dir < 0) { const stock = Math.max(num_(mat.Stock), 0); updateRow_('Materials', mat._row, { Avg_Cost: round_((stock * matCost_(mat) + num_(h.Value)) / (stock + qty), 6) }); }
+  adjustStock_(mat.ID, clean_(h.Warehouse_ID), (buy ? dir : -dir) * qty);
+}
+function createHold_(data, user, opts) {
+  const calc = invoiceCalc_(data, user, true), type = calc.type;
+  const party = clean_(data.Party);
+  if (!party) throw new Error('اكتب اسم ' + (type === 'شراء' ? 'المورد' : 'العميل') + ' — الفاتورة تحت المعاينة لازم تبقى باسم حد');
+  ensureParty_(party, type === 'شراء' ? 'مورد' : 'عميل');
+  const id = opts.id || newId_('H'), date = dateOf_(data.Date);
+  calc.lines.forEach((l, i) => {
+    const mat = findById_('Materials', l.mat.ID);
+    const row = {
+      ID: id + '-' + (i + 1), Hold_ID: id, Date: date, Type: type, Party: party, Material_ID: mat.ID, Material_Name: mat.Name, Gross: l.gross || '', Tare: l.gross ? l.tare : '',
+      Qty: l.qty, Unit_Price: l.price || '', Total: l.total, Value: type === 'شراء' && l.price > 0 ? l.total : round_(l.qty * matCost_(mat), 2), Notes: clean_(data.Notes), User: opts.user || user.username,
+      Warehouse_ID: calc.wh.ID, Pack_Name: l.packName, Pack_Factor: l.packName ? l.factor : '', Pack_Qty: l.packName ? l.units : '', Truck_No: clean_(data.Truck_No), Driver: clean_(data.Driver),
+      Photos: clean_(data.Photos), Disc_Qty: l.dq || '', Disc_Amount: l.da || '', Vehicle_ID: clean_(data.Vehicle_ID), Status: 'معلق'
+    };
+    if (opts.editedBy) { row.Edited_By = opts.editedBy; row.Edited_At = new Date(); }
+    appendObj_('Holds', row);
+    applyHold_(row, 1);
+  });
+  return { success: true, id: id };
+}
+function dropHold_(lines) { lines.slice().reverse().forEach(h => { applyHold_(h, -1); deleteRow_('Holds', findById_('Holds', h.ID)._row); }); }
+function saveHold_(data, user) {
+  if (!data.ID) return createHold_(data, user, {});
+  const old = openHold_(data.ID).map(h => Object.assign({}, h));
+  dropHold_(old);
+  try {
+    const res = createHold_(data, user, { id: data.ID, user: old[0].User, editedBy: user.username });
+    audit_(user, 'تعديل', 'Holds', data.ID, old, holdLines_(data.ID));
+    return res;
+  } catch (e) {
+    old.forEach(h => { appendObj_('Holds', h); applyHold_(h, 1); });
+    throw e;
+  }
+}
+/** { id, ok, invoice: { نفس شكل الفاتورة بالسعر والكمية النهائيين }, reason } */
+function decideHold_(data, user) {
+  const lines = openHold_(data.id), done = { Decided_By: user.username, Decided_At: new Date(), Reason: clean_(data.reason) };
+  const mark = o => lines.forEach(h => updateRow_('Holds', findById_('Holds', h.ID)._row, o));
+  lines.forEach(h => applyHold_(h, -1));
+  if (!data.ok) {
+    mark(Object.assign({ Status: 'رجع' }, done));
+    audit_(user, 'رجوع معاينة', 'Holds', data.id, null, { Party: lines[0].Party, Reason: done.Reason });
+    return { success: true };
+  }
+  try {
+    const res = createInvoice_(Object.assign({}, data.invoice, { ID: '', Type: lines[0].Type, Warehouse_ID: lines[0].Warehouse_ID }), user, {});
+    mark(Object.assign({ Status: 'اعتمد', Invoice_ID: res.id }, done));
+    audit_(user, 'اعتماد معاينة', 'Holds', data.id, null, { Party: lines[0].Party, Invoice_ID: res.id, Total: res.total });
+    return res;
+  } catch (e) {
+    lines.forEach(h => applyHold_(h, 1));
+    throw e;
+  }
+}
+function deleteHold_(id, user) {
+  const lines = openHold_(id).map(h => Object.assign({}, h));
+  dropHold_(lines);
+  audit_(user, 'حذف', 'Holds', id, lines, null);
   return { success: true };
 }
 
@@ -2159,7 +2258,7 @@ function saveParty_(data, user) {
   if (user && user.role === 'admin' && data.Credit_Limit !== undefined) obj.Credit_Limit = data.Credit_Limit === '' || data.Credit_Limit === null ? '' : round_(Math.max(num_(data.Credit_Limit), 0), 2);
   if (existing) {
     if (clean_(existing.Name) !== name) {
-      renameColumnValue_(['Transactions', 'Payments', 'Expenses', 'WriteOffs', 'AssetTx', 'Cheques', 'Taxes'], 'Party', clean_(existing.Name), name);
+      renameColumnValue_(['Transactions', 'Holds', 'Payments', 'Expenses', 'WriteOffs', 'AssetTx', 'Cheques', 'Taxes'], 'Party', clean_(existing.Name), name);
       renameColumnValue_(['Vehicles'], 'Owner_Party', clean_(existing.Name), name);
       renameColumnValue_(['PartyTransfers'], 'From_Party', clean_(existing.Name), name);
       renameColumnValue_(['PartyTransfers'], 'To_Party', clean_(existing.Name), name);
@@ -2191,7 +2290,7 @@ function saveVehicle_(data, user) {
 function deleteVehicle_(id, user) {
   const v = findById_('Vehicles', id);
   if (!v) throw new Error('العربية غير موجودة');
-  if (readSheet_('Transactions').some(t => String(t.Vehicle_ID) === String(id)) || readSheet_('Expenses').some(e => String(e.Vehicle_ID) === String(id))) throw new Error('العربية دي عليها نقلات أو مصاريف — وقّفها بدل ما تحذفها');
+  if (readSheet_('Transactions').concat(readSheet_('Holds')).some(t => String(t.Vehicle_ID) === String(id)) || readSheet_('Expenses').some(e => String(e.Vehicle_ID) === String(id))) throw new Error('العربية دي عليها نقلات أو مصاريف — وقّفها بدل ما تحذفها');
   audit_(user, 'حذف', 'Vehicles', id, v, null);
   deleteRow_('Vehicles', v._row);
   return { success: true };
@@ -2313,6 +2412,7 @@ function setClosedWh_(data, user) {
   if (on) {
     const left = readSheet_('Stock').filter(s => clean_(s.Warehouse_ID) === id && Math.abs(num_(s.Qty)) > 0.0001);
     if (left.length) throw new Error('لسه فيه بضاعة في ' + wh.Name + ' — سوّيها الأول');
+    if (readSheet_('Holds').some(h => h.Status === 'معلق' && clean_(h.Warehouse_ID) === id)) throw new Error('فيه فواتير تحت المعاينة في ' + wh.Name + ' — اعتمدها أو رجّعها الأول');
     const priv = privateWhs_();
     const open = readSheet_('Warehouses').filter(w => clean_(w.ID) !== id && list.indexOf(clean_(w.ID)) < 0 && priv.indexOf(clean_(w.ID)) < 0);
     if (!open.length) throw new Error('لازم يفضل للشركة مخزن واحد على الأقل شغال');
@@ -2514,6 +2614,8 @@ function closePeriod_(data, user) {
   if (isNaN(cutoff)) throw new Error('تاريخ الإقفال غير صالح');
   const isOld = r => { const d = r.Date ? new Date(r.Date) : null; return !d || isNaN(d) || d <= cutoff; };
 
+  const held = readSheet_('Holds').filter(h => h.Status === 'معلق' && isOld(h));
+  if (held.length) throw new Error('فيه فواتير تحت المعاينة لحد التاريخ ده (' + held[0].Party + ') — اعتمدها أو رجّعها الأول');
   const all = {};
   PERIOD_SHEETS.forEach(n => { all[n] = readSheet_(n).slice(); });
   const old = {};
@@ -2775,6 +2877,11 @@ function costEvents_(matId) {
     if (t.Type === 'شراء') push(t.Date, t.ID, { q, v: t.Cost_Total === '' || t.Cost_Total === undefined || t.Cost_Total === null ? num_(t.Total) : num_(t.Cost_Total) });
     else push(t.Date, t.ID, { q: -q, sheet: 'Transactions', rec: t, field: 'Cost_Total', cq: q });
   });
+  // تحت المعاينة: الشراء داخل بقيمته المتوقعة، والبيع خارج بتكلفته لحساب «بضاعة عند العملاء للمعاينة»
+  readSheet_('Holds').filter(h => h.Status === 'معلق' && String(h.Material_ID) === id).forEach(h => {
+    const q = num_(h.Qty);
+    push(h.Date, h.ID, h.Type === 'شراء' ? { q, v: num_(h.Value) } : { q: -q, sheet: 'Holds', rec: h, field: 'Value', cq: q });
+  });
   readSheet_('StockMoves').filter(m => String(m.Material_ID) === id).forEach(m => { const w = num_(m.Waste_Qty); if (w) push(m.Date, m.ID, { q: -w, sheet: 'StockMoves', rec: m, field: 'Cost_Value', cq: w }); });
   readSheet_('PartnerTx').filter(r => r.Type === 'بضاعة' && String(r.Material_ID) === id).forEach(r => push(r.Date, r.ID, { q: -num_(r.Qty), sheet: 'PartnerTx', rec: r, field: 'Cost_Value', cq: num_(r.Qty) }));
   readSheet_('Extracts').filter(r => String(r.Material_ID) === id).forEach(r => push(r.Date, r.ID, { q: num_(r.Qty), v: num_(r.Value) }));
@@ -2854,7 +2961,7 @@ function rebuildCost_(matId, apply) {
 function costLater_(matId, date) {
   const t = new Date(date).getTime(), id = String(matId);
   if (isNaN(t)) return false;
-  return ['Transactions', 'StockMoves', 'PartnerTx', 'Extracts', 'Sorts'].some(n => readSheet_(n).some(r => String(r.Material_ID) === id && new Date(r.Date).getTime() > t));
+  return ['Transactions', 'Holds', 'StockMoves', 'PartnerTx', 'Extracts', 'Sorts'].some(n => readSheet_(n).some(r => (n !== 'Holds' || r.Status === 'معلق') && String(r.Material_ID) === id && new Date(r.Date).getTime() > t));
 }
 /** بعد أي عملية على أصناف: تعديل/حذف ← إعادة حساب دايماً، إضافة ← لو بتاريخ قديم بس */
 /** ممنوع أي عملية (حذف/تعديل) تخلّي رصيد صنف في مخزن بالسالب — يعني بضاعة اتباعت أو اتصرفت ومالهاش أصل.

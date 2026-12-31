@@ -209,16 +209,17 @@ window.KhordaParts.push(() => ({
       const advances = this.totalAdvances, workerLoans = this.workersLoans;
       const workersDue = this.workers.reduce((s, w) => s + Math.max(this.workerBalance(w.ID), 0), 0);
       const loans = Math.max(this.totalLoans, 0);
-      const assets = this.totalCash + stock + receivable + advances + workerLoans;
+      const holds = this.holdsNet;
+      const assets = this.totalCash + stock + receivable + advances + workerLoans + holds;
       const liabilities = payable + loans + workersDue;
       const net = assets - liabilities;
       const partnersBal = this.partnersOnly.reduce((s, p) => s + this.partnerBalance(p.ID), 0);
-      return { cash: this.totalCash, stock, receivable, advances, workerLoans, payable, loans, workersDue, assets, liabilities, net, partnersBal, capital: net - partnersBal };
+      return { cash: this.totalCash, stock, receivable, advances, workerLoans, payable, loans, workersDue, assets, liabilities, net, partnersBal, holds, capital: net - partnersBal };
     },
     /* نصيب الشريك من صافي قيمة المشروع = رصيده الجاري + نسبته من (رأس المال والأرباح غير الموزعة) */
     partnerWorth(p) { return this.partnerBalance(p.ID) + this.companyPosition.capital * this.num(p.Share) / 100; },
     posLines(pos) {
-      return [['النقدية', pos.cash], ['البضاعة (بالتكلفة)', pos.stock], ['مستحقات على العملاء', pos.receivable], ['سلف وعهد وسلف عمال', pos.advances + pos.workerLoans], { k: 's', c: ['إجمالي الأصول', pos.assets] },
+      return [['النقدية', pos.cash], ['البضاعة (بالتكلفة)', pos.stock], ...(pos.holds ? [['بضاعة تحت المعاينة (صافي)', pos.holds]] : []), ['مستحقات على العملاء', pos.receivable], ['سلف وعهد وسلف عمال', pos.advances + pos.workerLoans], { k: 's', c: ['إجمالي الأصول', pos.assets] },
         ['للموردين', pos.payable], ['القروض', pos.loans], ['مستحقات العمال', pos.workersDue], { k: 's', c: ['إجمالي الالتزامات', pos.liabilities] }, { k: 't', c: ['صافي قيمة المشروع', pos.net] }];
     },
     printPosition() {

@@ -44,7 +44,7 @@ window.KhordaParts.push(() => ({
       id = String(id);
       const m = this.materialById(id);
       if (m && Math.abs(this.num(m.Stock)) > 0.0001) return true;
-      return ['Transactions', 'StockMoves', 'Extracts'].some(k => (this.data[k] || []).some(r => String(r.Material_ID) === id));
+      return ['Transactions', 'Holds', 'StockMoves', 'Extracts'].some(k => (this.data[k] || []).some(r => String(r.Material_ID) === id));
     },
     get matUnitChanged() {
       const f = this.matForm;

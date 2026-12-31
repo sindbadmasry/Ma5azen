@@ -302,3 +302,5 @@ input[type=checkbox].o-tg { -webkit-appearance: none; appearance: none; position
 .o-privw .o-al ul { margin: 0; padding-inline-start: 18px; display: grid; gap: 4px; list-style: disc; }
 .o-privw .pv-code { margin-top: 12px; } .o-privw .pv-code p { margin-bottom: 6px; } .o-privw .pv-c { font-size: 18px; letter-spacing: 3px; color: var(--o); }
 .o-privw .pv-block { margin-top: 10px; }
+/* فاتورة تحت المعاينة */
+.hold-row { margin: 4px 0 12px; } .hold-row small { display: block; color: var(--mut); font-weight: 400; } .hold-back .o-fl { margin-top: 12px; }

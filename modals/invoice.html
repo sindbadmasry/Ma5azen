@@ -1,13 +1,13 @@
 <!-- ===================== الفاتورة: شراء / بيع (صفحة نموذج) ===================== -->
 <div x-show="invModal.show" x-cloak class="o-page top inv-sheet" role="region" :aria-label="'فاتورة ' + invForm.Type">
   <div class="o-cp">
-    <div class="o-cp-1 pm-head"><button type="button" @click="invModal.show = false" class="o-ico o-back" title="رجوع من غير حفظ" aria-label="رجوع من غير حفظ"><i class="fa-solid fa-arrow-right"></i></button><nav class="o-bc" aria-label="المسار"><span><button type="button" @click="invModal.show = false" x-text="backTitle"></button></span><h3 class="last"><b x-text="(invForm.ID ? 'تعديل فاتورة ' : 'فاتورة ') + invForm.Type"></b></h3></nav></div>
-    <div class="o-cp-3"><div class="o-sw" role="group" aria-label="نوع الفاتورة"><button type="button" @click="setInvType('شراء')" :aria-pressed="invForm.Type === 'شراء'" :class="invForm.Type === 'شراء' ? 'on' : ''">شراء</button><button type="button" @click="setInvType('بيع')" :aria-pressed="invForm.Type === 'بيع'" :class="invForm.Type === 'بيع' ? 'on' : ''">بيع</button></div></div>
+    <div class="o-cp-1 pm-head"><button type="button" @click="invModal.show = false" class="o-ico o-back" title="رجوع من غير حفظ" aria-label="رجوع من غير حفظ"><i class="fa-solid fa-arrow-right"></i></button><nav class="o-bc" aria-label="المسار"><span><button type="button" @click="invModal.show = false" x-text="backTitle"></button></span><h3 class="last"><b x-text="(invForm.holdOk ? 'اعتماد فاتورة ' : invForm.holdId ? 'تعديل معاينة ' : invForm.ID ? 'تعديل فاتورة ' : 'فاتورة ') + invForm.Type"></b></h3></nav></div>
+    <div class="o-cp-3" x-show="!invForm.holdId"><div class="o-sw" role="group" aria-label="نوع الفاتورة"><button type="button" @click="setInvType('شراء')" :aria-pressed="invForm.Type === 'شراء'" :class="invForm.Type === 'شراء' ? 'on' : ''">شراء</button><button type="button" @click="setInvType('بيع')" :aria-pressed="invForm.Type === 'بيع'" :class="invForm.Type === 'بيع' ? 'on' : ''">بيع</button></div></div>
   </div>
   <div class="o-fbar save-row">
-    <button type="button" x-show="!invForm.ID" @click="saveInvoice(true)" class="o-btn o-pri btn-save" :class="invAcked ? '' : 'dim'">حفظ واللي بعده</button>
-    <button type="button" x-show="!invForm.ID" @click="saveInvoice()" class="o-btn btn-alt" :class="invAcked ? '' : 'dim'">حفظ وقفل</button>
-    <button type="button" x-show="invForm.ID" @click="saveInvoice()" class="o-btn o-pri btn-save" :class="invAcked ? '' : 'dim'">حفظ التعديل</button>
+    <button type="button" x-show="!invForm.ID && !invForm.holdId" @click="saveInvoice(true)" class="o-btn o-pri btn-save" :class="invAcked ? '' : 'dim'">حفظ واللي بعده</button>
+    <button type="button" x-show="!invForm.ID && !invForm.holdId" @click="saveInvoice()" class="o-btn btn-alt" :class="invAcked ? '' : 'dim'">حفظ وقفل</button>
+    <button type="button" x-show="invForm.ID || invForm.holdId" @click="saveInvoice()" class="o-btn o-pri btn-save" :class="invAcked ? '' : 'dim'" x-text="invForm.holdOk ? 'اعتماد الفاتورة' : 'حفظ التعديل'">حفظ التعديل</button>
     <button type="button" @click="invModal.show = false" class="o-btn o-cancel">إلغاء</button>
     <p class="o-tot o-mb"><span x-text="'الإجمالي (' + invForm.lines.length + ' صنف)'"></span> <b x-text="fmt(invTotal + (taxOn ? invTax : 0)) + ' ج'"></b></p>
     <ol class="o-steps" aria-hidden="true"><li :class="invForm.ID ? 'done' : 'cur'">مسودة</li><li :class="invForm.ID ? 'cur' : ''">متسجّلة</li></ol>
@@ -17,6 +17,9 @@
       <p x-show="invForm.savedMsg" class="o-al g saved-msg"><i class="fa-solid fa-circle-check"></i><span x-text="invForm.savedMsg"></span></p>
       <div class="o-title"><div><small x-text="invForm.ID ? 'فاتورة ' + invForm.Type : 'مسودة'"></small><h2 class="o-h2" x-text="invForm.ID || ('فاتورة ' + invForm.Type + ' جديدة')"></h2></div></div>
 
+      <p x-show="invForm.holdOk" class="o-al b hold-ok"><i class="fa-solid fa-clipboard-check"></i><span x-text="holdOkText"></span></p>
+      <label x-show="!invForm.ID && !invForm.holdOk" class="o-ck hold-row"><input type="checkbox" x-model="invForm.hold" :disabled="!!invForm.holdId" class="o-tg"><span>تحت المعاينة<small>البضاعة تتحرك دلوقتي، والسعر والحساب يستنوا الاعتماد</small></span></label>
+
       <div class="o-g c2 wctx">
         <div>
           <div class="o-fl"><label class="lbl" for="inv-party" x-text="invForm.Type === 'شراء' ? 'المورد' : 'العميل'"></label><div>
@@ -25,7 +28,7 @@
           </div></div>
         </div>
         <div>
-          <div class="o-fl"><label class="lbl" for="inv-wh">المخزن</label><select id="inv-wh" x-model="invForm.Warehouse_ID" @change="onInvWarehouseChange()" class="inp"><template x-for="w in myWarehouses" :key="w.ID"><option :value="w.ID" x-text="w.Name"></option></template></select></div>
+          <div class="o-fl"><label class="lbl" for="inv-wh">المخزن</label><select id="inv-wh" :disabled="invForm.holdOk" x-model="invForm.Warehouse_ID" @change="onInvWarehouseChange()" class="inp"><template x-for="w in myWarehouses" :key="w.ID"><option :value="w.ID" x-text="w.Name"></option></template></select></div>
           <div class="o-fl"><label class="lbl" for="invform-date">تاريخ الفاتورة</label><div><input id="invform-date" type="date" x-model="invForm.Date" :class="dateCls(invForm.Date)" class="inp"><small x-show="invForm.Date && invForm.Date !== today()" class="date-note" x-text="relDay(invForm.Date) + ' — ' + dayLabel(invForm.Date)"></small></div></div>
         </div>
       </div>
@@ -101,17 +104,17 @@
         <div class="inv-foot">
           <div class="o-totals">
             <p><span x-text="'الإجمالي (' + invForm.lines.length + ' صنف)'"></span><b x-text="fmt(invTotal) + ' ج'"></b></p>
-            <div x-show="taxOn" class="inv-tax">
+            <div x-show="taxOn && !invForm.hold" class="inv-tax">
               <p><label class="o-ck"><input type="checkbox" :checked="num(invForm.Tax_Rate) > 0" @change="invForm.Tax_Rate = $event.target.checked ? taxRate : ''"><span>ضريبة القيمة المضافة</span></label>
                 <span x-show="num(invForm.Tax_Rate) > 0" class="o-in"><input type="number" step="any" min="0" max="100" x-model="invForm.Tax_Rate" class="inp inp-sm" aria-label="نسبة الضريبة">%</span>
                 <b x-show="num(invForm.Tax_Rate) > 0" x-text="fmt(invTax) + ' ج'"></b></p>
               <p x-show="num(invForm.Tax_Rate) > 0" class="big"><span>الإجمالي بالضريبة</span><b x-text="fmt(invTotal + invTax) + ' ج'"></b></p>
               <p x-show="num(invForm.Tax_Rate) > 0" class="o-hint" x-text="invPayMode === 'full' ? 'الضريبة بتتدفع مع الفاتورة' : 'الضريبة بتتسجل على حساب ' + (invForm.Type === 'بيع' ? 'العميل' : 'المورد')"></p>
             </div>
-            <p x-show="invPayMode !== 'full'"><span x-text="invForm.Type === 'شراء' ? 'المدفوع' : 'المحصّل'"></span><b x-text="fmt(num(invForm.Paid)) + ' ج'"></b></p>
-            <p x-show="invPayMode !== 'full'" class="big"><span>الباقي آجل</span><b x-text="fmt(round(invTotal - num(invForm.Paid))) + ' ج'"></b></p>
+            <p x-show="invPayMode !== 'full' && !invForm.hold"><span x-text="invForm.Type === 'شراء' ? 'المدفوع' : 'المحصّل'"></span><b x-text="fmt(num(invForm.Paid)) + ' ج'"></b></p>
+            <p x-show="invPayMode !== 'full' && !invForm.hold" class="big"><span>الباقي آجل</span><b x-text="fmt(round(invTotal - num(invForm.Paid))) + ' ج'"></b></p>
           </div>
-          <div class="o-g">
+          <div class="o-g" x-show="!invForm.hold">
             <div class="o-fl"><span class="lbl">الدفع</span><div class="o-rd inv-pay" role="radiogroup" aria-label="طريقة الدفع">
               <button type="button" role="radio" @click="setPayMode('full')" :aria-checked="invPayMode === 'full'" :class="invPayMode === 'full' ? 'on' : ''" x-text="invForm.Type === 'شراء' ? 'كاش كله' : 'اتحصّل كله'"></button>
               <button type="button" role="radio" @click="setPayMode('part')" :aria-checked="invPayMode === 'part'" :class="invPayMode === 'part' ? 'on' : ''">جزء</button>
@@ -135,7 +138,7 @@
             <div class="o-fl"><label class="lbl" for="invform-driver">السواق</label><input id="invform-driver" type="text" x-model="invForm.Driver" placeholder="اختياري" class="inp"></div>
             <div class="o-fl"><label class="lbl" for="invform-truck_no">رقم العربية</label><input id="invform-truck_no" type="text" x-model="invForm.Truck_No" placeholder="اختياري" class="inp"></div>
           </div>
-          <div>
+          <div x-show="!invForm.hold">
             <div class="o-fl"><span class="lbl">مصاريف النقل</span><label class="o-ck"><input type="checkbox" x-model="invForm.T.on" class="o-tg"><span x-text="invForm.T.on ? fmt(trAmount(invForm.T, invQty)) + ' ج' : 'مفيش'"></span></label></div>
             <div x-show="invForm.T.on">
               <div class="o-fl"><label class="lbl" for="inv-tm">طريقة الحساب</label><select id="inv-tm" x-model="invForm.T.Mode" class="inp"><option value="fixed">مبلغ ثابت</option><option value="ton">سعر الطن</option><option value="unit">سعر الوحدة (كجم/قطعة)</option></select></div>
@@ -265,5 +268,17 @@
       <button type="button" @click="applyPicker()" class="o-btn o-pri" x-text="pickCount ? 'إضافة ' + pickCount + ' صنف' : 'إضافة'"></button>
       <button type="button" @click="pickW.show = false" class="o-btn">إلغاء</button>
     </footer>
+  </div>
+</div>
+
+<!-- ===================== رجوع بضاعة تحت المعاينة ===================== -->
+<div x-show="holdW.show" x-cloak class="o-dlg-bg" x-effect="dlgFx($el, holdW.show)">
+  <div class="o-dlg o-dlg-s hold-back" role="dialog" aria-modal="true" aria-label="رجوع البضاعة">
+    <header><h3>رجوع البضاعة</h3><button type="button" data-x @click="holdW.show = false" class="o-ico" title="إغلاق" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
+    <div class="o-dlg-b">
+      <p x-text="holdW.text"></p>
+      <div class="o-fl"><label class="lbl" for="hold-why">السبب</label><input id="hold-why" type="text" x-model="holdW.reason" placeholder="اختياري" class="inp"></div>
+    </div>
+    <footer><button type="button" @click="holdReject()" class="o-btn o-pri o-dng bg-rose-600">رجوع البضاعة</button><button type="button" @click="holdW.show = false" class="o-btn">إلغاء</button></footer>
   </div>
 </div>

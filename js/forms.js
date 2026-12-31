@@ -43,11 +43,11 @@ window.KhordaParts.push(() => ({
           lines: inv.lines.map(t => { const tk = !!this.priceTon && !t.Pack_Name && this.isKgMat(this.materialById(t.Material_ID)); return { key: ++this.lineKey, Material_ID: t.Material_ID, Pack_Name: t.Pack_Name || '', useScale: !!t.Gross, Gross: t.Gross === '' || t.Gross == null ? t.Gross : (tk ? this.rnd(this.num(t.Gross) / 1000, 6) : t.Gross), Tare: t.Gross === '' || t.Gross == null ? t.Tare : (tk ? this.rnd(this.num(t.Tare) / 1000, 6) : t.Tare),
             Qty: t.Pack_Name ? t.Pack_Qty : ((q => tk ? this.rnd(q / 1000, 6) : q)(inv.Type === 'شراء' && !t.Gross ? this.round(this.num(t.Qty) + this.num(t.Disc_Qty)) : this.num(t.Qty))), Unit_Price: tk ? this.rnd(this.num(t.Unit_Price) * 1000, 4) : t.Unit_Price, ton: tk,
             dOn: !!(this.num(t.Disc_Qty) || this.num(t.Disc_Amount)), Disc_Qty: this.num(t.Disc_Qty) ? (tk ? this.rnd(this.num(t.Disc_Qty) / 1000, 6) : this.num(t.Disc_Qty)) : '', dTon: tk, Disc_Amount: this.num(t.Disc_Amount) || '' }; }),
-          T: this.newTransport(inv, this.txWh(inv), inv.Type === 'شراء'), part: false, ackSig: '', prevParty: '', savedMsg: '', tab: 'l'
+          T: this.newTransport(inv, this.txWh(inv), inv.Type === 'شراء'), part: false, ackSig: '', prevParty: '', savedMsg: '', tab: 'l', hold: false, holdId: '', holdOk: false
         };
       } else {
         const wh = this.myWarehouses.some(w => w.ID === this.workWh) ? this.workWh : (this.myWarehouses[0] || {}).ID;
-        this.invForm = { ID: '', Type: type, Warehouse_ID: wh, Party: '', Paid: '', Source: this.entrySrc(wh, type === 'شراء' ? 'pay' : 'get'), Date: this.entryDate, Notes: '', Truck_No: '', Driver: '', Vehicle_ID: '', Tax_Rate: this.taxOn && this.setting('Tax_Default', '') === 'نعم' ? this.taxRate : '', Photos: [], newPhotos: [], lines: [], T: this.newTransport(null, wh, type === 'شراء'), part: false, ackSig: '', prevParty: '', savedMsg: '', tab: 'l' };
+        this.invForm = { ID: '', Type: type, Warehouse_ID: wh, Party: '', Paid: '', Source: this.entrySrc(wh, type === 'شراء' ? 'pay' : 'get'), Date: this.entryDate, Notes: '', Truck_No: '', Driver: '', Vehicle_ID: '', Tax_Rate: this.taxOn && this.setting('Tax_Default', '') === 'نعم' ? this.taxRate : '', Photos: [], newPhotos: [], lines: [], T: this.newTransport(null, wh, type === 'شراء'), part: false, ackSig: '', prevParty: '', savedMsg: '', tab: 'l', hold: false, holdId: '', holdOk: false };
         this.invForm.lines.push(this.newLine(mat));
       }
       this.invModal.show = true;
@@ -150,6 +150,7 @@ window.KhordaParts.push(() => ({
       return Object.keys(need).map(id => {
         let avail = this.stockIn(id, f.Warehouse_ID);
         if (old && old.Type === 'بيع' && this.txWh(old) === f.Warehouse_ID) old.lines.filter(l => l.Material_ID === id).forEach(l => { avail += this.num(l.Qty); });
+        avail += this.holdBack(id, f.Warehouse_ID);
         const m = this.materialById(id);
         return need[id] > avail + 0.0001 ? 'الكمية المطلوبة من ' + m.Name + ' (' + this.fmt(need[id]) + ') أكبر من المتاح (' + this.qtyT(avail, m.Unit) + ')' : '';
       }).filter(Boolean);
@@ -159,17 +160,18 @@ window.KhordaParts.push(() => ({
       for (const [i, l] of f.lines.entries()) {
         if (!l.Material_ID) return this.notify('اختر الصنف في السطر ' + (i + 1), 'error');
         if (this.lineUnits(l) <= 0) return this.notify('الكمية في السطر ' + (i + 1) + ' يجب أن تكون أكبر من صفر', 'error');
-        if (l.Unit_Price === '' || l.Unit_Price === null || this.num(l.Unit_Price) < 0) return this.notify('اكتب السعر في السطر ' + (i + 1), 'error');
+        if ((!f.hold && (l.Unit_Price === '' || l.Unit_Price === null)) || this.num(l.Unit_Price) < 0) return this.notify('اكتب السعر في السطر ' + (i + 1), 'error');
         if (this.num(l.Disc_Qty) < 0 || this.num(l.Disc_Amount) < 0) return this.notify('الخصم غير صالح في السطر ' + (i + 1), 'error');
         if (this.lineDiscBase(l) > 0 && this.lineBilledBase(l) <= 0) return this.notify('خصم الوزن أكبر من الكمية في السطر ' + (i + 1), 'error');
         if (this.lineTotal(l) < -0.001) return this.notify('خصم المبلغ أكبر من قيمة السطر ' + (i + 1), 'error');
       }
       if (this.invShortages.length) return this.notify(this.invShortages[0], 'error');
-      const mode = this.invPayMode;
+      const mode = f.hold ? 'full' : this.invPayMode;
+      if (f.hold && !String(f.Party || '').trim()) return this.notify('اكتب اسم ' + (sale ? 'العميل' : 'المورد') + ' — الفاتورة تحت المعاينة لازم تبقى باسم حد', 'error');
       if (mode !== 'full' && !String(f.Party || '').trim()) return this.notify('اكتب اسم ' + (sale ? 'العميل' : 'المورد') + ' — الباقي هيتسجل آجل عليه', 'error');
       if (mode === 'part' && !(this.num(f.Paid) > 0)) return this.notify('اكتب المبلغ ' + (sale ? 'المحصّل' : 'المدفوع'), 'error');
-      if (f.Paid !== '' && this.num(f.Paid) > this.invTotal + 0.001) return this.notify('المدفوع أكبر من إجمالي الفاتورة', 'error');
-      const trErr = this.trCheck(f.T, this.invQty);
+      if (!f.hold && f.Paid !== '' && this.num(f.Paid) > this.invTotal + 0.001) return this.notify('المدفوع أكبر من إجمالي الفاتورة', 'error');
+      const trErr = f.hold ? '' : this.trCheck(f.T, this.invQty);
       if (trErr) { f.tab = 't'; return this.notify(trErr, 'error'); }
       if (!this.invAcked) { const a = document.querySelector('.inv-sheet .ack-row'); if (a) a.scrollIntoView({ block: 'center' }); return this.notify('فيه تنبيه أحمر — راجعه وعلّم «متأكد» قبل الحفظ', 'error'); }
       const photos = f.Photos.slice();
@@ -185,7 +187,7 @@ window.KhordaParts.push(() => ({
       }
       const payload = {
         ID: f.ID || '', Type: f.Type, Warehouse_ID: f.Warehouse_ID, Party: f.Party, Paid: mode === 'credit' ? 0 : (mode === 'full' ? '' : f.Paid), Notes: f.Notes, Truck_No: f.Truck_No, Driver: f.Driver, Photos: photos.join(','),
-        Date: f.ID ? this.editDate(f.orig, f.Date) : this.dateParam(f.Date), ...this.parseSource(f.Source), Transport: this.trPayload(f.T, this.invQty, f.Type === 'شراء'),
+        Date: f.ID || (f.hold && f.holdId) ? this.editDate(f.orig, f.Date) : this.dateParam(f.Date), ...this.parseSource(f.Source), Transport: this.trPayload(f.T, this.invQty, f.Type === 'شراء'),
         lines: f.lines.map(l => {
           const scale = l.useScale && !l.Pack_Name;
           const qk = this.lineQK(l);
@@ -197,6 +199,7 @@ window.KhordaParts.push(() => ({
       payload.Vehicle_ID = f.Vehicle_ID || '';
       payload.Tax_Rate = this.taxOn && this.num(f.Tax_Rate) > 0 ? this.num(f.Tax_Rate) : '';
       if (payload.Transport && f.Vehicle_ID && f.Vehicle_ID !== 'SUP') payload.Transport.Vehicle_ID = f.Vehicle_ID;
+      if (f.hold || f.holdOk) return this.saveHoldForm(payload, next);
       if (f.lines.some(l => this.num(l.Unit_Price) === 0)) payload.Zero_OK = true;
       const label = 'فاتورة ' + f.Type + (f.Party ? ' - ' + f.Party : '') + ' (' + this.fmt(this.invTotal) + ' ج)';
       if (!await this.run('saveInvoice', payload, f.ID ? 'تم حفظ التعديل' : 'تم حفظ الفاتورة', { queue: true, label })) return;

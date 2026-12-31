@@ -107,6 +107,7 @@ window.KhordaParts.push(() => ({
         workers: this.round(-sum(b.worker)),
         loans: this.round(-this.lenders.reduce((s, x) => s + this.partnerBalance(x.ID), 0)),
         deferred: -this.deferredSortGain,
+        holds: this.holdsNet,
         cheques: this.round(this.chequesPending('وارد') - this.chequesPending('صادر'))
       };
       p.total = this.round(Object.values(p).reduce((a, v) => a + v, 0));
@@ -141,7 +142,7 @@ window.KhordaParts.push(() => ({
           ['+ صافي الربح', c.exp.profit], ['+ إيداعات الشركاء', f.deposits], ['+ دفعه الشركاء عن الشركة', f.paidFor],
           ['− سحب الشركاء النقدي', -f.withdrawals], ['− بضاعة سحبها الشركاء (بالقيمة)', -f.goods], ['− حصّله الشركاء لحسابهم', -f.collected]],
         now: [['النقدية في الخزن', n.cash], ['البضاعة بالتكلفة', n.stock], ['الأصول الثابتة (بعد الإهلاك)', n.assets], ['العملاء والموردين (صافي)', n.parties], ['السلف والعهد', n.holders],
-          ['العمال (صافي)', n.workers], ['القروض', n.loans], ['مكسب فرز مؤجل لحد التصفية', n.deferred], ['شيكات لسه ما اتصرفتش (وارد − صادر)', n.cheques]]
+          ['العمال (صافي)', n.workers], ['القروض', n.loans], ['مكسب فرز مؤجل لحد التصفية', n.deferred], ['شيكات لسه ما اتصرفتش (وارد − صادر)', n.cheques]].concat(n.holds ? [['بضاعة تحت المعاينة (عند العملاء − من الموردين)', n.holds]] : [])
       };
     },
     capSign(v) { v = this.round(v) || 0; return v < 0 ? '- ' + this.fmt(-v) : this.fmt(v); },

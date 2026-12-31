@@ -179,7 +179,7 @@ window.KhordaParts.push(() => ({
       let a = this.stockIn(l.Material_ID, f.Warehouse_ID);
       const old = f.ID ? this.invoices.find(i => i.ID === f.ID) : null;
       if (old && old.Type === 'بيع' && this.txWh(old) === f.Warehouse_ID) old.lines.filter(x => x.Material_ID === l.Material_ID).forEach(x => { a += this.num(x.Qty); });
-      return a;
+      return a + this.holdBack(l.Material_ID, f.Warehouse_ID);
     },
     lineAvailText(l) { const m = this.lineMat(l); return m ? 'المتاح في ' + this.whName(this.invForm.Warehouse_ID) + ': ' + this.qtyNice(m, this.lineAvail(l)) : ''; },
 
@@ -201,6 +201,7 @@ window.KhordaParts.push(() => ({
       const cost = this.matAvg(m.ID), sf = this.priceShowFactor(l), pu = this.linePriceUnit(l);
       const ref = this.refPrice(m.ID, f.Type, String(f.Party || '').trim());
       const show = v => this.fmt(this.rnd(v * sf, 4));
+      if (p === 0 && f.hold) return out;
       if (p === 0) {
         const t = sale ? 'السعر صفر! الفاتورة هتطلع بـ 0 ج' + (cost > 0 ? '، والبضاعة هتخرج بخسارة ' + this.fmt(this.round(qty * cost)) + ' ج (تكلفتها ' + show(cost) + ' ' + pu + ')' : '')
                        : 'السعر صفر — البضاعة هتدخل المخزن ببلاش';
@@ -260,7 +261,7 @@ window.KhordaParts.push(() => ({
           && lines.every(l => i.lines.some(x => String(x.Material_ID) === String(l.Material_ID) && Math.abs(this.num(x.Qty) - this.lineBase(l)) < 0.001)));
         if (dup) out.push({ lvl: 'err', ack: true, t: 'فيه فاتورة بنفس البيانات متسجلة قبل كده (' + dup.ID + ') — اتأكد إنك مش بتسجلها مرتين' });
       }
-      const lim = this.invLimitIssue; if (lim) out.push(lim);
+      const lim = f.hold ? null : this.invLimitIssue; if (lim) out.push(lim);
       return out;
     },
     get invAckItems() { return this.invForm.lines.reduce((a, l) => a.concat(this.lineIssues(l)), []).concat(this.invIssues).filter(w => w.ack); },
@@ -293,6 +294,7 @@ window.KhordaParts.push(() => ({
       else s = b(ls.length + ' أصناف');
       s = (buy ? 'شراء ' : 'بيع ') + s + (buy ? ' من ' : ' لـ ') + b(party) + (buy ? ' ← ' : ' من ') + b(this.whName(f.Warehouse_ID));
       const total = this.invTotal;
+      if (f.hold) return s + '<br>' + b('تحت المعاينة') + ' — البضاعة ' + (buy ? 'هتدخل' : 'هتخرج من') + ' المخزن دلوقتي، والحساب بيستنى السعر النهائي' + (total > 0 ? '<br>السعر المتوقع ' + e(this.fmt(total)) + ' ج' : '');
       if (ls.length === 1 && this.num(ls[0].Unit_Price) > 0) s += '<br>' + e(this.fmt(this.num(ls[0].Unit_Price)) + ' ' + this.linePriceUnit(ls[0])) + ' = ' + b(this.fmt(total) + ' ج');
       else s += '<br>الإجمالي ' + b(this.fmt(total) + ' ج');
       const mode = this.invPayMode, src = this.srcName(f.Source);

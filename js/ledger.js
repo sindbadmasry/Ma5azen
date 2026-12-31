@@ -13,6 +13,7 @@ window.KhordaParts.push(() => ({
     const [k, ...rest] = String(key).split(':'), id = rest.join(':');
     const fixed = {
       inv: ['المخزون', 'A', 'المخزون'], chqin: ['شيكات تحت التحصيل', 'A', 'الشيكات'], chqout: ['شيكات صادرة لسه ما اتصرفتش', 'L', 'الشيكات'], pend: ['مستخلص من خلطات لسه ما اتصفتش', 'A', 'المخزون'],
+      holdout: ['بضاعة عند العملاء للمعاينة', 'A', 'المخزون'], holdin: ['بضاعة موردين تحت المعاينة', 'L', 'المخزون'],
       fa: ['الأصول الثابتة (بالتكلفة)', 'A', 'الأصول الثابتة'], accdep: ['مجمع الإهلاك', 'A', 'الأصول الثابتة'],
       opening: ['أرصدة افتتاحية (رأس مال البداية)', 'Q', 'حقوق الملكية'], dist: ['أرباح وخسائر موزعة على الشركاء', 'Q', 'حقوق الملكية'],
       sales: ['المبيعات', 'R', 'الإيرادات'], sortgain: ['مكسب / خسارة الفرز', 'R', 'الإيرادات'], pgoods: ['مكسب بضاعة سحبها الشركاء', 'R', 'الإيرادات'],
@@ -113,6 +114,11 @@ window.KhordaParts.push(() => ({
       (D.StockMoves || []).forEach(m => {
         const c = this.num(m.Cost_Value);
         add(m.Date, m.Type + ' ' + m.Material_Name, { type: 'move', rec: m }, [['waste', c], ['inv', -c]]);
+      });
+      // تحت المعاينة: قيمتها في حساب وسيط لحد الاعتماد أو الرجوع
+      this.pendingHolds.forEach(h => {
+        const buy = h.Type === 'شراء';
+        add(h.Date, 'تحت المعاينة: ' + h.Type + ' - ' + h.Party, null, [['inv', buy ? h.Value : -h.Value], [buy ? 'holdin' : 'holdout', buy ? -h.Value : h.Value]], h);
       });
       const batches = {};
       (D.Sorts || []).forEach(r => { const b = batches[r.Batch_ID || r.ID] || (batches[r.Batch_ID || r.ID] = { date: r.Date, raw: '', v: 0, rec: r }); if (r.Role === 'خام') b.raw = r.Material_Name; b.v += (r.Role === 'خام' ? -1 : 1) * this.num(r.Value); });
@@ -316,12 +322,14 @@ window.KhordaParts.push(() => ({
       ['سلف العمال (عليهم)', pos(workers)],
       ['شيكات تحت التحصيل', this.round(b('chqin'))],
       ['المخزون', this.round(b('inv') + b('pend'))],
+      ['بضاعة عند العملاء للمعاينة', this.round(b('holdout'))],
       ['الأصول الثابتة (بعد الإهلاك)', this.round(b('fa') + b('accdep'))]
     ];
     const liab = [
       ['الموردين (لهم)', neg(parties)],
       ['مستحقات العمال', neg(workers)],
       ['شيكات صادرة لسه ما اتصرفتش', this.round(-b('chqout'))],
+      ['بضاعة موردين تحت المعاينة', this.round(-b('holdin'))],
       ['القروض', this.round(-pre('loan:').reduce((a, r) => a + r.bal, 0))],
       ['صرف من جيبه (لموظفين)', neg(holders)]
     ];
@@ -350,6 +358,7 @@ window.KhordaParts.push(() => ({
     this.partners.forEach(p => chk((p.Kind === 'مُقرض' ? 'قرض: ' : 'شريك: ') + p.Name, -g(this.ledPartnerAcc(p.ID)), this.partnerBalance(p.ID), this.ledPartnerAcc(p.ID)));
     chk('المخزون (الكمية × متوسط التكلفة)', g('inv'), this.stockValue(''), 'inv');
     if ((this.data.Cheques || []).length) { chk('شيكات وارد معلقة', g('chqin'), this.chequesPending('وارد'), 'chqin'); chk('شيكات صادر معلقة', -g('chqout'), this.chequesPending('صادر'), 'chqout'); }
+    if (this.pendingHolds.length) chk('بضاعة تحت المعاينة', g('holdout') + g('holdin'), this.holdsNet, 'holdout');
     chk('مستخلص لسه ما اتصفاش', -g('pend'), this.deferredSortGain, 'pend');
     if (this.assets.length) chk('الأصول الثابتة بعد الإهلاك', g('fa') + g('accdep'), this.assets.filter(a => this.dateKey(a.Purchase_Date) <= this.today()).reduce((s, a) => s + this.assetBook(a), 0), 'fa');
     return out.sort((a, b) => (a.ok - b.ok) || Math.abs(b.diff) - Math.abs(a.diff));

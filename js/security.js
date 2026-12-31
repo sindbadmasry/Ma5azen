@@ -1,5 +1,5 @@
 /* الأمان: صاحب الشركة والموافقات، قفل الفترة، مركز التنبيهات، النسخ اليومي، وجلسة القراءة */
-const APR_SHEETS = { Invoice: ['Transactions', 'Invoice_ID'], Transaction: ['Transactions', 'ID'], StockMove: ['StockMoves'], Sort: ['Sorts', 'Batch_ID'], Extract: ['Extracts', 'Batch_ID'],
+const APR_SHEETS = { Hold: ['Holds', 'Hold_ID'], Invoice: ['Transactions', 'Invoice_ID'], Transaction: ['Transactions', 'ID'], StockMove: ['StockMoves'], Sort: ['Sorts', 'Batch_ID'], Extract: ['Extracts', 'Batch_ID'],
   Settlement: ['Settlements'], PartnerTx: ['PartnerTx', 'Batch_ID'], Payment: ['Payments'], CashCount: ['CashCounts'], WriteOff: ['WriteOffs'], Expense: ['Expenses'], CashTransfer: ['CashTransfers'],
   PartyTransfer: ['PartyTransfers'], Advance: ['Advances'], WorkerTx: ['WorkerTx'], AssetTx: ['AssetTx'], Material: ['Materials'], Party: ['Parties'], Worker: ['Workers'], Cashbox: ['Cashboxes'],
   Warehouse: ['Warehouses'], Partner: ['Partners'], Asset: ['Assets'] };
@@ -67,6 +67,10 @@ window.KhordaParts.push(() => ({
   },
   /* تفاصيل الطلب: قبل وبعد */
   aprDetail(a) {
+    if (a.Action === 'decideHold') {
+      const d = this.aprData(a), h = this.holds.find(x => x.ID === d.id), v = d.invoice || {};
+      return [h ? ['قبل', h.Party + ': ' + this.aprLines(h.lines).join(' + '), ''] : 0, d.ok ? ['بعد', this.aprLines(v.lines).join(' + '), ''] : ['القرار', 'رجوع البضاعة' + (d.reason ? ' — ' + d.reason : ''), '']].filter(Boolean);
+    }
     const d = this.aprData(a), cur = this.aprCurrent(a, d), del = /^delete/.test(a.Action), out = [];
     if (Array.isArray(d.lines) || (cur[0] && cur[0].Invoice_ID !== undefined && /Invoice/.test(a.Action))) {
       const before = this.aprLines(cur), after = del ? [] : this.aprLines(d.lines);
@@ -119,7 +123,7 @@ window.KhordaParts.push(() => ({
     const nc = this.newChanges;
     if (nc.length) A.push({ k: 'chg', lvl: 'warn', icon: 'fa-pen-to-square', t: nc.length + ' تعديل/حذف من غيرك في آخر أسبوع', s: this.uniq(nc.map(r => r.User)).join('، '), go: () => { this.sec.tab = 'chg'; } });
     if (this.backupReminder) A.push({ k: 'bk', lvl: 'info', icon: 'fa-shield-halved', t: 'النسخ الاحتياطي', s: this.backupReminder, go: () => { this.sec.show = false; this.go('settings'); } });
-    ['moneyAlerts', 'opsAlerts'].forEach(k => { try { (this[k] || []).forEach(x => A.push(x)); } catch (e) { /* */ } });
+    ['holdAlerts', 'moneyAlerts', 'opsAlerts'].forEach(k => { try { (this[k] || []).forEach(x => A.push(x)); } catch (e) { /* */ } });
     return A;
   },
   get alertCount() { return this.alerts.filter(a => a.lvl !== 'info').length; },

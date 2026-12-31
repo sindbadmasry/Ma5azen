@@ -209,6 +209,7 @@
     const out = [], sum = {}, d = c.data, num = c.num.bind(c);
     const add = (id, date, mid, wh, q, kind, o) => { if (!q) return; const k = mid + '|' + wh; sum[k] = (sum[k] || 0) + q; out.push(Object.assign({ ID: id, Date: date, Material_ID: mid, wh, q, kind }, o)); };
     c.transactions.forEach(t => add('T' + t.ID, t.Date, t.Material_ID, c.txWh(t), (t.Type === BUY ? 1 : -1) * num(t.Qty), t.Type, { who: t.Party, User: t.User, ref: ['invoices', t.Invoice_ID || t.ID] }));
+    c.pendingHolds.forEach(h => h.lines.forEach(t => add('H' + t.ID, t.Date, t.Material_ID, c.txWh(t), (t.Type === BUY ? 1 : -1) * num(t.Qty), 'تحت المعاينة', { who: t.Party, User: t.User, ref: ['holds', h.ID] })));
     (d.StockMoves || []).forEach(m => {
       const o = { User: m.User, ref: ['stockmoves', m.ID] };
       if (m.Type === 'نقل') { add('M' + m.ID, m.Date, m.Material_ID, m.From_Warehouse, -num(m.Qty_Sent), 'نقل', Object.assign({ who: 'إلى ' + c.whName(m.To_Warehouse) }, o)); add('N' + m.ID, m.Date, m.Material_ID, m.To_Warehouse, num(m.Qty_Received), 'نقل', Object.assign({ who: 'من ' + c.whName(m.From_Warehouse) }, o)); }

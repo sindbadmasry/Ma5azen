@@ -15,7 +15,7 @@ const REV_LABELS = {
 const REV_SKIP = ['ID', 'User', 'Edited_By', 'Edited_At', 'Cost_Total', 'Cost_Value', 'Invoice_ID', 'Material_ID', 'Batch_ID', 'Ref_ID', 'Gain', 'Early_Gain', 'Settle_ID', 'Photos',
   'Avg_Cost', 'Stock', 'Created_At', 'Packages', '_row', 'Source_ID', 'Pack_Factor', 'Pack_Qty', 'Password_Hash', 'In_Cost', 'Rate_Mode', 'Asset_ID'];
 const REV_NUM = ['Amount', 'Total', 'Paid', 'Qty', 'Unit_Price', 'Qty_Sent', 'Qty_Received', 'Waste_Qty', 'Gross', 'Days', 'Opening_Balance', 'Buy_Price', 'Sell_Price', 'Price', 'Value', 'Actual', 'Book', 'Rate', 'Cost', 'Salvage', 'Min_Stock', 'Share', 'Tare'];
-const REV_SHEET = { Transactions: 'فاتورة', StockMoves: 'حركة مخزن', Payments: 'سند', Expenses: 'مصروف', Advances: 'سلفة', CashTransfers: 'تحويل نقدية', PartyTransfers: 'تحويل بين حسابين',
+const REV_SHEET = { Holds: 'فاتورة تحت المعاينة', Transactions: 'فاتورة', StockMoves: 'حركة مخزن', Payments: 'سند', Expenses: 'مصروف', Advances: 'سلفة', CashTransfers: 'تحويل نقدية', PartyTransfers: 'تحويل بين حسابين',
   WorkerTx: 'حركة عامل', Extracts: 'استخلاص', Settlements: 'تصفية فرز', PartnerTx: 'حركة شريك', CashCounts: 'جرد خزنة', WriteOffs: 'شطب / خصم', AssetTx: 'أصل ثابت', Assets: 'أصل ثابت',
   Materials: 'الصنف', Parties: 'الحساب', Workers: 'العامل', Warehouses: 'المخزن', Cashboxes: 'الخزنة', Partners: 'الشريك', Users: 'المستخدم', Attendance: 'الحضور', Sorts: 'فرز قديم', Cheques: 'شيك', Vehicles: 'العربية' };
 const REV_CACHE = new Map();
@@ -439,6 +439,7 @@ window.KhordaParts.push(() => ({
         const ev = {}, d = this.data, main = this.mainWh;
         const add = (mat, wh, q, date, id, kind, rec, ref) => { q = this.num(q); if (!mat || !wh || !q) return; const k = mat + '|' + wh; (ev[k] = ev[k] || []).push({ day: this.dateKey(date), d: q, id, kind, rec, ref }); };
         this.invoices.forEach(i => i.lines.forEach(t => add(t.Material_ID, this.txWh(i), (i.Type === 'شراء' ? 1 : -1) * this.num(t.Qty), i.Date, i.ID, 'inv', i, { type: 'inv', rec: i })));
+        this.pendingHolds.forEach(h => h.lines.forEach(t => add(t.Material_ID, this.txWh(t), (t.Type === 'شراء' ? 1 : -1) * this.num(t.Qty), t.Date, h.ID, 'hold', h, null)));
         (d.StockMoves || []).forEach(m => {
           if (m.Type === 'نقل') { add(m.Material_ID, m.From_Warehouse, -this.num(m.Qty_Sent), m.Date, m.ID, 'move', m, { type: 'move', rec: m }); add(m.Material_ID, m.To_Warehouse, this.num(m.Qty_Received), m.Date, m.ID, 'move', m, null); }
           else add(m.Material_ID, m.From_Warehouse, -this.num(m.Waste_Qty), m.Date, m.ID, 'move', m, { type: 'move', rec: m });
