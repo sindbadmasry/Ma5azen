@@ -1,0 +1,24 @@
+<!-- ===================== الاشتراك (للشركات المشتركة) ===================== -->
+<div x-show="subW.show" x-cloak class="o-dlg-bg o-up" x-effect="dlgFx($el, subW.show)" @click.self="subW.show = false">
+  <form class="o-dlg o-dlg-s sb" role="dialog" aria-modal="true" aria-label="الاشتراك" @submit.prevent="sendSub()">
+    <header><h3>الاشتراك</h3><button type="button" data-x @click="subW.show = false" class="o-ico" title="إغلاق" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
+    <div class="o-dlg-b">
+      <p class="sb-st" :class="subInfo.expired ? 'r' : ''"><b x-text="subText"></b><small x-show="!subInfo.expired && subInfo.until" x-text="'لحد ' + fmtDate(new Date(subInfo.until))"></small></p>
+      <p x-show="subW.busy" class="o-hint"><i class="fa-solid fa-spinner fa-spin"></i> لحظة واحدة...</p>
+      <p x-show="subW.req" class="sb-st g"><b>طلب التفعيل وصل</b><small>بيتراجع التحويل، والاشتراك هيشتغل هنا لوحده أول ما يتفعّل. لو فيه غلطة ابعت الطلب تاني.</small></p>
+      <template x-if="platInfo"><div class="space-y-3">
+        <div class="sb-pl" role="group" aria-label="مدة الاشتراك">
+          <button type="button" @click="subW.period = 'month'" :class="subW.period === 'month' ? 'on' : ''" :aria-pressed="subW.period === 'month'"><span>شهري</span><b x-text="num(platInfo.priceMonth) ? fmt(num(platInfo.priceMonth)) + ' ج' : 'اسأل عن السعر'"></b></button>
+          <button type="button" @click="subW.period = 'year'" :class="subW.period === 'year' ? 'on' : ''" :aria-pressed="subW.period === 'year'"><span>سنوي</span><b x-text="num(platInfo.priceYear) ? fmt(num(platInfo.priceYear)) + ' ج' : 'اسأل عن السعر'"></b></button>
+        </div>
+        <p class="o-hint">كل المميزات، وعدد المستخدمين والمخازن مفتوح.</p>
+        <div x-show="platInfo.payInfo"><span class="lbl">حوّل على</span><p class="sb-pay" x-text="platInfo.payInfo"></p></div>
+        <div class="o-fl"><label class="lbl" for="sb-m">حوّلت من</label><input id="sb-m" type="text" x-model="subW.method" class="inp" maxlength="60" placeholder="فودافون كاش، إنستاباي..."></div>
+        <div class="o-fl"><label class="lbl" for="sb-r">رقم العملية أو الرقم اللي حوّلت منه</label><input id="sb-r" type="text" x-model="subW.ref" class="inp" maxlength="120"></div>
+        <div class="o-in"><label class="o-btn"><i class="fa-solid fa-camera"></i> <span x-text="subW.img ? 'غيّر صورة الإيصال' : 'صورة الإيصال'"></span><input type="file" accept="image/*" class="hidden" @change="subPhoto($event)"></label><img x-show="subW.img" :src="subW.img || null" alt="الإيصال" class="sb-img"></div>
+      </div></template>
+      <template x-if="subW.log.length"><div><span class="lbl">اللي اتدفع قبل كده</span><table class="o-rt"><tbody><template x-for="(l, i) in subW.log" :key="i"><tr><td x-text="l.at"></td><td x-text="fmt(l.amount) + ' ج'"></td><td x-text="'لحد ' + l.until"></td></tr></template></tbody></table></div></template>
+    </div>
+    <footer><button type="submit" class="o-btn o-pri" :disabled="subW.busy">ابعت طلب التفعيل</button><button type="button" x-show="platInfo && platInfo.whatsapp" @click="subWa()" class="o-btn o-wa"><i class="fa-brands fa-whatsapp"></i> واتساب</button><button type="button" @click="subW.show = false" class="o-btn">إغلاق</button></footer>
+  </form>
+</div>

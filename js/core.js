@@ -4,7 +4,7 @@ const CO_COLORS = ['#714b67', '#017e84', '#d9822b', '#2f7de1', '#c0392b', '#2e8b
 // رابط التطبيق على الويب (للدعوات وفحص التحديثات): من الإعدادات، أو الموقع المفتوح منه الآن، أو GitHub Pages
 const APP_URL = (window.KHORDA_CONFIG && KHORDA_CONFIG.appUrl) ||
   (location.protocol === 'https:' && !/^(localhost|127\.)/.test(location.hostname) ? location.origin + location.pathname.replace(/[^/]*$/, '') : 'https://sindbadmasry.github.io/Ma5azen/');
-const APP_VERSION = '7.0.9';
+const APP_VERSION = '8.0.0';
 const SESSION_KEY = 'scrap_session';
 const XLSX_URL = 'vendor/xlsx.full.min.js';
 const SHEET_LABELS = {
@@ -117,7 +117,7 @@ function scrapApp() {
     userModal: { show: false }, queueModal: false, queue: [], failedQueue: [], online: true, flushing: false,
     showDailyTable: false,
     companies: [], company: null, boot: 'loading', claimPending: false, activeCos: [], coTick: 0, isNative: false, updateInfo: null,
-    wizard: { show: false, mode: '', name: '', adminUser: 'admin', pass: '', pass2: '', status: '', ok: false, cfg: '', color: 0 },
+    wizard: { show: false, mode: '', name: '', adminUser: 'admin', pass: '', pass2: '', status: '', ok: false, cfg: '', color: 0, phone: '' },
     pdfW: { show: false, url: '', name: '', title: '', file: null, canShare: false },
     pickW: { show: false, q: '', rows: [] },
     qrW: { show: false, svg: '', link: '' },

@@ -5,6 +5,7 @@
     <div class="o-dlg-b">
       <p class="o-hint">الموظف يفتح الرابط (أو يمسح الـ QR بكاميرا الموبايل)، ويدخل باسم المستخدم وكلمة المرور اللي أنشأتهم له.</p>
       <div class="o-qr" x-html="qrW.svg"></div>
+      <p x-show="coCode" class="sb-code">كود الشركة <b dir="ltr" x-text="coCode"></b><small>لو الرابط مش شغال على جهاز: يفتح البرنامج ويكتب الكود</small></p>
       <div class="o-in"><input type="text" class="inp" dir="ltr" readonly :value="qrW.link" @focus="$el.select()" aria-label="رابط الدعوة"><button type="button" @click="copyText(qrW.link, 'تم نسخ رابط الدعوة')" class="o-ico" title="نسخ الرابط" aria-label="نسخ الرابط"><i class="fa-regular fa-copy"></i></button></div>
     </div>
     <footer>

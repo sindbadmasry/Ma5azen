@@ -16,6 +16,7 @@
         <template x-if="isAdmin"><h2 class="st-gh">الشركة</h2></template>
         <div class="o-set-g">
           <button type="button" @click="openCoEd(company)" class="o-setb st-row"><i class="ic fa-solid fa-store"></i><span class="t"><b x-text="company ? company.name : 'بيانات الشركة'"></b><small x-text="'الاسم واللوجو واللون والعنوان اللي بيظهروا في الفواتير' + (setting('Shop_Phone', '') ? ' · ' + setting('Shop_Phone', '') : '')"></small><em class="o-lnk">بيانات الشركة <i class="fa-solid fa-arrow-left"></i></em></span></button>
+          <button type="button" x-show="subInfo.on" @click="openSub()" class="o-setb st-row"><i class="ic fa-solid fa-crown"></i><span class="t"><b>الاشتراك</b><small x-text="subText"></small></span></button>
           <button type="button" @click="stOpen = stOpen === 'users' ? '' : 'users'" class="o-setb st-row" :aria-expanded="stOpen === 'users'"><i class="ic fa-solid fa-users"></i><span class="t"><b>المستخدمين والصلاحيات</b><small x-text="(data.Users || []).length + ' مستخدم'"></small><em class="o-lnk"><span x-text="stOpen === 'users' ? 'إخفاء المستخدمين' : 'إدارة المستخدمين'"></span> <i class="fa-solid" :class="stOpen === 'users' ? 'fa-arrow-up' : 'fa-arrow-down'"></i></em></span></button>
           <template x-if="stOpen === 'users'">
             <div class="o-setb full st-fold">

@@ -1,23 +1,35 @@
 rules_version = '2';
 // قواعد حماية "مخزن الخردة" على Firebase (بدون سيرفر).
 // كل حساب دخول له مستند logins/{uid} فيه الشركة والدور؛ حذفه أو إيقافه يمنع الوصول فوراً.
-// صاحب التطبيق: أضف مستنداً يدوياً في owners/{uid} (من Firebase Console) ليظهر له إيقاف الشركات.
+// صاحب المنصة: أول حساب يتعمل من لوحة التحكم (/panel) بيتسجّل في config/owner مرة واحدة بس، وهو وحده اللي يفعّل الاشتراكات ويوقف الشركات.
+// الاشتراك: الشركة الجديدة عليها startedAt و trialDays (تجربة)، وبعدها paidUntil. لما يخلص: القراءة شغالة والكتابة بتقف.
+// الشركة اللي من غير startedAt (شركة صاحب المنصة) ملهاش اشتراك ومفتوحة دايماً.
 service cloud.firestore {
   match /databases/{db}/documents {
     function signedIn() { return request.auth != null; }
     function loginPath() { return /databases/$(db)/documents/logins/$(request.auth.uid); }
     function me() { return get(loginPath()).data; }
     function coPath(cid) { return /databases/$(db)/documents/companies/$(cid); }
-    function isOwner() { return signedIn() && exists(/databases/$(db)/documents/owners/$(request.auth.uid)); }
+    function ownerPath() { return /databases/$(db)/documents/config/owner; }
+    function platformPath() { return /databases/$(db)/documents/config/platform; }
+    function isOwner() { return signedIn() && exists(ownerPath()) && get(ownerPath()).data.uid == request.auth.uid; }
+    // الحساب ده بيتسجّل صاحب المنصة دلوقتي (أول مرة)
+    function claiming() { return signedIn() && !exists(ownerPath()) && getAfter(ownerPath()).data.uid == request.auth.uid; }
+    // الاشتراك شغال: شركة من غير اشتراك، أو في التجربة، أو مدفوعة
+    function live(cid) {
+      let c = get(coPath(cid)).data;
+      return !('startedAt' in c) || request.time < c.startedAt + duration.value(c.trialDays, 'd')
+        || ('paidUntil' in c && request.time < c.paidUntil);
+    }
     function member(cid) {
       return signedIn() && exists(loginPath()) && me().cid == cid && me().active == true
         && get(coPath(cid)).data.blocked != true;
     }
     function admin(cid) { return member(cid) && me().role == 'admin'; }
     // المراقب يقرأ كل شيء ولا يكتب أي بيانات
-    function writer(cid) { return member(cid) && me().role != 'viewer'; }
+    function writer(cid) { return member(cid) && me().role != 'viewer' && live(cid); }
     // إنشاء شركة جديدة: كل المستندات في نفس الدفعة مع مستند الشركة الذي أنشأه نفس الحساب
-    // شركة واحدة لكل مشروع: config/main يشير إليها
+    // config/main: أول شركة على المشروع (شركة صاحب المنصة)
     function mainPath() { return /databases/$(db)/documents/config/main; }
     function setup(cid) {
       return signedIn() && !exists(coPath(cid))
@@ -32,21 +44,72 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    match /owners/{uid} {
-      allow get: if signedIn() && request.auth.uid == uid;
+    // صاحب المنصة: مرة واحدة بس، ومايتغيرش من التطبيق (للإعادة: احذف المستند من Firebase Console)
+    match /config/owner {
+      allow get: if true;
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid && request.resource.data.keys().hasOnly(['uid', 'at']);
+      allow update, delete: if false;
+    }
+    // الأسعار وأيام التجربة وبيانات التحويل: معروضة للكل، وبيعدّلها صاحب المنصة
+    match /config/platform {
+      allow get: if true;
+      allow create, update: if (isOwner() || claiming())
+        && request.resource.data.trialDays is int && request.resource.data.trialDays >= 0 && request.resource.data.trialDays <= 365
+        && request.resource.data.signupOpen is bool;
+      allow delete: if false;
+    }
+
+    // كود الشركة ← الشركة: الموظف بيفتح به على شركته
+    match /codes/{code} {
+      allow get: if true;
+      allow create: if request.resource.data.keys().hasOnly(['cid', 'name']) && request.resource.data.name is string && request.resource.data.name.size() <= 120
+        && (setup(request.resource.data.cid) || admin(request.resource.data.cid))
+        && getAfter(coPath(request.resource.data.cid)).data.code == code;
+      allow update: if admin(resource.data.cid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 120;
+      allow delete: if false;
+    }
+
+    // طلب تفعيل: واحد لكل شركة، بيتمسح بعد التفعيل
+    match /payreq/{cid} {
+      allow get: if isOwner() || admin(cid);
+      allow list: if isOwner();
+      allow create, update: if admin(cid)
+        && request.resource.data.keys().hasOnly(['cid', 'name', 'period', 'amount', 'method', 'ref', 'by', 'at', 'img'])
+        && request.resource.data.cid == cid && request.resource.data.period in ['month', 'year'] && request.resource.data.amount is number
+        && request.resource.data.at == request.time && request.resource.data.name.size() <= 120
+        && request.resource.data.method.size() <= 60 && request.resource.data.ref.size() <= 120 && request.resource.data.by.size() <= 120
+        && request.resource.data.img.size() < 700000;
+      allow delete: if isOwner() || admin(cid);
+    }
+    // سجل التحصيل: بيكتبه صاحب المنصة (وبعدين بوابة الدفع)، ومدير الشركة بيشوف بتاعه
+    match /paylog/{id} {
+      allow read: if isOwner() || (signedIn() && me().cid == resource.data.cid && me().role == 'admin' && me().active == true);
+      allow create: if isOwner();
+      allow update, delete: if false;
     }
 
     match /companies/{cid} {
       allow get: if (signedIn() && exists(loginPath()) && me().cid == cid) || isOwner();
       allow list: if isOwner();
-      allow create: if signedIn() && request.resource.data.createdBy == request.auth.uid && request.resource.data.blocked == false
-        && !exists(mainPath()) && getAfter(mainPath()).data.cid == cid;
-      allow update: if isOwner()
-        || (admin(cid) && request.resource.data.blocked == resource.data.blocked && request.resource.data.createdBy == resource.data.createdBy);
+      allow create: if signedIn() && cid.matches('^k[a-z0-9]+$') && request.resource.data.createdBy == request.auth.uid && request.resource.data.blocked == false
+        && ((!exists(mainPath()) && getAfter(mainPath()).data.cid == cid)
+          // مشترك جديد: التجربة بوقت السيرفر وبعدد الأيام اللي حددها صاحب المنصة، ومن غير أي مدة مدفوعة
+          || (request.resource.data.keys().hasOnly(['name', 'phone', 'code', 'createdBy', 'createdAt', 'blocked', 'startedAt', 'trialDays'])
+            && request.resource.data.name is string && request.resource.data.name.size() <= 120 && request.resource.data.phone.size() <= 40
+            && get(platformPath()).data.signupOpen == true
+            && request.resource.data.startedAt == request.time && request.resource.data.trialDays == get(platformPath()).data.trialDays
+            && getAfter(/databases/$(db)/documents/codes/$(request.resource.data.code)).data.cid == cid));
+      // المدير: الاسم والتليفون، والكود مرة واحدة. صاحب المنصة: الإيقاف والاشتراك
+      allow update: if (isOwner() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['blocked', 'paidUntil']))
+        || (admin(cid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'phone', 'code'])
+          && (!('code' in resource.data) || request.resource.data.code == resource.data.code));
 
       // بيانات الشركة: كل الجداول + store/_meta (عداد يزيد 1 مع كل حفظ)
       match /store/{doc} {
         allow read: if member(cid);
+        // صاحب المنصة بيشوف عدّاد الاستخدام بس، مش بيانات الشركة
+        allow get: if doc == '_meta' && isOwner();
         allow create: if writer(cid) || (setup(cid) && doc == '_meta');
         allow update: if writer(cid) && (doc != '_meta' || request.resource.data.counter == resource.data.counter + 1);
         allow delete: if writer(cid) && doc != '_meta';
@@ -66,6 +129,7 @@ service cloud.firestore {
     match /names/{key} {
       allow get: if true;
       allow write: if admin(key.split('__')[0]) || setup(key.split('__')[0]);
+      allow create: if key.split('__')[0] == 'panel' && claiming();
     }
 
     match /logins/{uid} {

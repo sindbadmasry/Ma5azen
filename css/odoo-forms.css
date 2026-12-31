@@ -307,3 +307,9 @@ input[type=checkbox].o-tg { -webkit-appearance: none; appearance: none; position
 /* مرتجع فاتورة */
 .ret-dlg { max-width: 640px; } .ret-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; } .ret-l { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 14px; padding: 10px 0; border-bottom: 1px solid var(--line-l); }
 .ret-l > p { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 10px; } .ret-l small, .ret-l > label { color: var(--mut); font-size: 13px; } .ret-dlg .o-fl { margin-top: 12px; } .ret-dlg .o-al { margin-top: 12px; }
+
+/* ---------- الاشتراك وكود الشركة ---------- */
+.sb-st { padding: 10px 12px; border: 1px solid var(--line-l); border-radius: 4px; background: var(--bg); font-size: 14px; line-height: 1.7; } .sb-st b { display: block; font-weight: 600; } .sb-st small { color: var(--mut); font-size: 12.5px; } .sb-st.r { background: #fdeceb; border-color: #f3c3be; color: #8f1d14; } .sb-st.g { background: #e6f5eb; border-color: #bfe3cc; color: #14602f; }
+.sb-pl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .sb-pl button { padding: 10px; border: 1px solid var(--line); border-radius: 4px; background: #fff; text-align: center; } .sb-pl button span { display: block; font-size: 13px; color: var(--mut); } .sb-pl button b { font-size: 17px; font-weight: 600; } .sb-pl button.on { border-color: var(--o); box-shadow: inset 0 0 0 1px var(--o); }
+.sb-pay { padding: 8px 12px; border: 1px dashed var(--line); border-radius: 4px; white-space: pre-line; line-height: 1.8; user-select: text; } .sb-img { height: 44px; border-radius: 4px; border: 1px solid var(--line); }
+.sb-code { text-align: center; } .sb-code b { font-size: 20px; letter-spacing: 3px; margin: 0 6px; user-select: text; } .sb-code small { display: block; font-size: 12.5px; color: var(--mut); } .lg-new { justify-content: center; } .lg-oth { display: block; margin: 0 auto; }

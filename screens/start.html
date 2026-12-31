@@ -4,7 +4,7 @@
     <div class="lg-brand">
       <img src="icon-192.png" alt="">
       <h2 x-text="company ? company.name : 'مخزن الخردة'"></h2>
-      <p x-text="company ? (isOffline ? 'وضع تجريبي — على هذا الجهاز' : 'أونلاين — تحديث لحظي') : boot === 'setup' ? (cloudReady ? 'أهلاً بك! أنشئ شركتك (أول مرة فقط)' : 'وضع تجريبي على هذا الجهاز') : 'نظام إدارة مخزن الخردة'"></p>
+      <p x-text="company ? (isOffline ? 'وضع تجريبي — على هذا الجهاز' : 'أونلاين — تحديث لحظي') : boot === 'pick' ? 'إدارة مخازن الخردة: بيع وشراء ومخزون وحسابات' : boot === 'setup' ? (cloudReady ? 'أهلاً بك! أنشئ شركتك (أول مرة فقط)' : 'وضع تجريبي على هذا الجهاز') : 'نظام إدارة مخزن الخردة'"></p>
     </div>
 
     <div x-show="updateInfo" class="lg-note"><span x-text="'تحديث جديد متاح: ' + (updateInfo ? updateInfo.version : '')"></span><button @click="openUpdate()" class="o-btn o-sml" x-text="isNative ? 'تنزيل' : 'تحديث الآن'"></button></div>
@@ -17,6 +17,19 @@
       <button @click="retryBoot()" class="o-btn o-pri w-full">إعادة المحاولة</button>
     </div>
 
+    <!-- مشترك جديد، أو موظف معاه كود شركته -->
+    <div x-show="!company && boot === 'pick'" class="space-y-3">
+      <form @submit.prevent="openCode()" class="space-y-3">
+        <div><label class="lbl" for="lg-c">كود الشركة</label><input id="lg-c" type="text" x-model="joinCode" class="inp" dir="ltr" autocapitalize="none" autocomplete="off" placeholder="الكود أو رابط الدعوة"></div>
+        <button type="submit" class="o-btn o-pri w-full">ادخل على شركتك</button>
+      </form>
+      <template x-if="platInfo && platInfo.signupOpen"><div class="space-y-3">
+        <p class="lg-or">أول مرة؟</p>
+        <button type="button" @click="openWizard('cloud')" class="o-btn w-full lg-new">افتح حساب لشركتك</button>
+        <p class="lg-hint" x-text="(num(platInfo.trialDays) ? 'تجربة مجانية ' + daysAr(num(platInfo.trialDays)) + ' بكل المميزات' : '') + (num(platInfo.priceMonth) ? (num(platInfo.trialDays) ? '، وبعدها ' : '') + fmt(num(platInfo.priceMonth)) + ' ج في الشهر' : '')"></p>
+      </div></template>
+    </div>
+
     <div x-show="!company && boot === 'setup'" class="space-y-3">
       <p class="lg-hint" x-text="cloudReady ? 'التطبيق ده شركة واحدة. اللي ينشئها يبقى المدير، وبعد كده يضيف الموظفين من الإعدادات وهم يدخلوا من نفس الرابط.' : 'مفيش إعدادات Firebase، فالبيانات هتتحفظ على الجهاز ده بس (للتجربة).'"></p>
       <button @click="openWizard(cloudReady ? 'cloud' : 'offline')" class="o-btn o-pri w-full">إنشاء الشركة</button>
@@ -26,6 +39,7 @@
       <div><label class="lbl" for="lg-u">اسم المستخدم</label><input id="lg-u" type="text" x-model="loginForm.username" placeholder="اسم المستخدم" autocapitalize="none" autocomplete="username" class="inp"></div>
       <div><label class="lbl" for="lg-p">كلمة المرور</label><input id="lg-p" type="password" x-model="loginForm.password" placeholder="كلمة المرور" autocomplete="current-password" class="inp"></div>
       <button type="submit" class="o-btn o-pri w-full lg-go">دخول</button>
+      <button type="button" x-show="isCloud" @click="leaveCompany()" class="o-lnk lg-oth">مش شركتك؟ ادخل بكود تاني</button>
     </form>
   </div>
 </div>
@@ -35,7 +49,7 @@
   <form class="o-dlg" role="dialog" aria-modal="true" aria-label="إنشاء الشركة" @submit.prevent="wizard.mode === 'offline' ? createOffline() : createCloud()">
     <header><h3 x-text="wizard.mode === 'offline' ? 'إنشاء الشركة (تجريبي على الجهاز)' : 'إنشاء الشركة'"></h3><button type="button" data-x @click="wizard.show = false" class="o-ico" title="إغلاق" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
     <div class="o-dlg-b">
-      <p class="o-hint" x-text="wizard.mode === 'offline' ? 'كل البيانات بتتحفظ على الجهاز ده وبتشتغل من غير إنترنت، ومعاها نسخة احتياطية يومية لوحدها.' : 'البيانات على Firebase وبتتزامن لحظياً بين كل الأجهزة. بعد الإنشاء ضيف الموظفين من «المستخدمين» وابعتلهم QR الشركة.'"></p>
+      <p class="o-hint" x-text="wizard.mode === 'offline' ? 'كل البيانات بتتحفظ على الجهاز ده وبتشتغل من غير إنترنت، ومعاها نسخة احتياطية يومية لوحدها.' : 'البيانات على Firebase وبتتزامن لحظياً بين كل الأجهزة. بعد الإنشاء ضيف الموظفين من «المستخدمين» وابعتلهم رابط الشركة.'"></p>
 
       <div x-show="wizard.mode === 'cloud' && !cloudReady" class="o-fl wide"><label class="lbl" for="wz-cfg">إعدادات Firebase</label>
         <textarea id="wz-cfg" x-model="wizard.cfg" rows="5" dir="ltr" class="inp o-code" placeholder="const firebaseConfig = { apiKey: ..., projectId: ... }"></textarea>
@@ -48,6 +62,7 @@
 
       <div class="o-g">
         <h4 class="o-sep">حساب المدير</h4>
+        <div class="o-fl" x-show="boot === 'pick'"><label class="lbl" for="wz-ph">موبايل / واتساب</label><input id="wz-ph" type="tel" x-model="wizard.phone" class="inp" dir="ltr" autocomplete="tel" maxlength="40"></div>
         <div class="o-fl"><label class="lbl" for="wz-user">اسم المستخدم</label><input id="wz-user" type="text" x-model="wizard.adminUser" class="inp" dir="ltr" autocapitalize="none" autocomplete="username"></div>
         <div class="o-fl"><label class="lbl" for="wz-p1">كلمة المرور</label><input id="wz-p1" type="password" x-model="wizard.pass" class="inp" autocomplete="new-password" :placeholder="wizard.mode === 'cloud' ? '6 حروف أو أرقام على الأقل' : ''"></div>
         <div class="o-fl"><label class="lbl" for="wz-p2">تأكيد كلمة المرور</label><input id="wz-p2" type="password" x-model="wizard.pass2" class="inp" autocomplete="new-password"></div>

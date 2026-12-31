@@ -75,7 +75,7 @@ window.KhordaParts.push(() => ({
     /* ---------- استهلاك Firebase (خطة Spark المجانية) ---------- */
     fbUse: null,
     refreshUsage() {
-      if (!this.isCloud || !this.cloudReady) { this.fbUse = null; return; }
+      if (!this.isCloud || !this.cloudReady || this.subInfo.on) { this.fbUse = null; return; } // الحدود دي بتاعة صاحب المنصة
       try { this.fbUse = this.cloudEngine().usage(); } catch (e) { this.fbUse = null; }
     },
     usagePct(v, max) { return max ? Math.min(100, Math.round(v / max * 1000) / 10) : 0; },

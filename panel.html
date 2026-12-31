@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#1f2937">
+<title>لوحة التحكم</title>
+<link rel="icon" href="favicon.png">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="vendor/cairo/cairo.css">
+<link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/odoo.css">
+<link rel="stylesheet" href="css/odoo-forms.css">
+<link rel="stylesheet" href="css/panel.css">
+<script src="config.js"></script>
+<script src="engine.js"></script>
+<script src="vendor/firebase/firebase-app-compat.js"></script>
+<script src="vendor/firebase/firebase-auth-compat.js"></script>
+<script src="vendor/firebase/firebase-firestore-compat.js"></script>
+<script src="firebase.js"></script>
+<script src="panel.js"></script>
+<script defer src="vendor/alpine.min.js"></script>
+</head>
+<body>
+<div x-data="panelApp()" class="pn">
+  <!-- الدخول: أول حساب بيتعمل هنا هو صاحب اللوحة، وبعده مفيش تسجيل تاني -->
+  <div x-show="stage !== 'in'" class="lg">
+    <div class="lg-card">
+      <div class="lg-brand"><img src="icon-192.png" alt=""><h2>لوحة التحكم</h2><p x-text="stage === 'claim' ? 'أول دخول: اعمل حسابك' : 'للشركات والاشتراكات'"></p></div>
+      <p x-show="stage === 'load'" class="lg-wait"><i class="fa-solid fa-spinner fa-spin"></i> جاري الاتصال...</p>
+      <div x-show="stage === 'err'" class="space-y-3"><p class="lg-err" x-text="err"></p><button type="button" @click="boot()" class="o-btn o-pri w-full">حاول تاني</button></div>
+      <form x-show="stage === 'claim' || stage === 'login'" @submit.prevent="stage === 'claim' ? claim() : login()" class="space-y-3">
+        <p x-show="stage === 'claim'" class="lg-hint">الحساب ده هيبقى الوحيد اللي يفتح اللوحة، ومفيش حد يقدر يعمل غيره. احفظ الباسورد كويس.</p>
+        <div><label class="lbl" for="p-u">اسم المستخدم</label><input id="p-u" type="text" x-model="f.user" class="inp" dir="ltr" autocapitalize="none" autocomplete="username" maxlength="60"></div>
+        <div><label class="lbl" for="p-p">كلمة المرور</label><input id="p-p" type="password" x-model="f.pass" class="inp" :autocomplete="stage === 'claim' ? 'new-password' : 'current-password'"></div>
+        <div x-show="stage === 'claim'"><label class="lbl" for="p-p2">تأكيد كلمة المرور</label><input id="p-p2" type="password" x-model="f.pass2" class="inp" autocomplete="new-password"></div>
+        <button type="submit" class="o-btn o-pri w-full" :disabled="busy" x-text="stage === 'claim' ? 'اعمل الحساب وافتح اللوحة' : 'دخول'"></button>
+      </form>
+    </div>
+  </div>
+
+  <template x-if="stage === 'in'"><div>
+    <header class="pn-h"><b>لوحة التحكم</b>
+      <nav><template x-for="t in [['cos', 'الشركات'], ['pay', 'التحصيل'], ['set', 'الإعدادات']]" :key="t[0]"><button type="button" @click="show(t[0])" :class="tab === t[0] ? 'on' : ''" :aria-pressed="tab === t[0]" x-text="t[1]"></button></template></nav>
+      <button type="button" @click="logout()" class="pn-out" title="خروج" aria-label="خروج"><i class="fa-solid fa-arrow-right-from-bracket"></i></button></header>
+
+    <main class="pn-m">
+      <p x-show="err" class="o-al r" x-text="err"></p>
+
+      <!-- ---------- الشركات ---------- -->
+      <section x-show="tab === 'cos'" class="pn-s">
+        <div class="pn-k"><template x-for="k in kpis" :key="k.l"><div class="o-kpi"><b x-text="k.v"></b><small x-text="k.l"></small></div></template></div>
+        <p x-show="writes >= 16000" class="o-al r">الكتابة النهارده قربت من حد الخطة المجانية (20 ألف). لو وصلته، الحفظ هيقف عند كل الشركات لحد ما يتصفّر العدّاد: لازم خطة Blaze.</p>
+
+        <template x-if="reqs.length"><div class="pn-c"><h2>طلبات مستنية التفعيل <span class="o-badge ob-o" x-text="reqs.length"></span></h2>
+          <template x-for="r in reqs" :key="r.cid"><div class="pn-r">
+            <div class="t"><b x-text="r.name"></b><small x-text="(r.period === 'year' ? 'سنة' : 'شهر') + ' · ' + money(r.amount) + (r.method ? ' · ' + r.method : '') + (r.ref ? ' · ' + r.ref : '') + ' · ' + date(r.at)"></small></div>
+            <button type="button" x-show="imgOk(r.img)" @click="view = r.img" class="o-btn">الإيصال</button>
+            <button type="button" @click="openAct(r.cid, r)" class="o-btn o-pri">تفعيل</button>
+            <button type="button" @click="refuse(r)" class="o-btn">رفض</button>
+          </div></template></div></template>
+
+        <div class="pn-f"><input type="search" x-model="q" class="inp" placeholder="دوّر باسم الشركة أو الكود أو الموبايل" aria-label="بحث">
+          <div class="pn-ch"><template x-for="c in chips" :key="c[0]"><button type="button" class="o-chip" :class="flt === c[0] ? 'on' : ''" @click="flt = c[0]" x-text="c[1] + ' ' + count(c[0])"></button></template></div></div>
+        <div class="pn-c">
+          <template x-for="c in shown" :key="c.id"><div class="pn-r">
+            <div class="t"><b x-text="c.name"></b> <span class="o-badge" :class="c.st[1]" x-text="c.st[0]"></span>
+              <small x-text="[c.code && 'كود ' + c.code, c.phone, 'من ' + date(c.createdAt), c.last ? 'آخر استخدام ' + date(c.last) : 'لسه ما استخدمش'].filter(Boolean).join(' · ')"></small></div>
+            <template x-if="!c.main"><span class="a">
+              <button type="button" @click="openAct(c.id)" class="o-btn o-pri">تفعيل / تمديد</button>
+              <a x-show="c.phone" :href="wa(c)" target="_blank" rel="noopener" class="o-btn o-wa" title="واتساب" aria-label="واتساب"><i class="fa-brands fa-whatsapp"></i></a>
+              <button type="button" @click="block(c)" class="o-btn" x-text="c.blocked ? 'شغّلها' : 'إيقاف'"></button></span></template>
+          </div></template>
+          <p x-show="!shown.length" class="o-none">مفيش شركات هنا</p>
+        </div>
+      </section>
+
+      <!-- ---------- التحصيل ---------- -->
+      <section x-show="tab === 'pay'" class="pn-s">
+        <div class="pn-k"><div class="o-kpi"><b x-text="money(sumOf('month'))"></b><small>اتحصّل الشهر ده</small></div><div class="o-kpi"><b x-text="money(sumOf('year'))"></b><small>اتحصّل السنة دي</small></div></div>
+        <div class="pn-c"><template x-for="l in log" :key="l.id"><div class="pn-r"><div class="t"><b x-text="l.name"></b><small x-text="date(l.at) + (l.method ? ' · ' + l.method : '') + (l.ref ? ' · ' + l.ref : '') + ' · لحد ' + date(l.until)"></small></div><b x-text="money(l.amount)"></b></div></template>
+          <p x-show="!log.length" class="o-none">لسه مفيش تحصيل</p></div>
+      </section>
+
+      <!-- ---------- الإعدادات ---------- -->
+      <section x-show="tab === 'set'" class="pn-s">
+        <form class="pn-c pn-g" @submit.prevent="saveSet()"><h2>الاشتراك</h2>
+          <div><label class="lbl" for="s-m">السعر في الشهر</label><input id="s-m" type="number" min="0" step="any" x-model="set.priceMonth" class="inp"></div>
+          <div><label class="lbl" for="s-y">السعر في السنة</label><input id="s-y" type="number" min="0" step="any" x-model="set.priceYear" class="inp"></div>
+          <div><label class="lbl" for="s-t">أيام التجربة المجانية</label><input id="s-t" type="number" min="0" max="365" x-model="set.trialDays" class="inp"></div>
+          <div><label class="lbl" for="s-w">واتساب الدعم</label><input id="s-w" type="tel" x-model="set.whatsapp" class="inp" dir="ltr" maxlength="40"></div>
+          <div class="full"><label class="lbl" for="s-p">بيانات التحويل (بتظهر للعميل)</label><textarea id="s-p" rows="3" x-model="set.payInfo" class="inp" maxlength="600" placeholder="فودافون كاش: ...&#10;إنستاباي: ..."></textarea></div>
+          <label class="full pn-ck"><input type="checkbox" x-model="set.signupOpen"> أي شركة جديدة تقدر تفتح حساب بنفسها</label>
+          <div class="full"><button type="submit" class="o-btn o-pri" :disabled="busy">حفظ</button></div></form>
+        <form class="pn-c pn-g" @submit.prevent="changePass()"><h2>باسورد اللوحة</h2>
+          <div><label class="lbl" for="c-o">الحالي</label><input id="c-o" type="password" x-model="cp.old" class="inp" autocomplete="current-password"></div>
+          <div><label class="lbl" for="c-n">الجديد</label><input id="c-n" type="password" x-model="cp.neu" class="inp" autocomplete="new-password"></div>
+          <div class="full"><button type="submit" class="o-btn" :disabled="busy">غيّر الباسورد</button></div></form>
+      </section>
+    </main>
+
+    <!-- تفعيل أو تمديد -->
+    <template x-if="act"><div class="o-dlg-bg" @click.self="act = null" @keydown.escape.window="act = null"><form class="o-dlg o-dlg-s" role="dialog" aria-modal="true" aria-label="تفعيل الاشتراك" @submit.prevent="activate()">
+      <header><h3 x-text="'تفعيل: ' + act.name"></h3><button type="button" @click="act = null" class="o-ico" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
+      <div class="o-dlg-b">
+        <div class="pn-ch"><template x-for="m in [[1, 'شهر'], [3, '3 شهور'], [6, '6 شهور'], [12, 'سنة']]" :key="m[0]"><button type="button" class="o-chip" :class="act.months === m[0] ? 'on' : ''" @click="setMonths(m[0])" x-text="m[1]"></button></template></div>
+        <div><label class="lbl" for="a-d">شغّال لحد</label><input id="a-d" type="date" x-model="act.until" @change="act.months = 0" class="inp"></div>
+        <div><label class="lbl" for="a-a">المبلغ اللي اتدفع</label><input id="a-a" type="number" min="0" step="any" x-model="act.amount" class="inp"></div>
+        <div><label class="lbl" for="a-m">طريقة الدفع</label><input id="a-m" type="text" x-model="act.method" class="inp" maxlength="60"></div>
+        <p class="o-hint">المدة بتتحسب من آخر الاشتراك الحالي لو لسه شغال. الشركة بتفتح على أجهزتها على طول.</p>
+      </div>
+      <footer><button type="submit" class="o-btn o-pri" :disabled="busy">تفعيل</button><button type="button" @click="act = null" class="o-btn">إلغاء</button></footer>
+    </form></div></template>
+    <template x-if="ask"><div class="o-dlg-bg" @click.self="ask = null"><div class="o-dlg o-dlg-s" role="alertdialog" aria-modal="true"><div class="o-dlg-b"><p x-text="ask.t"></p></div><footer><button type="button" class="o-btn o-pri" @click="const g = ask.go; ask = null; g()" x-text="ask.ok"></button><button type="button" @click="ask = null" class="o-btn">إلغاء</button></footer></div></div></template>
+    <template x-if="view"><div class="o-dlg-bg pn-v" @click="view = ''"><img :src="view" alt="الإيصال"></div></template>
+  </div></template>
+  <div x-show="msg" class="pn-t" :class="bad ? 'r' : ''" role="status" x-text="msg"></div>
+</div>
+</body>
+</html>

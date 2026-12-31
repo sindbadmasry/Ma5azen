@@ -4,6 +4,7 @@
     "public": "www",
     "predeploy": ["node tools/build-www.js"],
     "ignore": ["firebase.json", "**/.*"],
+    "rewrites": [{ "source": "/panel", "destination": "/panel.html" }],
     "headers": [
       { "source": "**/*.@(js|html|css|json)", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
     ]

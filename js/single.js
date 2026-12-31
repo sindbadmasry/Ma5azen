@@ -59,6 +59,8 @@ window.KhordaParts.push(() => ({
           const r = await this.coRequest(this.company.id, 'saveSetting', { key: keys[i], value: want[keys[i]] }, { withData: i === keys.length - 1 });
           if (!r || !r.success) throw new Error(r && r.error || 'تعذر الحفظ');
         }
+        // الاسم في رابط الدعوة ولوحة التحكم
+        if (this.isCloud && (keys.includes('Shop_Name') || keys.includes('Shop_Phone'))) KhordaCloud.renameCompany(this.cloudEngine(), name, want.Shop_Phone).catch(() => {});
         e.show = false; this.notify('اتحفظت بيانات الشركة');
       } catch (err) { this.notify(err.message, 'error'); }
       e.busy = false;

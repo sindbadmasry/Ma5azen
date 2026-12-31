@@ -86,6 +86,47 @@
     await ref.set({ cid, name: clean(name), createdAt: new Date().toISOString() });
     return { cid, name: clean(name) };
   }
+  /** إعدادات المنصة (الأسعار، أيام التجربة، بيانات التحويل)، أو null لو لوحة التحكم لسه ما اتفتحتش */
+  async function platform() {
+    try { const s = await mainDb().collection('config').doc('platform').get({ source: 'server' }); return s.exists ? s.data() : null; }
+    catch (e) { if (e && e.code === 'permission-denied') return null; throw e; }
+  }
+  /* كود الشركة: 6 حروف وأرقام من غير المتشابه (0/o، 1/l/i) */
+  const ABC = '23456789abcdefghjkmnpqrstuvwxyz';
+  const newCode = () => Array.from(crypto.getRandomValues(new Uint32Array(6)), n => ABC[n % ABC.length]).join('');
+  /** بيقبل الكود لوحده أو رابط الدعوة كله */
+  const cleanCode = v => { const m = /[?&]c=([^&#\s]+)/.exec(String(v || '')); return (m ? m[1] : String(v || '')).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 20); };
+  async function byCode(v) {
+    const code = cleanCode(v);
+    if (!code) return null;
+    const s = await mainDb().collection('codes').doc(code).get({ source: 'server' });
+    return s.exists ? { cid: s.data().cid, name: s.data().name || '', code } : null;
+  }
+  /** شركة من قبل الأكواد: مديرها بيعملها كود أول ما يدخل */
+  async function ensureCode(e, name) {
+    if (e.coDoc && e.coDoc.code) return e.coDoc.code;
+    const code = newCode(), b = e.db.batch();
+    b.update(e.coRef, { code });
+    b.set(e.db.collection('codes').doc(code), { cid: e.cid, name: clean(name).slice(0, 120) });
+    await b.commit();
+    e.coDoc = Object.assign({}, e.coDoc, { code });
+    return code;
+  }
+  async function renameCompany(e, name, phone) {
+    const b = e.db.batch();
+    name = clean(name).slice(0, 120);
+    b.update(e.coRef, phone ? { name, phone: clean(phone).slice(0, 40) } : { name });
+    if (e.coDoc && e.coDoc.code) b.update(e.db.collection('codes').doc(e.coDoc.code), { name });
+    await b.commit();
+  }
+  const msOf = t => (t && t.toMillis ? t.toMillis() : 0);
+  /** حالة الاشتراك من مستند الشركة. on: عليها اشتراك أصلاً (شركة صاحب المنصة لأ) */
+  function subOf(d, now) {
+    now = now || Date.now();
+    if (!d || !('startedAt' in d)) return { on: false, trial: false, until: 0, left: 0, expired: false };
+    const trialEnd = (msOf(d.startedAt) || now) + (Number(d.trialDays) || 0) * 864e5, paid = msOf(d.paidUntil), until = Math.max(trialEnd, paid);
+    return { on: true, trial: paid <= trialEnd, until, left: Math.max(0, Math.ceil((until - now) / 864e5)), expired: until <= now };
+  }
   const newEmail = () => 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10) + EMAIL_DOMAIN;
   const nameKey = (cid, u) => cid + '__' + String(u).replace(/\//g, '_');
   const clean = v => String(v === undefined || v === null ? '' : v).trim();
@@ -144,7 +185,8 @@
       const d = s.exists ? s.data() : null;
       if (!d || d.cid !== this.cid) { this.me = null; return null; }
       const co = await this.coRef.get();
-      this.blocked = !!(co.exists && co.data().blocked);
+      this.coDoc = co.exists ? co.data() : null;
+      this.blocked = !!(this.coDoc && this.coDoc.blocked);
       this.coName = co.exists ? co.data().name : '';
       if (d.active !== true || this.blocked) { this.me = null; return d; }
       this.me = { username: d.username, role: normRole(d.role), warehouse: clean(d.warehouse) };
@@ -172,6 +214,13 @@
         snap.docs.forEach(x => { this.members[x.id] = x.data(); });
         gotMembers();
       }, e => { gotMembers(); this.listenError = e; }));
+      // الاشتراك أو الإيقاف اتغيّر من لوحة التحكم: بيوصل للأجهزة المفتوحة على طول
+      this.unsubs.push(this.coRef.onSnapshot(x => {
+        if (!x.exists || x.metadata.hasPendingWrites) return;
+        this.coDoc = x.data(); this.blocked = !!this.coDoc.blocked;
+        if (this.blocked) { this.me = null; if (this.onAuthLost) this.onAuthLost(); }
+        else if (this.onSub) this.onSub();
+      }, () => {}));
       this.unsubs.push(this.db.collection('logins').doc(u.uid).onSnapshot(x => {
         const v = x.exists ? x.data() : null;
         if (!v || v.active !== true) { this.me = null; if (this.onAuthLost) this.onAuthLost(); }
@@ -393,6 +442,7 @@
       if (this.blocked) return { success: false, authError: true, error: 'هذه الشركة موقوفة، تواصل مع صاحب التطبيق' };
       if (!this.me) return { success: false, authError: true, error: 'هذا الحساب موقوف أو محذوف' };
       if (USER_ACTIONS[action]) return this.userAction(action, data);
+      if (!READ[action] && subOf(this.coDoc).expired) return { success: false, expired: true, error: 'الاشتراك خلص: تقدر تشوف وتطبع كل بياناتك، والتسجيل بيرجع بعد التجديد' };
       await this.synced;
       if (body.fresh) await this.pull();
       if (this.listenError && this.counter < 0) return friendly(this.listenError);
@@ -512,11 +562,15 @@
     }
   }
 
-  /* ---------- إنشاء شركة جديدة ---------- */
-  async function createCompany(name, username, password) {
-    name = clean(name); username = clean(username) || 'admin';
+  /* ---------- إنشاء شركة جديدة ----------
+   * أول شركة على المشروع بتبقى config/main ومن غير اشتراك. بعد ما لوحة التحكم تتفتح: أي شركة جديدة بتبدأ بالتجربة المجانية وليها كود. */
+  async function createCompany(name, username, password, phone) {
+    name = clean(name).slice(0, 120); username = clean(username) || 'admin';
     if (!name) throw new Error('اكتب اسم الشركة');
     if (password.length < 6) throw new Error('كلمة المرور 6 أحرف على الأقل');
+    const [main, plat] = await Promise.all([mainCompany(), platform()]);
+    if (main && !plat) { const x = new Error('توجد شركة بالفعل على هذا المشروع (' + (main.name || '') + ')'); x.code = 'company-exists'; x.main = main; throw x; }
+    if (main && !plat.signupOpen) { const x = new Error('التسجيل الجديد مقفول دلوقتي'); x.code = 'signup-closed'; throw x; }
     const cid = 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     const app = appFor(cid);
     const db = app.firestore(), auth = app.auth();
@@ -525,9 +579,15 @@
     const uid = cred.user.uid;
     const co = db.collection('companies').doc(cid);
     const b = db.batch();
-    b.set(co, { name, createdBy: uid, createdAt: new Date().toISOString(), blocked: false });
-    // شركة واحدة لكل مشروع: القواعد ترفض الإنشاء لو المؤشر موجود
-    b.set(db.collection('config').doc('main'), { cid, name, createdAt: new Date().toISOString() });
+    const base = { name, createdBy: uid, createdAt: new Date().toISOString(), blocked: false };
+    if (main) {
+      const code = newCode();
+      b.set(co, Object.assign(base, { phone: clean(phone).slice(0, 40), code, startedAt: firebase.firestore.FieldValue.serverTimestamp(), trialDays: plat.trialDays }));
+      b.set(db.collection('codes').doc(code), { cid, name });
+    } else {
+      b.set(co, base);
+      b.set(db.collection('config').doc('main'), { cid, name, createdAt: new Date().toISOString() });
+    }
     b.set(co.collection('store').doc('_meta'), { counter: 0, by: username, at: new Date().toISOString() });
     b.set(co.collection('members').doc(username), { Role: 'admin', Warehouse_ID: '', Active: 'نعم', Created_At: new Date().toISOString(), uid });
     b.set(db.collection('names').doc(nameKey(cid, username)), { email });
@@ -535,7 +595,7 @@
     try { await b.commit(); }
     catch (err) {
       try { await cred.user.delete(); } catch (x) { /* */ }
-      if (err && err.code === 'permission-denied') {
+      if (err && err.code === 'permission-denied' && !main) {
         const m = await mainCompany().catch(() => null);
         if (m) { const x = new Error('توجد شركة بالفعل على هذا المشروع (' + (m.name || '') + ')'); x.code = 'company-exists'; x.main = m; throw x; }
       }
@@ -563,7 +623,7 @@
   };
 
   window.KhordaCloud = {
-    config, builtIn, engine, createCompany, mainCompany, claimMain,
+    config, builtIn, engine, createCompany, mainCompany, claimMain, platform, byCode, cleanCode, ensureCode, renameCompany, subOf, newEmail, nameKey, friendly,
     get available() { return !!config() && !!window.firebase; },
     saveConfig(text) {
       let c = text;

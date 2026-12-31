@@ -117,6 +117,7 @@
     <div class="alerts">
       <div x-show="whBook" x-cloak class="alert v o-book-bar"><i class="fa-solid fa-lock"></i><span x-text="'إنت في حسابات «' + bookName + '» — مخزن خاص، حساباته وتقاريره منفصلة عن الشركة'"></span><button type="button" x-show="!bookLocked" @click="switchBook('')" class="o-lnk">رجوع لحسابات الشركة</button></div>
       <div x-show="updateInfo" x-cloak class="alert v"><i class="fa-solid fa-circle-arrow-up"></i><span x-text="'فيه تحديث جديد للتطبيق: ' + (updateInfo ? updateInfo.version : '')"></span><button type="button" @click="openUpdate()" class="o-lnk" x-text="isNative ? 'تنزيل التحديث' : 'حدّث دلوقتي'"></button></div>
+      <div x-show="subWarn" x-cloak class="alert" :class="subInfo.expired ? 'r' : 'v'"><i class="fa-solid fa-crown"></i><span x-text="subWarn"></span><button type="button" x-show="isAdmin" @click="openSub()" class="o-lnk" x-text="subInfo.trial ? 'اشترك' : 'جدّد'"></button></div>
       <div x-show="usageWarn" x-cloak class="alert r"><i class="fa-solid fa-gauge-high"></i><span x-text="usageWarn"></span><button type="button" @click="go('settings')" class="o-lnk">التفاصيل</button></div>
       <div x-show="readMode.on" x-cloak class="alert b rd-banner"><i class="fa-solid fa-book-open-reader"></i><span>وضع القراءة: نسخة <b x-text="readMode.at ? fmtDate(readMode.at, true) : readMode.name"></b> — للفرجة بس</span><button type="button" @click="showReadReport()" class="o-lnk">تقرير الفرق</button><button type="button" @click="endRead()" class="o-lnk">إنهاء القراءة</button></div>
       <div x-show="isAdmin && backupReminder && !readMode.on && (launcher || scr !== 'view')" x-cloak class="alert a"><i class="fa-solid fa-shield-halved"></i><span x-text="backupReminder"></span><button type="button" @click="reminderAction()" class="o-lnk" x-text="driveReady && !gdrive.email ? 'ربط Drive' : 'نسخة الآن'"></button></div>
@@ -185,10 +186,12 @@
 <div data-include="modals/ops.html"></div>
 <div data-include="modals/auditor.html"></div>
 <div data-include="modals/accounts.html"></div>
+<div data-include="modals/subscription.html"></div>
 
 <script src="js/core.js"></script>
 <script src="js/companies.js"></script>
 <script src="js/single.js"></script>
+<script src="js/saas.js"></script>
 <script src="js/data.js"></script>
 <script src="js/forms.js"></script>
 <script src="js/entry.js"></script>

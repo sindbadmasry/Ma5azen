@@ -1,0 +1,13 @@
+/* لوحة التحكم (panel.html) */
+.pn { min-height: 100vh; background: var(--bg, #f6f7f9); } body { overflow: auto; }
+.pn-h { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 14px; min-height: 48px; padding: 0 14px; background: #1f2937; color: #fff; } .pn-h nav { display: flex; flex: 1; } .pn-h nav button { padding: 13px 10px; font-size: 14.5px; color: #cbd2dc; border-bottom: 3px solid transparent; } .pn-h nav button.on { color: #fff; border-color: #fff; } .pn-out { padding: 10px; }
+.pn-h > b { white-space: nowrap; }
+.pn-m { max-width: 1000px; margin: 0 auto; padding: 14px 12px 60px; } .pn-s { display: grid; gap: 12px; } .pn-s[style*="none"] { display: none; }
+.pn-k { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; } .pn-k .o-kpi { max-width: none; }
+.pn-c { min-width: 0; padding: 4px 14px; background: #fff; border: 1px solid #d6d9de; border-radius: 4px; } .pn-c h2 { padding: 10px 0 6px; font-size: 16px; font-weight: 600; }
+.pn-r { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 11px 0; } .pn-r + .pn-r { border-top: 1px solid #e7e9ed; } .pn-r .t { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; } .pn-r .t > b { font-weight: 600; } .pn-r small { display: block; margin-top: 2px; font-size: 13px; color: #6b7280; } .pn-r .a { display: flex; gap: 6px; }
+.pn-f { display: grid; gap: 8px; } .pn-ch { display: flex; flex-wrap: wrap; gap: 6px; }
+.pn-g { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 10px 16px; padding-bottom: 14px; } .pn-g h2, .pn-g .full { grid-column: 1 / -1; } .pn-ck { display: flex; align-items: center; gap: 8px; }
+.pn-v { padding: 16px; } .pn-v img { max-width: 100%; max-height: 92vh; margin: auto; border-radius: 4px; }
+.pn-t { position: fixed; bottom: 20px; left: 50%; z-index: 4000; transform: translateX(-50%); max-width: 92vw; padding: 10px 18px; border-radius: 4px; background: #14602f; color: #fff; font-size: 14.5px; } .pn-t.r { background: #8f1d14; }
+@media (max-width: 480px) { .pn-h > b { display: none; } }

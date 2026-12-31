@@ -94,7 +94,7 @@ window.KhordaParts.push(() => ({
       while (here() && this.queue.length) {
         const it = this.queue[0];
         const res = await this.callApi(it.action, it.data, null, { ref: it.ref });
-        if (!res || res.offline || res.authError) break;
+        if (!res || res.offline || res.authError || res.expired) break; // الاشتراك خلص: العمليات تستنى التجديد
         if (!here()) {
           // اتنقل لشركة تانية في النص: طابور الشركة دي محفوظ لوحده
           const q = JSON.parse(this.storageGet(QUEUE_KEY + ':' + id) || '[]').filter(x => x.ref !== it.ref);

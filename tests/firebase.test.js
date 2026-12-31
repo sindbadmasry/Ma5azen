@@ -58,7 +58,7 @@ console.log('CC',JSON.stringify(x2)); eq('concurrent both ok',[x1.success,x2.suc
  eq('A stale before refresh',await A.app((x,m)=>x.stockIn(m,'WH-MAIN'),cu),70);
  await A.click('.o-user > button');await A.click('.o-ref-m');
  eq('A refreshed from server',await wait(()=>A.app((x,m)=>x.stockIn(m,'WH-MAIN')===60&&!x.loading,cu)),true);
- eq('listeners restarted',await A.app(x=>[x.cloudEngine().unsubs.length,!x.cloudEngine().listenError,x.toast.message]),[3,true,'تم تحديث البيانات']);
+ eq('listeners restarted',await A.app(x=>[x.cloudEngine().unsubs.length,!x.cloudEngine().listenError,x.toast.message]),[4,true,'تم تحديث البيانات']);
  await Bp.api('saveInvoice',{Type:'بيع',Party:'مصنع',lines:[{Material_ID:cu,Qty:5,Unit_Price:350}]});
  eq('A realtime again',await wait(()=>A.app((x,m)=>x.stockIn(m,'WH-MAIN')===55,cu)),true);
  // photo

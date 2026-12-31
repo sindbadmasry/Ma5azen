@@ -33,6 +33,7 @@ window.KhordaParts.push(() => ({
         if (this.isOwner && fresh.length) this.notify('طلب موافقة جديد من ' + fresh[0].User + ': ' + fresh[0].Summary, 'error');
         if (this.seeAll) this.loadAlertAudit();
       };
+      e.onSub = () => { if (this.company && this.company.id === c.id) this.subTick++; };
       e.onAuthLost = () => { if (this.isLoggedIn && this.company && this.company.id === c.id) { this.notify('تم إيقاف حسابك أو حذفه', 'error'); this.logout(); } };
     },
 
@@ -62,9 +63,10 @@ window.KhordaParts.push(() => ({
         return true;
       });
     },
-    /* ---------- شركة واحدة لكل مشروع ---------- */
-    /* boot: 'loading' جاري معرفة الشركة، 'setup' أول مرة (إنشاء الشركة)، 'error' تعذر الاتصال، '' جاهز */
-    async initCompany() {
+    /* ---------- الشركة اللي الجهاز ده شغال عليها ---------- */
+    /* boot: 'loading' جاري معرفة الشركة، 'pick' كود الشركة أو شركة جديدة، 'setup' أول شركة على المشروع، 'error' تعذر الاتصال، '' جاهز
+     * رابط الدعوة (?c=الكود) بيفتح الشركة على طول. من غيره: الشركة المحفوظة على الجهاز، أو شاشة الاختيار. */
+    async initCompany(fresh) {
       if (!this.cloudReady) {
         // وضع تجريبي (بدون إعدادات Firebase): شركة واحدة على الجهاز
         const local = this.companies.find(c => c.mode === 'offline');
@@ -72,12 +74,27 @@ window.KhordaParts.push(() => ({
         return;
       }
       const saved = this.companies.find(c => c.mode === 'cloud' && c.id === this.storageGet(CURRENT_KEY)) || this.companies.find(c => c.mode === 'cloud');
+      const code = fresh ? '' : this.linkCode();
+      if (code && !(saved && saved.code === code)) {
+        this.boot = 'loading';
+        let r = null, bad = false;
+        try { r = await KhordaCloud.byCode(code); } catch (e) { bad = true; }
+        if (r) {
+          this.clearLink();
+          if (saved && saved.id === r.cid) { saved.code = code; this.saveCompanies(); } else { this.useMain(r); this.boot = ''; return; }
+        } else if (bad && !saved) { this.boot = 'error'; return; }
+        else if (!bad) { this.clearLink(); this.notify('الرابط ده مش لشركة مسجلة، راجعه مع مدير الشركة', 'error'); }
+      } else if (code) this.clearLink();
       if (saved) this.selectCompany(saved); else this.boot = 'loading';
-      let m;
-      try { m = await KhordaCloud.mainCompany(); }
-      catch (e) { if (!saved) this.boot = 'error'; return; }
+      let m, plat = null;
+      try {
+        m = await KhordaCloud.mainCompany();
+        if (m && m.cid && (!saved || saved.id !== m.cid)) plat = await KhordaCloud.platform();
+      } catch (e) { if (!saved) this.boot = 'error'; return; }
       if (m && m.cid) {
         this.claimPending = false;
+        if (plat) { this.platInfo = plat; this.boot = saved ? '' : 'pick'; return; }
+        // لوحة التحكم لسه ما اتفتحتش: شركة واحدة زي الأول
         if (!saved || saved.id !== m.cid) this.useMain(m);
         this.boot = '';
       } else if (saved) {
@@ -89,6 +106,7 @@ window.KhordaParts.push(() => ({
     },
     useMain(m) {
       const c = { id: m.cid, name: m.name || 'الشركة', mode: 'cloud' };
+      if (m.code) c.code = m.code;
       this.companies = [c]; this.saveCompanies();
       this.selectCompany(c);
     },
@@ -118,7 +136,7 @@ window.KhordaParts.push(() => ({
         this.confirmBox = { show: true, message, ok: ok || '', fn: () => r(true), no: () => r(false) };
       });
     },
-    openWizard(mode) { this.wizard = { show: true, mode, name: '', adminUser: 'admin', pass: '', pass2: '', status: '', ok: false, cfg: '', color: 0 }; },
+    openWizard(mode) { this.wizard = { show: true, mode, name: '', adminUser: 'admin', pass: '', pass2: '', status: '', ok: false, cfg: '', color: 0, phone: '' }; },
     /* ---------- إنشاء الشركة على Firebase (أول مرة فقط) ---------- */
     saveCloudConfig(text) {
       try { KhordaCloud.saveConfig(text); this.notify('تم حفظ إعدادات Firebase'); return true; }
@@ -133,11 +151,12 @@ window.KhordaParts.push(() => ({
       if (navigator.onLine === false) return this.notify('إنشاء الشركة يحتاج إنترنت', 'error');
       this.loading = true; this.loadingText = 'جاري إنشاء الشركة...';
       let r;
-      try { r = await KhordaCloud.createCompany(w.name, w.adminUser, w.pass); }
+      try { r = await KhordaCloud.createCompany(w.name, w.adminUser, w.pass, w.phone); }
       catch (e) {
         this.loading = false; this.loadingText = '';
         const code = e && e.code;
         if (code === 'company-exists') { this.wizard.show = false; this.useMain(e.main); this.boot = ''; return this.notify(e.message + '. سجّل الدخول بحسابك', 'error'); }
+        if (code === 'signup-closed') return this.notify('التسجيل الجديد مقفول دلوقتي، كلّمنا نفتحلك حساب', 'error');
         return this.notify(code === 'auth/operation-not-allowed' ? 'فعّل Email/Password من Firebase Console ← Authentication' : code === 'permission-denied' ? 'قواعد الأمان (firestore.rules) غير منشورة على Firebase' : 'تعذر إنشاء الشركة: ' + (e.message || e), 'error');
       }
       this.loading = false; this.loadingText = '';
@@ -183,7 +202,7 @@ window.KhordaParts.push(() => ({
       this.loginForm.password = '';
     },
     /* رابط التطبيق للموظفين: يفتحوه ويسجّلوا دخول باسم المستخدم وكلمة المرور */
-    get joinLink() { return APP_URL; },
+    get joinLink() { return APP_URL + (this.coCode ? '?c=' + this.coCode : ''); },
     loadScript(src) {
       return new Promise((resolve, reject) => {
         if (document.querySelector('script[data-src="' + src + '"]')) return resolve();
@@ -245,7 +264,8 @@ window.KhordaParts.push(() => ({
     async afterLogin(quiet) {
       this.updateReminder();
       this.autoGoogleUpload();
-      this.claimIfNeeded();
+      this.subTick++;
+      this.claimIfNeeded().then(() => this.codeIfNeeded());
       this.securityAfterLogin(quiet);
       if (!this.isOffline) return;
       await this.autoLocalBackup();
